@@ -319,8 +319,10 @@ function wpnBuild(t,tier,basic){if(KINDS5.includes(t))return wpnFancy(t,tier,bas
 let wR=null,wL=null,wCur=null,wKey='';
 function wpnSync(){if(!wR){wR=new THREE.Group();wR.position.set(0,-1.85,0.2);player.armR.add(wR);wL=new THREE.Group();wL.position.set(0,-1.85,0.2);player.armL.add(wL);}
   const it=held<0&&!ZP.on&&hbSel>=0&&hbSel<3?eqItem(HB_TOOLS[hbSel]):null,show=it&&!(it.t==='rod'&&fishS.st),key=show?it.t+':'+it.tier+(it.basic?'b':''):'';
-  if(key===wKey)return;wKey=key;if(wCur){wCur.parent.remove(wCur);wCur=null;}if(!show)return;wCur=wpnBuild(it.t,it.tier,it.basic);const h=wCur.userData.hand==='L'?wL:wR;h.rotation.set(wCur.userData.rot,0,0);h.add(wCur);}
+  if(key===wKey)return;wKey=key;if(wCur){wCur.parent.remove(wCur);wpnFree(wCur);wCur=null;}if(!show)return;wCur=wpnBuild(it.t,it.tier,it.basic);wCur.userData.k=[it.t,it.tier,!!it.basic];const h=wCur.userData.hand==='L'?wL:wR;h.rotation.set(wCur.userData.rot,0,0);h.add(wCur);}
 let wFp=null;const _hc=new THREE.Color();
+// a weapon that leaves the hand gives its GPU buffers and shader materials back (textures are shared and stay)
+function wpnFree(g){g.traverse(o=>{if(o.isMesh){if(o.geometry)o.geometry.dispose();const m=o.material;if(m&&m.dispose)m.dispose();}else if(o.isSprite&&o.material)o.material.dispose();});}
 function wpnAnim(t){WPT.value=t;for(const W of[wCur,wFp]){if(!W)continue;for(const f of W.userData.fx){if(f.spin)f.m.rotation.y=t*f.spin;if(f.spinZ)f.m.rotation.z=t*f.spinZ;if(f.float)f.m.position.y=f.float[0]+Math.sin(t*2+f.float[2])*f.float[1];
     if(f.orbit){const o=f.orbit,a=o[4]+t*o[5];f.m.position.set(o[0]+Math.cos(a)*o[3],o[1]+(f.bob?Math.sin(a*1.7)*0.9:Math.sin(a*2)*0.15),o[2]+Math.sin(a)*o[3]);}
     if(f.tw){const k=Math.pow(Math.max(0,Math.sin(t*f.tw[2]+f.tw[1])),6);f.m.scale.setScalar(0.01+f.tw[0]*k);f.m.material.rotation=t*0.6+f.tw[1];}

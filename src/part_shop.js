@@ -476,8 +476,9 @@ function skCast(slot){if(P.dead||eqOpen||bagOpen||mapOpen||pfBusy)return;const i
 function skListHTML(tier){let h='';for(let s=0;s<4;s++){const S=skOf(s,tier);if(S)h+='<div><b>'+keyName(KB[SKKEY[s]])+'</b>'+S.nm+' <span style="opacity:.7">· '+S.d+' · '+SKCDT[s]+' s</span></div>';}return h?'<div class="skList">'+h+'</div>':'';}
 const skBar=document.getElementById('skBar');skBar.innerHTML=[0,1,2,3].map(s=>'<button class="skB s'+(s+1)+'" data-s="'+s+'"><b></b><span></span><i></i><em></em></button>').join('');
 const skBtn=[...skBar.children];skBar.addEventListener('pointerdown',e=>{const b=e.target.closest('.skB');if(!b)return;e.preventDefault();e.stopPropagation();skCast(+b.dataset.s);});
-let skKey='';
-function skHud(){const it=skItem(),key=(it?it.t+it.tier:'-')+KB.sk1+KB.sk2+KB.sk3+KB.sk4;
-  if(key!==skKey){skKey=key;for(let s=0;s<4;s++){const S=it?skOf(s,it.tier):null,b=skBtn[s];b.classList.toggle('on',!!S);if(S){b.style.setProperty('--sc',TIERS[it.tier].u);b.children[0].textContent=keyName(KB[SKKEY[s]]);b.children[1].textContent=S.nm;b.title=S.nm+' · '+S.d;}}}
-  for(let s=0;s<4;s++){const b=skBtn[s];if(!b.classList.contains('on'))continue;const left=Math.max(0,skReady[s]-time),cd=Math.round(left/SKCDT[s]*50)/50,tx=left>0?String(Math.ceil(left)):'';
+let skKey='',skN=0;const skOn=[false,false,false,false];
+function skHud(){if(skN++%4)return;   // a few times a second is plenty for buttons and cooldown numbers
+  const it=skItem(),key=(it?it.t+it.tier:'-')+KB.sk1+KB.sk2+KB.sk3+KB.sk4;
+  if(key!==skKey){skKey=key;for(let s=0;s<4;s++){const S=it?skOf(s,it.tier):null,b=skBtn[s];skOn[s]=!!S;b.classList.toggle('on',!!S);if(S){b.style.setProperty('--sc',TIERS[it.tier].u);b.children[0].textContent=keyName(KB[SKKEY[s]]);b.children[1].textContent=S.nm;b.title=S.nm+' · '+S.d;}}}
+  for(let s=0;s<4;s++){if(!skOn[s])continue;const b=skBtn[s],left=Math.max(0,skReady[s]-time),cd=Math.round(left/SKCDT[s]*50)/50,tx=left>0?String(Math.ceil(left)):'';
     if(b._cd!==cd){if(b._cd>0&&cd===0){b.classList.remove('rdy');void b.offsetWidth;b.classList.add('rdy');}b._cd=cd;b.style.setProperty('--cd',cd);}if(b._tx!==tx){b._tx=tx;b.children[3].textContent=tx;b.classList.toggle('cd',!!tx);}}}

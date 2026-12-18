@@ -83,7 +83,10 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.code===KB.jump&&!e.repeat)
   if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='gel')gelEat();if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);
   if(e.code==='Escape'){toggleMap(false);toggleBag(false);toggleEq(false);ctrlClose();}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+const keysClear=()=>{for(const k in keys)keys[k]=false;jumpHeld=false;zoomHeld=false;};
+addEventListener('blur',keysClear);document.addEventListener('visibilitychange',keysClear);addEventListener('contextmenu',e=>{if(e.target===view||view.contains(e.target))e.preventDefault();});
+addEventListener('keydown',e=>{if(e.key==='Meta'||e.key==='OS')keysClear();if(e.metaKey||(e.ctrlKey&&e.code!==KB.run&&e.code!==KB.dive)||e.altKey){for(const k in keys)if(k!==e.code&&!/^(Control|Alt|Meta|Shift)/.test(k))keys[k]=false;}},true);
+addEventListener('keyup',e=>{if(e.key==='Meta'||e.key==='OS')keysClear();},true);
 function touchMode(){if(!document.body.classList.contains('touch')){document.body.classList.add('touch');document.getElementById('help').textContent='Stick to move · drag to look · pinch all the way in for first person';}}
 if(coarse)touchMode();
 function stickMove(e){const r=stickEl.getBoundingClientRect(),m=r.width*0.42;let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const l=Math.hypot(dx,dy);if(l>m){dx*=m/l;dy*=m/l;}stick.x=dx/m;stick.y=dy/m;knobEl.style.transform='translate('+dx+'px,'+dy+'px)';}
@@ -350,7 +353,7 @@ const _fr=new THREE.Vector3(),_fu=new THREE.Vector3(),_ff=new THREE.Vector3(),_f
 // first person with a weapon or tool out: a small copy floats low on the right, clear of the crosshair, and dips into each swing
 const fpWG=new THREE.Group();fpWG.visible=false;scene.add(fpWG);let fpW=null,fpWKey='';
 function fpWeapon(){const on=fp&&!P.dead&&wCur&&held<0&&!(fishS.st>0)&&zoomK<1.25;if(!on){fpWG.visible=false;return;}
-  if(fpWKey!==wKey){fpWKey=wKey;if(fpW)fpWG.remove(fpW);{const q=wKey.split(':');fpW=wpnBuild(q[0],parseInt(q[1]),q[1].endsWith('b'));}wFp=fpW;fpW.position.set(0,0,0);fpW.rotation.set(0,0,0);fpW.scale.setScalar(0.17*(fpW.userData.big||1));fpW.traverse(m=>{m.castShadow=false;if(m.isSprite)m.visible=false;});fpWG.add(fpW);}
+  if(fpWKey!==wKey){fpWKey=wKey;if(fpW){fpWG.remove(fpW);wpnFree(fpW);}{const q=wCur.userData.k;fpW=wpnBuild(q[0],q[1],q[2]);}wFp=fpW;fpW.position.set(0,0,0);fpW.rotation.set(0,0,0);fpW.scale.setScalar(0.17*(fpW.userData.big||1));fpW.traverse(m=>{m.castShadow=false;if(m.isSprite)m.visible=false;});fpWG.add(fpW);}
   camera.updateMatrixWorld();camera.matrixWorld.extractBasis(_fr,_fu,_ff);_ff.negate();const side=Math.min(1.0,0.42+0.34*camera.aspect),bob=Math.sin(time*1.7)*0.035+(P.onGround?Math.abs(Math.sin(P.phase))*0.05*P.moving:0);
   // the swing you see is the same one the body makes in third person: overhead chop, side-to-side slash, stab, thrust, draw-and-loose, staff flick
   const R0=[0,0,0,-0.75,-0.3,-0.3],mix=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u),A=P.anim;let q=R0;
@@ -392,13 +395,18 @@ function adapt(raw){if(document.hidden||raw>0.5)return;qAcc+=raw;qN++;if(qN<24)r
     else if(qLevel===0){qLevel=1;sun.castShadow=false;renderer.shadowMap.needsUpdate=true;btnShadow.setAttribute('aria-pressed',false);}
     else if(qLevel===1){qLevel=2;farScale=0.62;}}
   else if(avg<0.0178&&resS<resCeil&&qHold===0){setRes(Math.min(resCeil,resS*1.07));qHold=3;qSince=0;}}
-function loop(now){const raw=(now-last)/1000,dt=Math.min(0.05,raw);last=now;const run=!mapOpen&&!bagOpen&&!eqOpen;if(run){step(dt);adapt(raw);}baseIncome(Math.min(raw,1),run);requestAnimationFrame(loop);}
+let loopErr=0;
+function loop(now){requestAnimationFrame(loop);   // booked first: an error in one frame can never stop the game
+  const raw=(now-last)/1000,dt=Math.min(0.05,Math.max(0,raw));last=now;if(!(raw>=0))return;const run=!mapOpen&&!bagOpen&&!eqOpen;
+  try{if(run){step(dt);adapt(raw);}baseIncome(Math.min(raw,1),run);}catch(e){if(loopErr++<5)console.error('frame error',e);}}
 // Warm-up: make the zoo signs and padlocks now and compile every shader once while the scene is fully visible,
 // so setting the zoo down never stalls on first-time shader compiles or texture uploads.
 (function warm(){try{zooExtras(0,false);for(let i=0;i<PLOT_N;i++)if(!LOCKS[i])LOCKS[i]=lockMake();const hid=[];
   for(const z of ZOO_SIGNS)if(z.mesh&&!z.mesh.visible){z.mesh.visible=true;hid.push(z.mesh);}for(const g of LOCKS)if(g&&!g.visible){g.visible=true;hid.push(g);}
   const cv=[];for(const c of chunks)if(c.group&&!c.group.visible){c.group.visible=true;cv.push(c.group);}
-  renderer.compile(scene,camera);for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
+  // the aura/skill shader and the weapon tier shader are compiled now too, so the first rare plant, the first skill and the first Platinum weapon don't hitch
+  const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
+  renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
 window.__island={skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
 hbInit();applyCtrlMode();loadGame();starterKit();renderIcons();setRes(resS);eqApply();step(0.016);hud();

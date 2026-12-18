@@ -183,7 +183,7 @@ function relicLayer(MAX){const g=new THREE.InstancedBufferGeometry();g.index=qua
   const put=(mode,x,y,z,sx,sy,col,col2,q0,q1,q2,q3,fade,sd)=>{if(n>=MAX)return;if(fade!==undefined&&fade<=0.004)return;aFd.array[n]=fade===undefined?1:Math.min(1,fade);c1.setHex(col);c2.setHex(col2===undefined?col:col2);
     aC.array[n*3]=x;aC.array[n*3+1]=y;aC.array[n*3+2]=z;aS.array[n*4]=sx;aS.array[n*4+1]=sy;aS.array[n*4+2]=mode;aS.array[n*4+3]=sd===undefined?(n*1.618+x*0.37+z*0.21)%97:sd%97;
     aQ.array[n*4]=q0||0;aQ.array[n*4+1]=q1||0;aQ.array[n*4+2]=q2||0;aQ.array[n*4+3]=q3===undefined?1:q3;aA.array[n*3]=c1.r;aA.array[n*3+1]=c1.g;aA.array[n*3+2]=c1.b;aB.array[n*3]=c2.r;aB.array[n*3+1]=c2.g;aB.array[n*3+2]=c2.b;n++;};
-  return{put,begin(){n=0;},end(){g.instanceCount=n;mesh.visible=n>0;if(!n)return;for(const[a,k]of[[aC,3],[aS,4],[aQ,4],[aA,3],[aB,3],[aFd,1]]){a.updateRange.offset=0;a.updateRange.count=n*k;a.needsUpdate=true;}},count:()=>n};}
+  return{put,begin(){n=0;},end(){g.instanceCount=n;mesh.visible=n>0;if(!n)return;for(const[a,k]of[[aC,3],[aS,4],[aQ,4],[aA,3],[aB,3],[aFd,1]]){a.updateRange.offset=0;a.updateRange.count=n*k;a.needsUpdate=true;}},count:()=>n,mesh,geo:g};}
 const RELIC=relicLayer(3200);
 const RELIC_FAR=[0,0,150,170,650,1800,1e9,1e9];   // how far away each tier's aura is still drawn
 function relicFx(x,y,z,rar,T,W){const R=RELIC.put,N=(k,f)=>{for(let i=0;i<k;i++)f(i);},mid=y+T*0.55,WH=0xffffff;
