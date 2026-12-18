@@ -5,7 +5,7 @@ const QF=mulberry32(60606);
 function furTex(S,seed,back,bel,strand,draw){const t=canvasTex(S,S,(u,v,c)=>{const bw=bel?belly(u,0.2,0.08):0,n=tfbm(u,v,8,8,seed,3)-0.5;for(let k=0;k<3;k++)c[k]=Math.min(255,lerp(back[k]*(1+n*0.5),bel?bel[k]:0,bw));},
   (c,S2)=>{if(strand)for(let k=0;k<S2*S2/26;k++){const x=QF()*S2,y=QF()*S2,l=(5+QF()*9)*strand,g=QF()<0.3?1.5:0.55;if(bel&&Math.abs(x/S2-0.25)<0.15)continue;
       c.strokeStyle='rgba('+Math.min(255,back[0]*g|0)+','+Math.min(255,back[1]*g|0)+','+Math.min(255,back[2]*g|0)+',0.55)';c.lineWidth=0.8+QF()*0.8;c.beginPath();c.moveTo(x,y);c.lineTo(x+(QF()-0.5)*3,y+l);c.stroke();}
-    if(draw)draw(c,S2);},false);t.encoding=THREE.sRGBEncoding;return t;}
+    if(draw)draw(c,S2);},false,{bel,back,seed});t.encoding=THREE.sRGBEncoding;return t;}
 function skin(tex,bump,shin,spec,tint){return new THREE.MeshPhongMaterial({map:tex,bumpMap:tex,bumpScale:bump,shininess:shin,specular:spec||0x222222,color:tint===undefined?0xffffff:LC(tint)});}
 const flatM=hex=>new THREE.MeshLambertMaterial({color:LC(hex)});
 const offBelly=x=>Math.abs(x-0.25)>0.13;

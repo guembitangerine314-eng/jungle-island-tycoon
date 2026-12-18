@@ -29,7 +29,7 @@ function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-sav
 const COIN='<span class="coin"></span>';
 
 /* ---------- icons: gear is painted on a 2D canvas in its tier colour; every plant and fungus is photographed from its own 3D model ---------- */
-const GICON={},SICON=[];
+const GICON={};
 function hx(c){const n=parseInt(c.slice(1),16);return[n>>16&255,n>>8&255,n&255];}
 function mixc(a,b,t){const A=hx(a),B=hx(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')';}
 function rgbaC(c,a){const A=hx(c);return'rgba('+A[0]+','+A[1]+','+A[2]+','+a+')';}
@@ -72,32 +72,44 @@ function gearIcon(k,ci,ti){const cv=document.createElement('canvas');cv.width=cv
     for(let i=0;i<=ti;i++){circ(Math.cos(2.2+i*0.95)*16,Math.sin(2.2+i*0.95)*16,2.2);g.fillStyle='#fff';g.fill();}}
   g.restore();if(ci>=3){star(36,-38,ci>=4?9:7);star(-40,30,5);}if(ci>=4)star(-34,-40,5);if(ci>=5){star(40,34,6);star(-8,-48,3.5);}
   return cv.toDataURL();}
-function renderIcons(){
-  // species: draw the real 3D model alone, once on black and once on white, and recover a transparent cut-out from the difference
-  const SZ=256,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
+/* ---------- icons, drawn when first needed ----------
+   Every plant, animal and weapon icon is a cut-out of its real 3D model: drawn once on black and once on white, alpha recovered from the difference.
+   Drawing all ~300 at start used to take most of the loading time, so now an icon is drawn the first time something asks for it,
+   a few per frame, and the rest are filled in quietly in the background. Until then a blank placeholder shows. */
+const IC_BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',ICQ=[],ICQS=new Set();let icAll=null,icDirty=false;
+function icWant(key){if(ICQS.has(key))return;ICQS.add(key);ICQ.unshift(key);}
+const SICONS=[];const SICON=new Proxy(SICONS,{get(o,p){if(typeof p==='string'&&p.length<5&&p>='0'&&p<='9'){const v=o[p];if(v)return v;icWant('s'+p);return IC_BLANK;}return o[p];},set(o,p,v){o[p]=v;return true;}});
+function icBegin(){const SZ=256,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
   for(const k in ico.m)ico.m[k].im.layers.set(1);cam.layers.set(1);scene.traverse(o=>{if(o.isLight&&!o.layers.test(cam.layers)){o.layers.enable(1);lit.push(o);}});
-  const pr=renderer.getPixelRatio(),oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha();renderer.setPixelRatio(1);renderer.setSize(SZ,SZ,false);
-  const a=document.createElement('canvas'),b=document.createElement('canvas'),out=document.createElement('canvas');a.width=a.height=b.width=b.height=SZ;out.width=out.height=128;
-  const ax=a.getContext('2d',{willReadFrequently:true}),bx=b.getContext('2d',{willReadFrequently:true}),ox=out.getContext('2d'),Y0=6000;
-  for(let i=0;i<SPECIES.length;i++){const sp=SPECIES[i];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9,mdl=null;ico.begin();
-    if(sp.animal){mdl=BUILD[sp.animal]();if(mdl.o)poseQuad(mdl,0.6,0.5,0);mdl.g.position.set(0,Y0,0);mdl.g.rotation.y=-0.9;mdl.g.traverse(o=>o.layers.set(1));scene.add(mdl.g);mdl.g.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(mdl.g);x0=bb.min.x;x1=bb.max.x;y0=bb.min.y;y1=bb.max.y;z0=bb.min.z;z1=bb.max.z;}
-    else sp.draw((kind,x,y,z,sx,sy,sz,...r)=>{const e=Math.max(sx,sy,sz)*0.75;x0=Math.min(x0,x-e);x1=Math.max(x1,x+e);y0=Math.min(y0,y-e*0.4);y1=Math.max(y1,y+e);z0=Math.min(z0,z-e);z1=Math.max(z1,z+e);ico.put(kind,x,y,z,sx,sy,sz,...r);},0,Y0,0,mulberry32(77+i));ico.end();const _m=mdl;
-    const cx=(x0+x1)/2,cy=(y0+y1)/2,cz=(z0+z1)/2,R=Math.hypot(x1-x0,y1-y0,z1-z0)/2+0.3;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(cx+60,cy+46,cz+86);cam.lookAt(cx,cy,cz);cam.updateProjectionMatrix();
-    renderer.setClearColor(0x000000,1);renderer.render(scene,cam);ax.drawImage(renderer.domElement,0,0);renderer.setClearColor(0xffffff,1);renderer.render(scene,cam);bx.drawImage(renderer.domElement,0,0);
-    const A=ax.getImageData(0,0,SZ,SZ),B=bx.getImageData(0,0,SZ,SZ),d=A.data,w=B.data;let u0=SZ,u1=0,v0=SZ,v1=0;
-    for(let p=0;p<d.length;p+=4){let al=255-((w[p]-d[p])+(w[p+1]-d[p+1])+(w[p+2]-d[p+2]))/3;al=Math.max(al,Math.max(d[p],d[p+1],d[p+2])*0.9);al=al<6?0:Math.min(255,al);
-      if(al){const f=255/al;d[p]=Math.min(255,d[p]*f);d[p+1]=Math.min(255,d[p+1]*f);d[p+2]=Math.min(255,d[p+2]*f);if(al>40){const q=p>>2,u=q%SZ,v=(q/SZ)|0;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}}d[p+3]=al;}
-    ax.putImageData(A,0,0);ox.clearRect(0,0,128,128);if(u1>u0){const s=Math.max(u1-u0,v1-v0)*1.12+6,mx=(u0+u1)/2,my=(v0+v1)/2;ox.drawImage(a,mx-s/2,my-s/2,s,s,0,0,128,128);}SICON[i]=out.toDataURL();if(_m)scene.remove(_m.g);}
-  // weapons: the same cut-out trick on the real 3D models, so the shop, the backpack and the hotbar show what you will actually hold
-  ico.begin();ico.end();const wl=[];for(const k of KINDS5){for(let t=0;t<11;t++)wl.push([k,t,false]);if(k==='sword'||k==='axe'||k==='rod')wl.push([k,0,true]);}
-  for(const[k,t,bs]of wl){const m=wpnBuild(k,t,bs),wrap=new THREE.Group();if(k==='bow')m.rotation.y=Math.PI/2;wrap.add(m);wrap.rotation.set(0,k==='bow'?0:-0.5,k==='bow'?0.6:-0.78);wrap.position.set(0,Y0,0);wrap.traverse(o=>o.layers.set(1));scene.add(wrap);wrap.updateMatrixWorld(true);
-    const bb=new THREE.Box3();wrap.traverse(o=>{if(o.isMesh&&!o.userData.nf)bb.expandByObject(o);});const c=bb.getCenter(new THREE.Vector3()),R=bb.getSize(new THREE.Vector3()).length()/2+0.2;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(c.x+20,c.y+12,c.z+90);cam.lookAt(c);cam.updateProjectionMatrix();
-    renderer.setClearColor(0x000000,1);renderer.render(scene,cam);ax.drawImage(renderer.domElement,0,0);renderer.setClearColor(0xffffff,1);renderer.render(scene,cam);bx.drawImage(renderer.domElement,0,0);
-    const A=ax.getImageData(0,0,SZ,SZ),Bd=bx.getImageData(0,0,SZ,SZ),d=A.data,w=Bd.data;let u0=SZ,u1=0,v0=SZ,v1=0;
-    for(let p=0;p<d.length;p+=4){let al=255-((w[p]-d[p])+(w[p+1]-d[p+1])+(w[p+2]-d[p+2]))/3;al=Math.max(al,Math.max(d[p],d[p+1],d[p+2])*0.9);al=al<6?0:Math.min(255,al);if(al){const f=255/al;d[p]=Math.min(255,d[p]*f);d[p+1]=Math.min(255,d[p+1]*f);d[p+2]=Math.min(255,d[p+2]*f);if(al>40){const q=p>>2,u=q%SZ,v=(q/SZ)|0;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}}d[p+3]=al;}
-    ax.putImageData(A,0,0);const cv=document.createElement('canvas');cv.width=cv.height=200;if(u1>u0){const sz=Math.max(u1-u0,v1-v0)*1.06+4,mx=(u0+u1)/2,my=(v0+v1)/2;cv.getContext('2d').drawImage(a,mx-sz/2,my-sz/2,sz,sz,0,0,200,200);}WREND[k+t+(bs?'b':'')]=cv;scene.remove(wrap);}
-  for(const k in ICON)delete ICON[k];hbKey='';
-  for(const k in ico.m)scene.remove(ico.m[k].im);for(const o of lit)o.layers.disable(1);renderer.setClearColor(oldCol,oldA);renderer.setPixelRatio(pr);resize();renderer.shadowMap.needsUpdate=true;}
+  const pr=renderer.getPixelRatio(),oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha(),sm=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setPixelRatio(1);renderer.setSize(SZ,SZ,false);
+  const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=b.width=b.height=SZ;
+  return{SZ,ico,cam,lit,pr,oldCol,oldA,sm,a,b,ax:a.getContext('2d',{willReadFrequently:true}),bx:b.getContext('2d',{willReadFrequently:true}),Y0:6000};}
+function icEnd(C){for(const k in C.ico.m)scene.remove(C.ico.m[k].im);for(const o of C.lit)o.layers.disable(1);renderer.setClearColor(C.oldCol,C.oldA);renderer.setPixelRatio(C.pr);renderer.shadowMap.autoUpdate=C.sm;resize();renderer.shadowMap.needsUpdate=true;}
+function icShot(C){const{SZ,ax,bx,cam}=C;renderer.setClearColor(0x000000,1);renderer.render(scene,cam);ax.drawImage(renderer.domElement,0,0);renderer.setClearColor(0xffffff,1);renderer.render(scene,cam);bx.drawImage(renderer.domElement,0,0);
+  const A=ax.getImageData(0,0,SZ,SZ),B=bx.getImageData(0,0,SZ,SZ),d=A.data,w=B.data;let u0=SZ,u1=0,v0=SZ,v1=0;
+  for(let p=0;p<d.length;p+=4){let al=255-((w[p]-d[p])+(w[p+1]-d[p+1])+(w[p+2]-d[p+2]))/3;al=Math.max(al,Math.max(d[p],d[p+1],d[p+2])*0.9);al=al<6?0:Math.min(255,al);
+    if(al){const f=255/al;d[p]=Math.min(255,d[p]*f);d[p+1]=Math.min(255,d[p+1]*f);d[p+2]=Math.min(255,d[p+2]*f);if(al>40){const q=p>>2,u=q%SZ,v=(q/SZ)|0;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}}d[p+3]=al;}
+  ax.putImageData(A,0,0);return[u0,u1,v0,v1];}
+function icSpecies(C,i){const sp=SPECIES[i],{ico,cam,Y0}=C;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9,mdl=null;ico.begin();
+  if(sp.animal){mdl=BUILD[sp.animal]();if(mdl.o)poseQuad(mdl,0.6,0.5,0);mdl.g.position.set(0,Y0,0);mdl.g.rotation.y=-0.9;mdl.g.traverse(o=>o.layers.set(1));scene.add(mdl.g);mdl.g.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(mdl.g);x0=bb.min.x;x1=bb.max.x;y0=bb.min.y;y1=bb.max.y;z0=bb.min.z;z1=bb.max.z;}
+  else sp.draw((kind,x,y,z,sx,sy,sz,...r)=>{const e=Math.max(sx,sy,sz)*0.75;x0=Math.min(x0,x-e);x1=Math.max(x1,x+e);y0=Math.min(y0,y-e*0.4);y1=Math.max(y1,y+e);z0=Math.min(z0,z-e);z1=Math.max(z1,z+e);ico.put(kind,x,y,z,sx,sy,sz,...r);},0,Y0,0,mulberry32(77+i));ico.end();
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,cz=(z0+z1)/2,R=Math.hypot(x1-x0,y1-y0,z1-z0)/2+0.3;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(cx+60,cy+46,cz+86);cam.lookAt(cx,cy,cz);cam.updateProjectionMatrix();
+  const[u0,u1,v0,v1]=icShot(C),out=document.createElement('canvas');out.width=out.height=128;if(u1>u0){const s=Math.max(u1-u0,v1-v0)*1.12+6,mx=(u0+u1)/2,my=(v0+v1)/2;out.getContext('2d').drawImage(C.a,mx-s/2,my-s/2,s,s,0,0,128,128);}
+  SICONS[i]=out.toDataURL();if(mdl){scene.remove(mdl.g);if(typeof freeModel==='function')freeModel(mdl);}ico.begin();ico.end();}
+function icWeapon(C,k,t,bs){const{cam,Y0}=C,m=wpnBuild(k,t,bs),wrap=new THREE.Group();if(k==='bow')m.rotation.y=Math.PI/2;wrap.add(m);wrap.rotation.set(0,k==='bow'?0:-0.5,k==='bow'?0.6:-0.78);wrap.position.set(0,Y0,0);wrap.traverse(o=>o.layers.set(1));scene.add(wrap);wrap.updateMatrixWorld(true);
+  const bb=new THREE.Box3();wrap.traverse(o=>{if(o.isMesh&&!o.userData.nf)bb.expandByObject(o);});const c=bb.getCenter(new THREE.Vector3()),R=bb.getSize(new THREE.Vector3()).length()/2+0.2;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(c.x+20,c.y+12,c.z+90);cam.lookAt(c);cam.updateProjectionMatrix();
+  const[u0,u1,v0,v1]=icShot(C),cv=document.createElement('canvas');cv.width=cv.height=200;if(u1>u0){const sz=Math.max(u1-u0,v1-v0)*1.06+4,mx=(u0+u1)/2,my=(v0+v1)/2;cv.getContext('2d').drawImage(C.a,mx-sz/2,my-sz/2,sz,sz,0,0,200,200);}
+  const key=k+t+(bs?'b':'');WREND[key]=cv;delete ICON[key];scene.remove(wrap);wpnFree(wrap);}
+// once a frame: asked-for icons first, then the rest in the background, a few milliseconds at most
+function icPump(budget){if(!ICQ.length&&!(icAll&&icAll.length))return;const t0=performance.now();let C=null,n=0;
+  try{while(n===0||performance.now()-t0<budget){let key=ICQ.shift();if(key===undefined){if(!icAll||!icAll.length)break;key=icAll.pop();if(ICQS.has(key)&&!ICQ.includes(key)&&(key[0]==='s'?SICONS[+key.slice(1)]:true))continue;}
+      ICQS.add(key);n++;if(!C)C=icBegin();
+      if(key[0]==='s'){const i=+key.slice(1);if(!SICONS[i]&&SPECIES[i])icSpecies(C,i);}else{const q=key.split('|'),wk=q[0]+q[1]+(q[2]==='1'?'b':'');if(!WREND[wk])icWeapon(C,q[0],+q[1],q[2]==='1');}}}
+  catch(e){console.error('icon',e);}finally{if(C){icEnd(C);icDirty=true;}}}
+// the background fill: weapons first (shop and hotbar), then plants and animals
+function icQueueAll(){const L=[];for(let i=SPECIES.length-1;i>=0;i--)L.push('s'+i);for(const k of KINDS5){for(let t=10;t>=0;t--)L.push(k+'|'+t+'|0');if(k==='sword'||k==='axe'||k==='rod')L.push(k+'|0|1');}icAll=L;}
+// redraw what is on screen once new icons have arrived (at most a few times a second)
+let icLast=0;function icRefresh(){if(!icDirty||time-icLast<0.35)return;icDirty=false;icLast=time;hbKey='';if(bagOpen)bagRender();if(eqOpen&&!pfBusy)shopRender();}
 
 for(const box of document.querySelectorAll('.embers')){let h='';for(let i=0;i<16;i++){const z=3+Math.random()*4;h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+z.toFixed(1)+'px;height:'+z.toFixed(1)+'px;--dx:'+((Math.random()-0.5)*160|0)+'px;animation-duration:'+(5+Math.random()*7).toFixed(1)+'s;animation-delay:-'+(Math.random()*12).toFixed(1)+'s"></i>';}box.innerHTML=h;}
 

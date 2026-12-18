@@ -30,13 +30,22 @@ function tnoise(x,y,px,py,seed){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,
   const x0=((ix%px)+px)%px,x1=(x0+1)%px,y0=((iy%py)+py)%py,y1=(y0+1)%py;
   const a=hash2(x0,y0,seed),b=hash2(x1,y0,seed),c=hash2(x0,y1,seed),d=hash2(x1,y1,seed);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 function tfbm(u,v,px,py,seed,oct){let s=0,a=0.5,n=0;for(let i=0;i<oct;i++){s+=a*tnoise(u*px,v*py,px,py,seed+i*13);n+=a;a*=0.5;px*=2;py*=2;}return s/n;}
-function canvasTex(W,Hh,pix,draw,norm){const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d');
-  const im=c.createImageData(W,Hh),d=im.data,col=[0,0,0];let o=0;
-  for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=255;o+=4;}
-  c.putImageData(im,0,0);if(draw)draw(c,W,Hh);
-  if(norm){const im2=c.getImageData(0,0,W,Hh),e=im2.data,m=[0,0,0],n=e.length/4;for(let i=0;i<e.length;i+=4){m[0]+=e[i];m[1]+=e[i+1];m[2]+=e[i+2];}
-    for(let k=0;k<3;k++)m[k]=127.5/(m[k]/n);for(let i=0;i<e.length;i+=4){e[i]=Math.min(255,e[i]*m[0]);e[i+1]=Math.min(255,e[i+1]*m[1]);e[i+2]=Math.min(255,e[i+2]*m[2]);}c.putImageData(im2,0,0);}
-  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;return t;}
+// paints a texture pixel by pixel. With helper threads the pixels are worked out there (vars: the values the painter closes over);
+// the canvas drawing on top and the colour levelling still happen here, in the order the textures were asked for.
+let texN=0;
+function canvasTex(W,Hh,pix,draw,norm,vars){const ti=texN++,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const c=cv.getContext('2d'),t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;
+  const paint=d=>{const im=c.createImageData(W,Hh);if(d)im.data.set(d);else{const e=im.data,col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);e[o]=col[0];e[o+1]=col[1];e[o+2]=col[2];e[o+3]=255;o+=4;}}
+    c.putImageData(im,0,0);if(draw)draw(c,W,Hh);
+    if(norm){const im2=c.getImageData(0,0,W,Hh),e=im2.data,m=[0,0,0],n=e.length/4;for(let i=0;i<e.length;i+=4){m[0]+=e[i];m[1]+=e[i+1];m[2]+=e[i+2];}
+      for(let k=0;k<3;k++)m[k]=127.5/(m[k]/n);for(let i=0;i<e.length;i+=4){e[i]=Math.min(255,e[i]*m[0]);e[i+1]=Math.min(255,e[i+1]*m[1]);e[i+2]=Math.min(255,e[i+2]*m[2]);}c.putImageData(im2,0,0);}
+    t.needsUpdate=true;};
+  const keep=d=>{CSAVE.tex[ti]=d;return d;},raw=()=>{const im=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);im[o]=col[0];im[o+1]=col[1];im[o+2]=col[2];im[o+3]=255;o+=4;}return im;};
+  const hit=CACHED&&CACHED.tex&&CACHED.tex[ti];if(hit&&hit.length===W*Hh*4){TEXJOBS.push({paint,p:Promise.resolve(hit)});return t;}
+  if(!POOL){paint(keep(raw()));return t;}
+  let kit=tnoise.toString()+';'+tfbm.toString()+';';try{if(typeof belly==='function')kit+='const belly='+belly.toString()+';';}catch(_){ }
+  TEXJOBS.push({paint,p:POOL.run({t:'tex',w:W,h:Hh,src:pix.toString(),vars:vars||{},kit}).then(r=>keep(r.d),()=>keep(raw()))});return t;}
+// waits for every texture still being painted, then finishes them in order
+async function texReady(){const L=TEXJOBS.splice(0);const ds=await Promise.all(L.map(j=>j.p));for(let i=0;i<L.length;i++)L[i].paint(ds[i]);if(POOL)POOL.done();cacheSave();}
 function wrapAt(c,S,x,y,m,fn){for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const X=x+ox*S,Y=y+oy*S;if(X<-m||X>S+m||Y<-m||Y>S+m)continue;c.save();c.translate(X,Y);fn();c.restore();}}
 function blob(c,S,x,y,r,rgba0){wrapAt(c,S,x,y,r,()=>{const g=c.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,rgba0);g.addColorStop(1,rgba0.replace(/[\d.]+\)$/,'0)'));c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,7);c.fill();});}
 const TX={};
@@ -68,7 +77,7 @@ TX.noise=canvasTex(256,256,(u,v,c)=>{let n=tfbm(u,v,4,4,61,5);n=Math.max(0,Math.
 // water normals (r,g) + height (b)
 {const S=256,hf=new Float32Array(S*S);for(let y=0;y<S;y++)for(let x=0;x<S;x++)hf[y*S+x]=tfbm(x/S,y/S,6,6,71,4);
   TX.wnorm=canvasTex(S,S,(u,v,c,x,y)=>{const xl=hf[y*S+((x+S-1)%S)],xr=hf[y*S+((x+1)%S)],yu=hf[((y+S-1)%S)*S+x],yd=hf[((y+1)%S)*S+x];
-    c[0]=Math.max(0,Math.min(255,128+(xr-xl)*1500));c[1]=Math.max(0,Math.min(255,128+(yd-yu)*1500));c[2]=hf[y*S+x]*255;},null,false);}
+    c[0]=Math.max(0,Math.min(255,128+(xr-xl)*1500));c[1]=Math.max(0,Math.min(255,128+(yd-yu)*1500));c[2]=hf[y*S+x]*255;},null,false,{hf,S});}
 
 /* leaf atlas: 4 x 2 tiles. 0 broadleaf cluster, 1 palm frond, 2 fern frond, 3 grass tuft,
    4 small-leaf bush, 5 flowers, 6 reeds, 7 big tropical leaf */

@@ -160,10 +160,20 @@ const SITES={};
   FLATS.push({x:tx,z:tz,r:100,h:SITES.temple.g});
 })();
 
+/*@BAKE@*/
 /* ---------- bake the grid ---------- */
 const H=new Float32Array(NV*NV),B=new Uint8Array(NV*NV),E=new Float32Array(NV*NV),RFa=new Float32Array(NV*NV),VTa=new Float32Array(NV*NV),LFa=new Float32Array(NV*NV),MZa=new Float32Array(NV*NV),LKa=new Float32Array(NV*NV);
 const CR=new Float32Array(NV*NV),CG=new Float32Array(NV*NV),CB=new Float32Array(NV*NV),SP=new Float32Array(NV*NV*4); // SP = grass, litter, sand, rock
-for(let j=0;j<NV;j++)for(let i=0;i<NV;i++){const k=j*NV+i;sample(-WORLD+i*CELL,-WORLD+j*CELL);H[k]=I.h;E[k]=I.e;RFa[k]=I.rf;VTa[k]=I.vt;LFa[k]=I.lf;MZa[k]=I.mz;LKa[k]=I.lk;B[k]=biomeOf();}
+CACHED=await Promise.race([cacheLoad,new Promise(r=>setTimeout(()=>r(null),1500))]);
+if(CACHED&&CACHED.terr&&CACHED.terr.h.length===NV*NV){const c=CACHED.terr;H.set(c.h);E.set(c.e);RFa.set(c.rf);VTa.set(c.vt);LFa.set(c.lf);MZa.set(c.mz);LKa.set(c.lk);B.set(c.b);}
+else{CACHED=null;{const bakeRows=(j0,j1)=>{for(let j=j0;j<j1;j++)for(let i=0;i<NV;i++){const k=j*NV+i;sample(-WORLD+i*CELL,-WORLD+j*CELL);H[k]=I.h;E[k]=I.e;RFa[k]=I.rf;VTa[k]=I.vt;LFa[k]=I.lf;MZa[k]=I.mz;LKa[k]=I.lk;B[k]=biomeOf();}};
+  // shared out in bands of rows across the helper threads; a band that fails is baked here
+  // this thread bakes its own share (the first rows) while the helpers do the rest
+  if(POOL){const mine=Math.floor(NV/(POOL.n+1)),nb=POOL.n*3,step=Math.ceil((NV-mine)/nb),jobs=[];for(let j0=mine;j0<NV;j0+=step){const j1=Math.min(NV,j0+step);
+      jobs.push(POOL.run({t:'terr',j0,j1}).then(r=>{const o=r.o,at=j0*NV;H.set(o.h,at);E.set(o.e,at);RFa.set(o.rf,at);VTa.set(o.vt,at);LFa.set(o.lf,at);MZa.set(o.mz,at);LKa.set(o.lk,at);B.set(o.b,at);},()=>bakeRows(j0,j1)));}
+    bakeRows(0,mine);await Promise.all(jobs);}
+  else bakeRows(0,NV);}
+  CSAVE.terr={h:H,e:E,rf:RFa,vt:VTa,lf:LFa,mz:MZa,lk:LKa,b:B};}
 // from here on everything else reads the layout in real (stretched) coordinates
 for(const o of[VOLC,PLAT,SWAMP_C,GRASS_C,BAMB_C,HIGH_C,LAGOON_C,BAY,...ISLETS,...LAKES])for(const k of['x','z','r','rx','rz'])if(k in o)o[k]*=MS;
 function getHeight(x,z){let gx=(x+WORLD)/CELL,gz=(z+WORLD)/CELL;

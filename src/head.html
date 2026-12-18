@@ -1045,8 +1045,38 @@ body.touch .skB,body.touch .skB.s2,body.touch .skB.s3,body.touch .skB.s4{width:5
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-(function(){
+(async function(){
 'use strict';
+/* ---------- helper threads ----------
+   The world bake and the painted textures are pure number crunching, so they are shared out to background threads (Web Workers),
+   one per spare CPU core, while the main thread gets on with everything else. Each worker runs this same script up to the bake
+   marker, so it builds the identical world. If workers are unavailable anything they were given is simply done here instead. */
+const SRC=document.currentScript?document.currentScript.textContent:'';
+const POOL=(function(){try{const mk='/*@'+'BAKE@*/',m0='/*@'+'W0@*/',i0=SRC.indexOf(m0),i1=SRC.indexOf(mk);if(i0<0||i1<0||typeof Worker==='undefined')return null;
+  const body=SRC.slice(i0+m0.length,i1)+`
+;const __mk=(vars,kit,src)=>{const k=Object.keys(vars||{});return new Function(...k,kit+';return ('+src+');')(...k.map(n=>vars[n]));};
+onmessage=e=>{const m=e.data;try{
+  if(m.t==='terr'){const n=(m.j1-m.j0)*NV,o={h:new Float32Array(n),e:new Float32Array(n),rf:new Float32Array(n),vt:new Float32Array(n),lf:new Float32Array(n),mz:new Float32Array(n),lk:new Float32Array(n),b:new Uint8Array(n)};let q=0;
+    for(let j=m.j0;j<m.j1;j++)for(let i=0;i<NV;i++,q++){sample(-WORLD+i*CELL,-WORLD+j*CELL);o.h[q]=I.h;o.e[q]=I.e;o.rf[q]=I.rf;o.vt[q]=I.vt;o.lf[q]=I.lf;o.mz[q]=I.mz;o.lk[q]=I.lk;o.b[q]=biomeOf();}
+    postMessage({id:m.id,o},Object.values(o).map(a=>a.buffer));}
+  else if(m.t==='tex'){const pix=__mk(m.vars,m.kit,m.src),W=m.w,Hh=m.h,d=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;
+    for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=255;o+=4;}postMessage({id:m.id,d},[d.buffer]);}
+  else postMessage({id:m.id,ok:1});}catch(err){postMessage({id:m.id,err:String(err)});}};`;
+  const url=URL.createObjectURL(new Blob([body],{type:'text/javascript'})),nW=Math.max(1,Math.min(6,(navigator.hardwareConcurrency||4)-1)),W=[],wait=new Map();let seq=0,rr=0,dead=false;
+  for(let i=0;i<nW;i++){const w=new Worker(url);w.onmessage=e=>{const p=wait.get(e.data.id);if(p){wait.delete(e.data.id);e.data.err?p.no(e.data.err):p.ok(e.data);}};w.onerror=e=>{dead=true;for(const p of wait.values())p.no('worker failed');wait.clear();};W.push(w);}
+  // the tool, its spread function source, and the kit of helpers it may call (already defined in the worker: the world maths, tnoise, tfbm)
+  const run=(msg,tr)=>new Promise((ok,no)=>{if(dead)return no('workers down');const id=++seq;msg.id=id;wait.set(id,{ok,no});setTimeout(()=>{if(wait.has(id)){wait.delete(id);no('timeout');}},12000);try{W[rr++%W.length].postMessage(msg,tr||[]);}catch(e){wait.delete(id);no(String(e));}});
+  return{n:nW,run,done(){for(const w of W)w.terminate();URL.revokeObjectURL(url);}};}catch(e){return null;}})();
+const TEXJOBS=[];
+/* ---------- the world cache ----------
+   The baked terrain and the painted textures only change when the game itself changes, so after the first visit they are kept in the
+   browser's IndexedDB under a fingerprint of this script. The next visit reads them back instead of working them out again. */
+const CKEY=(()=>{let h=2166136261;for(let i=0;i<SRC.length;i+=7)h=Math.imul(h^SRC.charCodeAt(i),16777619);return 'w'+(h>>>0).toString(36)+'_'+SRC.length;})();
+let CACHED=null;const CSAVE={terr:null,tex:[]};
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('jungle-island-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('w');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
+const cacheLoad=(async()=>{try{const db=await idb();const v=await new Promise(ok=>{const q=db.transaction('w').objectStore('w').get(CKEY);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});db.close();return v;}catch(e){return null;}})();
+function cacheSave(){if(CACHED||!CSAVE.terr)return;setTimeout(async()=>{try{const db=await idb(),tx=db.transaction('w','readwrite'),st=tx.objectStore('w');st.clear();st.put(CSAVE,CKEY);tx.oncomplete=()=>db.close();}catch(e){}},2500);}
+/*@W0@*/
 /* =====================================================================
    Jungle Island prototype v6. Units = studs. Avatar is about 5 tall, walks 16/s.
    Island about 2400 across in a 3360 x 3360 world. Every texture, icon and sound is generated in code.

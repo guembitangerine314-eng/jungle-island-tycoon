@@ -120,7 +120,7 @@ function checkUnlocks(){}
 
 /* ---------- icons, drawn per item and tier ---------- */
 const ICON={},WREND={};   // WREND: cut-outs of the real 3D weapon models, rendered once at start
-function itemIcon(k,t,basic){const key=k+t+(basic?'b':'');if(ICON[key])return ICON[key];const T=TIERS[t],col=basic?'#a99a84':T.c,cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+function itemIcon(k,t,basic){const key=k+t+(basic?'b':'');if(ICON[key])return ICON[key];const ready=!!WREND[key];if(!ready)icWant(k+'|'+t+'|'+(basic?1:0));const T=TIERS[t],col=basic?'#a99a84':T.c,cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
   const hi=mixc(col,'#ffffff',0.6),lo=mixc(col,'#000000',0.5),OL='#120a04';g.translate(64,64);g.lineJoin=g.lineCap='round';
   // backdrop: halo; rays from Diamond up; a dark swirl for Void
   const RG=(r0,r1,st)=>{const v=g.createRadialGradient(0,0,r0,0,0,r1);st.forEach(q=>v.addColorStop(q[0],q[1]));g.fillStyle=v;g.fillRect(-64,-64,128,128);};
@@ -172,7 +172,7 @@ function itemIcon(k,t,basic){const key=k+t+(basic?'b':'');if(ICON[key])return IC
   if(t>=5)star(40,-40,6+t*0.6,col);if(t>=6)star(-42,36,5,col);if(t>=8){star(-40,-42,5,col);star(44,38,4,col);}
   if(t===10&&!WREND[key]){g.save();g.lineWidth=5;g.strokeStyle='#0f3313';g.beginPath();g.moveTo(-56,40);g.bezierCurveTo(-20,10,10,60,56,-30);g.stroke();g.lineWidth=2.6;g.strokeStyle='#8dff3a';g.stroke();
     for(const p of[[-36,28],[-6,32],[24,16],[46,-14]]){g.save();g.translate(p[0],p[1]);g.rotate(p[0]*0.05);g.beginPath();g.ellipse(0,-6,4,8,0,0,7);g.fillStyle='#6fdc55';g.fill();g.strokeStyle='#0f3313';g.lineWidth=1.4;g.stroke();g.restore();}g.restore();}
-  return ICON[key]=cv.toDataURL();}
+  const url=cv.toDataURL();if(ready)ICON[key]=url;return url;}   // a stand-in drawn before the 3D cut-out exists is not kept
 
 /* ---------- the shop window ---------- */
 let shopTab=0,shopKind='sword',shopSel=null;
