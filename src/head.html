@@ -159,7 +159,7 @@ body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:no
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
-<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
+<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
 
 <style>
 /* ---------- shared sheet look: forge + backpack ---------- */
@@ -1042,6 +1042,10 @@ body.touch #eqBar kbd{display:none}
 body.touch #skBar{flex-direction:column-reverse;align-items:flex-end;right:calc(18px + env(safe-area-inset-right));bottom:calc(302px + env(safe-area-inset-bottom));gap:7px}
 body.touch .skB,body.touch .skB.s2,body.touch .skB.s3,body.touch .skB.s4{width:54px;height:54px;border-radius:15px}body.touch .skB b{font-size:0;margin-top:8px}body.touch .skB span{font-size:8px;margin:11px 1px 0;letter-spacing:0;line-height:1.1}
 .skList{margin:6px 0 0;font:600 12px var(--ui);color:#dff5df;line-height:1.5}.skList b{display:inline-block;min-width:18px;padding:0 5px;margin-right:5px;border-radius:5px;background:rgba(0,0,0,.5);color:#ffe45c;text-align:center}
+
+#btnHome{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));z-index:4;width:62px;height:62px;--sc:#8dffb0;display:block}
+#btnHome span{font-size:11px}#btnHome b{margin-top:8px}#btnHome.off{opacity:.45}
+body.touch #btnHome{width:54px;height:54px;border-radius:15px;bottom:auto;top:calc(214px + env(safe-area-inset-top))}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>

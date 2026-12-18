@@ -19,6 +19,7 @@ To play it from a link, turn on **GitHub Pages** (Settings → Pages → Deploy 
 | Left click / J | Attack |
 | Right click / R | Place / gather |
 | B / T / F / P | Weapon skills (Platinum+ / Emerald+ / Obsidian–Void / Primal) |
+| Y | Return to your zoo (6 min cooldown) |
 | Hold C | Zoom (telescope) |
 | E | Backpack |
 | G | Shop |

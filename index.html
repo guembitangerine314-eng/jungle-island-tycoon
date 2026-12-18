@@ -159,7 +159,7 @@ body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:no
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
-<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
+<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
 
 <style>
 /* ---------- shared sheet look: forge + backpack ---------- */
@@ -1042,6 +1042,10 @@ body.touch #eqBar kbd{display:none}
 body.touch #skBar{flex-direction:column-reverse;align-items:flex-end;right:calc(18px + env(safe-area-inset-right));bottom:calc(302px + env(safe-area-inset-bottom));gap:7px}
 body.touch .skB,body.touch .skB.s2,body.touch .skB.s3,body.touch .skB.s4{width:54px;height:54px;border-radius:15px}body.touch .skB b{font-size:0;margin-top:8px}body.touch .skB span{font-size:8px;margin:11px 1px 0;letter-spacing:0;line-height:1.1}
 .skList{margin:6px 0 0;font:600 12px var(--ui);color:#dff5df;line-height:1.5}.skList b{display:inline-block;min-width:18px;padding:0 5px;margin-right:5px;border-radius:5px;background:rgba(0,0,0,.5);color:#ffe45c;text-align:center}
+
+#btnHome{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));z-index:4;width:62px;height:62px;--sc:#8dffb0;display:block}
+#btnHome span{font-size:11px}#btnHome b{margin-top:8px}#btnHome.off{opacity:.45}
+body.touch #btnHome{width:54px;height:54px;border-radius:15px;bottom:auto;top:calc(214px + env(safe-area-inset-top))}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -2600,7 +2604,7 @@ const GSP=[],gGrid=new Map(),GCELL=64;let gRespawn=()=>{};
     if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){sp=wPick(WATG[t],pk);y=0;}else continue;}
     else{if(slopeAt(x,z)>0.9||blockedVeg(x,z))continue;if(b===VOLCANO&&VTa[k]>VOLC.rim-0.04)continue;
       while(t>=0&&!byBio[b][t].length)t--;if(t<0)continue;if(t<3&&hash2(Math.round(x),Math.round(z),977)>[0.55,0.6,0.8][t])continue;const list=byBio[b][t];sp=wPick(list,pk);}
-    if(hash2(Math.round(x),Math.round(z),4441)>0.513)continue;   // overall density x0.75, same tier mix
+    if(hash2(Math.round(x),Math.round(z),4441)>0.667)continue;   // overall density x0.75, same tier mix
     addG(sp,x,y,z,seed);}
   // every Common, Rare and Epic plant grows in at least two spots; Legendary and up follow the odds alone and may be missing from a map
   const cnt=new Array(SPECIES.length).fill(0);for(const s of GSP)cnt[s.sp]++;
@@ -4241,6 +4245,18 @@ function skHud(){if(skN++%4)return;   // a few times a second is plenty for butt
   if(key!==skKey){skKey=key;for(let s=0;s<4;s++){const S=it?skOf(s,it.tier):null,b=skBtn[s];skOn[s]=!!S;b.classList.toggle('on',!!S);if(S){b.style.setProperty('--sc',TIERS[it.tier].u);b.children[0].textContent=keyName(KB[SKKEY[s]]);b.children[1].textContent=S.nm;b.title=S.nm+' · '+S.d;}}}
   for(let s=0;s<4;s++){if(!skOn[s])continue;const b=skBtn[s],left=Math.max(0,skReady[s]-time),cd=Math.round(left/SKCDT[s]*50)/50,tx=left>0?String(Math.ceil(left)):'';
     if(b._cd!==cd){if(b._cd>0&&cd===0){b.classList.remove('rdy');void b.offsetWidth;b.classList.add('rdy');}b._cd=cd;b.style.setProperty('--cd',cd);}if(b._tx!==tx){b._tx=tx;b.children[3].textContent=tx;b.classList.toggle('cd',!!tx);}}}
+
+/* ---------- return home: straight back to your zoo, once every 6 minutes ---------- */
+const HOME_CD=360;let homeReady=0;
+const homeBtn=document.createElement('button');homeBtn.id='btnHome';homeBtn.className='skB on';homeBtn.innerHTML='<b></b><span>Home</span><i></i><em></em>';skBar.parentNode.insertBefore(homeBtn,skBar);
+homeBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();goHome();});
+function goHome(){if(P.dead||eqOpen||bagOpen||mapOpen||pfBusy)return;if(!BASE.built||ZP.on){toast('Build your zoo first, then you can return to it');return;}
+  if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));return;}homeReady=time+HOME_CD;
+  const C=0x8dffb0,W=0xffffff,x0=P.x,z0=P.z,y0=gY(x0,z0);fxRing(x0,y0+0.4,z0,1,12,0.5,C,W,1.2);skE(0.6,u=>SR(10,x0,y0,z0,5*(1-u),60,C,W,1.2,14,8,1,1-u));
+  teleport(BASE.x,BASE.z+BASE.ZD+10);P.face=Math.PI;held=-1;sfx('reveal',4);skFlash('#c8ffd8',0.45,500);
+  const y1=gY(P.x,P.z);fxRing(P.x,y1+0.4,P.z,12,1,0.5,C,W,1.2);fxSparks(P.x,y1+0.5,P.z,16,4,10,0.9,C,W);skE(0.8,u=>SR(10,P.x,y1,P.z,5*(1-u),60,C,W,1.2,14,8,1,1-u));toast('Welcome home 🏠','good');}
+let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/HOME_CD*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
+  if(k===homeKey)return;homeKey=k;homeBtn.children[0].textContent=keyName(KB.home);homeBtn.style.setProperty('--cd',cd);homeBtn.children[3].textContent=tx;homeBtn.classList.toggle('cd',!!tx);homeBtn.classList.toggle('off',!BASE.built);}
 /* =====================================================================
    the player's zoo. Built once on the cleared ground inland of the camp. Inside its walls: the plant deck
    (12 beds under a thatched pavilion), the tree grove (8 plots) and the animal enclosure.
@@ -5165,18 +5181,18 @@ function slashUpdate(dt){for(let i=SLASH.length-1;i>=0;i--){const s=SLASH[i];s.t
    3. Hotbar: which weapon or tool sits in each of slots 1-9, and the pet in 0
    ===================================================================== */
 const KDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',dive:'KeyZ',
-  attack:'KeyJ',sk1:'KeyB',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',gel:'KeyH',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
+  attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',gel:'KeyH',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
 const KMOUSE={attack:'Left click',act:'Right click'};
 const KNAME={fwd:'Move forward',back:'Move back',left:'Move left',right:'Move right',jump:'Jump',run:'Run',dive:'Crouch · dive in water',
-  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',gel:'Eat a gel',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
-const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','sk1','sk2','sk3','sk4','act','drop','away','zoom','gel','lock','view','map','bag','shop'];
+  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',gel:'Eat a gel',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
+const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','gel','lock','view','map','bag','shop'];
 let KB=Object.assign({},KDEF),KACT={},kbCapture=null,ctrlMode='fixed';const DP={u:0,d:0,l:0,r:0};
 function kbIndex(){{const k=document.getElementById('shopKey');if(k&&typeof KB!=='undefined')k.textContent=keyName(KB.shop);}KACT={};for(const a of KACTS)KACT[KB[a]]=a;}
-try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===4)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
+try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===5)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
 kbIndex();
 const LOOK={sens:1,lock:false,free:false};try{const s=JSON.parse(localStorage.getItem('jungle-island-look')||'null');if(s){LOOK.sens=Math.max(0.2,Math.min(3,+s.sens||1));}}catch(_){ }
 function lookSave(){try{localStorage.setItem('jungle-island-look',JSON.stringify({sens:LOOK.sens,lock:LOOK.lock}));}catch(_){ }}
-function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:4,kb:KB,mode:ctrlMode}));}catch(_){ }}
+function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:5,kb:KB,mode:ctrlMode}));}catch(_){ }}
 function keyName(c){if(!c)return'—';const m=/^Key([A-Z])$/.exec(c)||/^Digit(\d)$/.exec(c);if(m)return m[1];
   return({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',MetaLeft:'Left ⌘',MetaRight:'Right ⌘',
     ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Equal:'=',Minus:'-',Enter:'Enter',Tab:'Tab',CapsLock:'Caps Lock',Backspace:'Backspace',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",
@@ -5315,7 +5331,7 @@ let camEff=30;
 function setFP(on){if(on)camDist=0;else if(camDist<3.4)camDist=22;}
 btnView.addEventListener('click',()=>setFP(!fp));
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code===KB.jump&&!e.repeat)P.jb=0.15;const a=KACT[e.code];if(e.code==='Space'||e.code.startsWith('Arrow')||a||Object.values(KB).includes(e.code))e.preventDefault();if(e.repeat&&a!=='attack')return;
-  if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='gel')gelEat();if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);
+  if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='gel')gelEat();if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);if(a==='home')goHome();
   if(e.code==='Escape'){toggleMap(false);toggleBag(false);toggleEq(false);ctrlClose();}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 const keysClear=()=>{for(const k in keys)keys[k]=false;jumpHeld=false;zoomHeld=false;};
@@ -5539,7 +5555,7 @@ function fmtR(n){if(n<10000)return n.toLocaleString();const u=n>=1e9?['B',1e9]:n
 function incLine(sp){return sp&&sp.val?'<em class="inc r'+sp.rar+'">+'+fmtR(sp.val)+' coins / 5s in your zoo</em>':'';}
 function fmtC(n){if(innerWidth>520||n<10000)return n.toLocaleString();const u=n>=1e9?['B',1e9]:n>=1e6?['M',1e6]:['K',1e3],v=n/u[1];return(v>=100?Math.floor(v):v>=10?Math.floor(v*10)/10:Math.floor(v*100)/100)+u[0];}
 const atkEl=document.getElementById('btnAtk'),xcdEl=document.getElementById('xcd');let lastCd=-1;
-function hud(){hbTick();skHud();{const c=atkCd>0?Math.round(atkCd/atkMax*40)/40:0;if(c!==lastCd){lastCd=c;atkEl.style.setProperty('--cd',c);xcdEl.style.setProperty('--cd',c);xcdEl.classList.toggle('on',c>0);}}{const k=P.air>=AIR_MAX?-1:Math.ceil(P.air);if(k!==airKey){airKey=k;airEl.classList.toggle('on',k>=0);airEl.classList.toggle('out',k===0);let h='';for(let i=0;i<AIR_MAX;i++)h+='<i'+(i<k?'':' class="gone"')+'></i>';airEl.innerHTML=h;}underEl.classList.toggle('on',P.under);if(P.swim!==swimLbl){swimLbl=P.swim;btnRun.textContent=P.swim?'Dive':'Run';}}audioTick();const z=currentZone();if(z!==lastZone){lastZone=z;zoneName.textContent=z;zoneEl.classList.remove('pop');void zoneEl.offsetWidth;zoneEl.classList.add('pop');}
+function hud(){hbTick();skHud();homeHud();{const c=atkCd>0?Math.round(atkCd/atkMax*40)/40:0;if(c!==lastCd){lastCd=c;atkEl.style.setProperty('--cd',c);xcdEl.style.setProperty('--cd',c);xcdEl.classList.toggle('on',c>0);}}{const k=P.air>=AIR_MAX?-1:Math.ceil(P.air);if(k!==airKey){airKey=k;airEl.classList.toggle('on',k>=0);airEl.classList.toggle('out',k===0);let h='';for(let i=0;i<AIR_MAX;i++)h+='<i'+(i<k?'':' class="gone"')+'></i>';airEl.innerHTML=h;}underEl.classList.toggle('on',P.under);if(P.swim!==swimLbl){swimLbl=P.swim;btnRun.textContent=P.swim?'Dive':'Run';}}audioTick();const z=currentZone();if(z!==lastZone){lastZone=z;zoneName.textContent=z;zoneEl.classList.remove('pop');void zoneEl.offsetWidth;zoneEl.classList.add('pop');}
   coordsEl.textContent='X '+Math.round(P.x)+' · Z '+Math.round(P.z);
   const hp=Math.max(0,Math.ceil(P.hp));{const w=Math.max(0,P.hp/ST.hp*100)+'%';hpBar.style.width=w;hpGhost.style.width=w;hpWrap.classList.toggle('low',P.hp/ST.hp<0.3);}hpBar.classList.toggle('poison',!!P.poison);hpBar.classList.toggle('gel',P.gelT>0);hpTxt.textContent=hp+' / '+ST.hp+(P.poison?' · POISON':P.regen?' · +':'');hpWrap.classList.toggle('regen',!!P.regen);
   {const r=P.runT/RUN_SAFE;stamEl.classList.toggle('on',P.runT>0.3);stamEl.classList.toggle('tired',r>1);stamFill.style.width=Math.max(0,(1-Math.min(1,r))*100)+'%';}

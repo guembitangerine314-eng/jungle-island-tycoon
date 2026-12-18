@@ -146,7 +146,7 @@ const GSP=[],gGrid=new Map(),GCELL=64;let gRespawn=()=>{};
     if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){sp=wPick(WATG[t],pk);y=0;}else continue;}
     else{if(slopeAt(x,z)>0.9||blockedVeg(x,z))continue;if(b===VOLCANO&&VTa[k]>VOLC.rim-0.04)continue;
       while(t>=0&&!byBio[b][t].length)t--;if(t<0)continue;if(t<3&&hash2(Math.round(x),Math.round(z),977)>[0.55,0.6,0.8][t])continue;const list=byBio[b][t];sp=wPick(list,pk);}
-    if(hash2(Math.round(x),Math.round(z),4441)>0.513)continue;   // overall density x0.75, same tier mix
+    if(hash2(Math.round(x),Math.round(z),4441)>0.667)continue;   // overall density x0.75, same tier mix
     addG(sp,x,y,z,seed);}
   // every Common, Rare and Epic plant grows in at least two spots; Legendary and up follow the odds alone and may be missing from a map
   const cnt=new Array(SPECIES.length).fill(0);for(const s of GSP)cnt[s.sp]++;
