@@ -155,11 +155,11 @@ body.touch #stickZone{display:block}
 body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:normal;text-align:center;width:max-content;max-width:86vw}
 </style>
 <div id="dpad" aria-label="Movement buttons"><button data-d="u" aria-label="Forward">▲</button><button data-d="l" aria-label="Left">◀</button><button data-d="r" aria-label="Right">▶</button><button data-d="d" aria-label="Back">▼</button></div><div id="stickZone" aria-label="Movement stick"><div id="stick"><div id="knob"></div></div></div>
-<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)">🔭</button><button id="btnGel" class="chip" aria-label="Eat a gel"></button>
+<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)">🔭</button>
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
-<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
+<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
 
 <style>
 /* ---------- shared sheet look: forge + backpack ---------- */
@@ -1075,11 +1075,15 @@ const TEXJOBS=[];
 /* ---------- the world cache ----------
    The baked terrain and the painted textures only change when the game itself changes, so after the first visit they are kept in the
    browser's IndexedDB under a fingerprint of this script. The next visit reads them back instead of working them out again. */
-const CKEY=(()=>{let h=2166136261;for(let i=0;i<SRC.length;i+=7)h=Math.imul(h^SRC.charCodeAt(i),16777619);return 'w'+(h>>>0).toString(36)+'_'+SRC.length;})();
-let CACHED=null;const CSAVE={terr:null,tex:[]};
-const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('jungle-island-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('w');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
-const cacheLoad=(async()=>{try{const db=await idb();const v=await new Promise(ok=>{const q=db.transaction('w').objectStore('w').get(CKEY);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});db.close();return v;}catch(e){return null;}})();
-function cacheSave(){if(CACHED||!CSAVE.terr)return;setTimeout(async()=>{try{const db=await idb(),tx=db.transaction('w','readwrite'),st=tx.objectStore('w');st.clear();st.put(CSAVE,CKEY);tx.oncomplete=()=>db.close();}catch(e){}},2500);}
+// Entries are keyed by a fingerprint of the code that makes them (the world generator, each texture painter), so an update
+// that does not touch them keeps the cache. Unused entries are dropped when the cache is written.
+const hstr=s=>{let h=2166136261,g=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h=Math.imul(h^c,16777619);g=Math.imul(g,33)^c;}return(h>>>0).toString(36)+(g>>>0).toString(36);};
+const WKEY=(()=>{const a=SRC.indexOf('/*@'+'W0@*/'),b=SRC.indexOf('/*@'+'BAKE@*/');return 'terr:'+hstr(SRC.slice(a,b))+'_'+(b-a);})();
+let CACHED=null;const CSAVE=new Map();
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('jungle-island-cache2',1);r.onupgradeneeded=()=>r.result.createObjectStore('w');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
+const cacheLoad=(async()=>{try{const db=await idb();const m=await new Promise(ok=>{const st=db.transaction('w').objectStore('w'),out=new Map(),q=st.openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.set(c.key,c.value);c.continue();}else ok(out);};q.onerror=()=>ok(out);});db.close();return m;}catch(e){return null;}})();
+function cacheSave(){const nw=[...CSAVE].filter(([k])=>!(CACHED&&CACHED.has(k)));const stale=CACHED?[...CACHED.keys()].filter(k=>!CSAVE.has(k)):[];if(!nw.length&&!stale.length)return;
+  setTimeout(async()=>{try{const db=await idb(),tx=db.transaction('w','readwrite'),st=tx.objectStore('w');for(const k of stale)st.delete(k);for(const[k,v]of nw)st.put(v,k);tx.oncomplete=()=>db.close();}catch(e){}},4000);}
 /*@W0@*/
 /* =====================================================================
    Jungle Island prototype v6. Units = studs. Avatar is about 5 tall, walks 16/s.

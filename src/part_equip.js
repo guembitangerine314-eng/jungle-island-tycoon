@@ -6,8 +6,9 @@ const TIERC=['#c9925a','#ff8f4a','#d5dde4','#6fb1ff','#5ef3ff','#b07cff'],TIER3=
 const eq={active:null};   // the old fixed-price gear is gone; the Shop (part_shop) owns equipment now
 let ST={def:0,hp:100,atk:0,spd:0,block:0,auto:0};
 // v2 save: coins, what is in the backpack, every species ever found, and the base with what is planted on it
-function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
-function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
+let lastSeen=0;
+function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
+function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');lastSeen=d&&+d.seen||0;if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
     // species are saved by index: map old indices onto today's list (by name when the save has names, else by the known shift)
     {let M=null;if(Array.isArray(d.nm)){const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});M=v=>{const n=d.nm[v];return n in at?at[n]:-1;};}else if(!d.sv)M=v=>v>=G_OLD?v+G_ADD:v;
       if(M){const mo=o=>{const r={};for(const k in o||{}){const j=M(+k);if(j>=0)r[j]=o[k];}return r;},ma=a=>Array.isArray(a)?a.map(v=>v>=0?M(v):v):a;
@@ -79,16 +80,19 @@ function gearIcon(k,ci,ti){const cv=document.createElement('canvas');cv.width=cv
 const IC_BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',ICQ=[],ICQS=new Set();let icAll=null,icDirty=false;
 function icWant(key){if(ICQS.has(key))return;ICQS.add(key);ICQ.unshift(key);}
 const SICONS=[];const SICON=new Proxy(SICONS,{get(o,p){if(typeof p==='string'&&p.length<5&&p>='0'&&p<='9'){const v=o[p];if(v)return v;icWant('s'+p);return IC_BLANK;}return o[p];},set(o,p,v){o[p]=v;return true;}});
-function icBegin(){const SZ=256,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
+// icons render into their own offscreen target, so the game canvas is never resized (that used to stall the GPU every frame)
+let IC_RT=null,IC_A=null,IC_B=null;const IC_SZ=320;
+function icBegin(){const SZ=IC_SZ,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
+  if(!IC_RT){IC_RT=new THREE.WebGLRenderTarget(SZ,SZ,{depthBuffer:true});IC_RT.texture.encoding=THREE.sRGBEncoding;IC_A=new Uint8Array(SZ*SZ*4);IC_B=new Uint8Array(SZ*SZ*4);}
   for(const k in ico.m)ico.m[k].im.layers.set(1);cam.layers.set(1);scene.traverse(o=>{if(o.isLight&&!o.layers.test(cam.layers)){o.layers.enable(1);lit.push(o);}});
-  const pr=renderer.getPixelRatio(),oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha(),sm=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setPixelRatio(1);renderer.setSize(SZ,SZ,false);
-  const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=b.width=b.height=SZ;
-  return{SZ,ico,cam,lit,pr,oldCol,oldA,sm,a,b,ax:a.getContext('2d',{willReadFrequently:true}),bx:b.getContext('2d',{willReadFrequently:true}),Y0:6000};}
-function icEnd(C){for(const k in C.ico.m)scene.remove(C.ico.m[k].im);for(const o of C.lit)o.layers.disable(1);renderer.setClearColor(C.oldCol,C.oldA);renderer.setPixelRatio(C.pr);renderer.shadowMap.autoUpdate=C.sm;resize();renderer.shadowMap.needsUpdate=true;}
-function icShot(C){const{SZ,ax,bx,cam}=C;renderer.setClearColor(0x000000,1);renderer.render(scene,cam);ax.drawImage(renderer.domElement,0,0);renderer.setClearColor(0xffffff,1);renderer.render(scene,cam);bx.drawImage(renderer.domElement,0,0);
-  const A=ax.getImageData(0,0,SZ,SZ),B=bx.getImageData(0,0,SZ,SZ),d=A.data,w=B.data;let u0=SZ,u1=0,v0=SZ,v1=0;
-  for(let p=0;p<d.length;p+=4){let al=255-((w[p]-d[p])+(w[p+1]-d[p+1])+(w[p+2]-d[p+2]))/3;al=Math.max(al,Math.max(d[p],d[p+1],d[p+2])*0.9);al=al<6?0:Math.min(255,al);
-    if(al){const f=255/al;d[p]=Math.min(255,d[p]*f);d[p+1]=Math.min(255,d[p+1]*f);d[p+2]=Math.min(255,d[p+2]*f);if(al>40){const q=p>>2,u=q%SZ,v=(q/SZ)|0;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}}d[p+3]=al;}
+  const oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha(),sm=renderer.shadowMap.autoUpdate,fog=scene.fog;renderer.shadowMap.autoUpdate=false;scene.fog=null;
+  const a=document.createElement('canvas');a.width=a.height=SZ;return{SZ,ico,cam,lit,oldCol,oldA,sm,fog,a,ax:a.getContext('2d'),Y0:6000};}
+function icEnd(C){for(const k in C.ico.m)scene.remove(C.ico.m[k].im);for(const o of C.lit)o.layers.disable(1);renderer.setRenderTarget(null);renderer.setClearColor(C.oldCol,C.oldA);renderer.shadowMap.autoUpdate=C.sm;scene.fog=C.fog;}
+function icShot(C){const{SZ,ax,cam}=C;renderer.setRenderTarget(IC_RT);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(IC_RT,0,0,SZ,SZ,IC_A);
+  renderer.setClearColor(0xffffff,1);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(IC_RT,0,0,SZ,SZ,IC_B);renderer.setRenderTarget(null);
+  const A=ax.createImageData(SZ,SZ),d=A.data,s1=IC_A,w=IC_B;let u0=SZ,u1=0,v0=SZ,v1=0;
+  for(let y=0;y<SZ;y++){const ro=(SZ-1-y)*SZ*4,wo=y*SZ*4;for(let x=0;x<SZ;x++){const p=ro+x*4,q=wo+x*4;let al=255-((w[p]-s1[p])+(w[p+1]-s1[p+1])+(w[p+2]-s1[p+2]))/3;al=Math.max(al,Math.max(s1[p],s1[p+1],s1[p+2])*0.9);al=al<6?0:Math.min(255,al);
+    if(al){const f=255/al;d[q]=Math.min(255,s1[p]*f);d[q+1]=Math.min(255,s1[p+1]*f);d[q+2]=Math.min(255,s1[p+2]*f);if(al>40){if(x<u0)u0=x;if(x>u1)u1=x;if(y<v0)v0=y;if(y>v1)v1=y;}}d[q+3]=al;}}
   ax.putImageData(A,0,0);return[u0,u1,v0,v1];}
 function icSpecies(C,i){const sp=SPECIES[i],{ico,cam,Y0}=C;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9,mdl=null;ico.begin();
   if(sp.animal){mdl=BUILD[sp.animal]();if(mdl.o)poseQuad(mdl,0.6,0.5,0);mdl.g.position.set(0,Y0,0);mdl.g.rotation.y=-0.9;mdl.g.traverse(o=>o.layers.set(1));scene.add(mdl.g);mdl.g.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(mdl.g);x0=bb.min.x;x1=bb.max.x;y0=bb.min.y;y1=bb.max.y;z0=bb.min.z;z1=bb.max.z;}
@@ -100,16 +104,17 @@ function icWeapon(C,k,t,bs){const{cam,Y0}=C,m=wpnBuild(k,t,bs),wrap=new THREE.Gr
   const bb=new THREE.Box3();wrap.traverse(o=>{if(o.isMesh&&!o.userData.nf)bb.expandByObject(o);});const c=bb.getCenter(new THREE.Vector3()),R=bb.getSize(new THREE.Vector3()).length()/2+0.2;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(c.x+20,c.y+12,c.z+90);cam.lookAt(c);cam.updateProjectionMatrix();
   const[u0,u1,v0,v1]=icShot(C),cv=document.createElement('canvas');cv.width=cv.height=200;if(u1>u0){const sz=Math.max(u1-u0,v1-v0)*1.06+4,mx=(u0+u1)/2,my=(v0+v1)/2;cv.getContext('2d').drawImage(C.a,mx-sz/2,my-sz/2,sz,sz,0,0,200,200);}
   const key=k+t+(bs?'b':'');WREND[key]=cv;delete ICON[key];scene.remove(wrap);wpnFree(wrap);}
-// once a frame: asked-for icons first, then the rest in the background, a few milliseconds at most
-function icPump(budget){if(!ICQ.length&&!(icAll&&icAll.length))return;const t0=performance.now();let C=null,n=0;
-  try{while(n===0||performance.now()-t0<budget){let key=ICQ.shift();if(key===undefined){if(!icAll||!icAll.length)break;key=icAll.pop();if(ICQS.has(key)&&!ICQ.includes(key)&&(key[0]==='s'?SICONS[+key.slice(1)]:true))continue;}
+// once a frame: icons something asked for. The rest are only filled in while a menu is open (the game is paused then anyway).
+function icPump(budget,fill){if(!ICQ.length&&!(fill&&icAll&&icAll.length))return;const t0=performance.now();let C=null,n=0;
+  try{while(n===0||performance.now()-t0<budget){let key=ICQ.shift();if(key===undefined){if(!fill||!icAll||!icAll.length)break;key=icAll.pop();}
+      if(key[0]==='s'?SICONS[+key.slice(1)]:WREND[key.split('|').slice(0,2).join('')+(key.split('|')[2]==='1'?'b':'')])continue;
       ICQS.add(key);n++;if(!C)C=icBegin();
-      if(key[0]==='s'){const i=+key.slice(1);if(!SICONS[i]&&SPECIES[i])icSpecies(C,i);}else{const q=key.split('|'),wk=q[0]+q[1]+(q[2]==='1'?'b':'');if(!WREND[wk])icWeapon(C,q[0],+q[1],q[2]==='1');}}}
+      if(key[0]==='s'){const i=+key.slice(1);if(SPECIES[i])icSpecies(C,i);}else{const q=key.split('|');icWeapon(C,q[0],+q[1],q[2]==='1');}}}
   catch(e){console.error('icon',e);}finally{if(C){icEnd(C);icDirty=true;}}}
 // the background fill: weapons first (shop and hotbar), then plants and animals
 function icQueueAll(){const L=[];for(let i=SPECIES.length-1;i>=0;i--)L.push('s'+i);for(const k of KINDS5){for(let t=10;t>=0;t--)L.push(k+'|'+t+'|0');if(k==='sword'||k==='axe'||k==='rod')L.push(k+'|0|1');}icAll=L;}
 // redraw what is on screen once new icons have arrived (at most a few times a second)
-let icLast=0;function icRefresh(){if(!icDirty||time-icLast<0.35)return;icDirty=false;icLast=time;hbKey='';if(bagOpen)bagRender();if(eqOpen&&!pfBusy)shopRender();}
+let icLast=0;function icRefresh(){const nw=performance.now()/1000;if(!icDirty||nw-icLast<0.3)return;icDirty=false;icLast=nw;hbKey='';if(bagOpen)bagRender();if(eqOpen&&!pfBusy)shopRender();}
 
 for(const box of document.querySelectorAll('.embers')){let h='';for(let i=0;i<16;i++){const z=3+Math.random()*4;h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+z.toFixed(1)+'px;height:'+z.toFixed(1)+'px;--dx:'+((Math.random()-0.5)*160|0)+'px;animation-duration:'+(5+Math.random()*7).toFixed(1)+'s;animation-delay:-'+(Math.random()*12).toFixed(1)+'s"></i>';}box.innerHTML=h;}
 
@@ -201,7 +206,7 @@ function axeSwing(){const it=eqItem('axe');if(!it||atkCd>0||P.dead)return;held=-
 function hitAnimal(A,dmg){if(A.deadT)return;if(P.gelT>0)dmg*=P.gelA;if(A.hp===undefined)A.hp=ASTAT[A.t].hp;A.hp-=dmg;A.aggro=8;if(A.state==='idle'||A.state==='return'){A.state=SPEC[A.t].shy?'flee':'chase';A.st=0;}
   const dx=A.x-P.x,dz=A.z-P.z,l=Math.hypot(dx,dz)||1,nx=A.x+dx/l*1.6,nz=A.z+dz/l*1.6;if(okA(A,nx,nz)){A.x=nx;A.z=nz;}
   sfx('hit');foe=A;foeT=4;if(A.hp<=0){sfx('kill');A.deadT=time+240;A.fall=0;A.taken=false;animalDied(A);toast(SPEC[A.t].name+' is down. Gather the body and carry it to your zoo.','good');foe=null;}}
-function playerAttack(){if(P.dead||atkCd>0)return;if(held<0&&toolAttack())return;if(held>=0||hbSel!==0){held=-1;hbSel=0;fishStop();}shopAttack();}   // attacking always draws your weapon
+function playerAttack(){if(P.dead||atkCd>0)return;hbGel=-1;if(held<0&&toolAttack())return;if(held>=0||hbSel!==0){held=-1;hbSel=0;fishStop();}shopAttack();}   // attacking always draws your weapon
 const arrowMat=new THREE.MeshLambertMaterial({color:LC(0x6b4a2b)});
 function shotsUpdate(dt){for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.life-=dt;let done=s.life<=0;
     if(s.A&&!s.A.deadT){const tx=s.A.x-s.x,ty=s.A.y+1.4-s.y,tz=s.A.z-s.z,l=Math.hypot(tx,ty,tz)||1;s.vx=tx/l;s.vy=ty/l;s.vz=tz/l;if(l<2.4+s.sp*dt){done=true;

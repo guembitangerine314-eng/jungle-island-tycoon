@@ -6,18 +6,18 @@
    3. Hotbar: which weapon or tool sits in each of slots 1-9, and the pet in 0
    ===================================================================== */
 const KDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',dive:'KeyZ',
-  attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',gel:'KeyH',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
+  attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
 const KMOUSE={attack:'Left click',act:'Right click'};
 const KNAME={fwd:'Move forward',back:'Move back',left:'Move left',right:'Move right',jump:'Jump',run:'Run',dive:'Crouch · dive in water',
-  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',gel:'Eat a gel',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
-const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','gel','lock','view','map','bag','shop'];
+  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
+const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','lock','view','map','bag','shop'];
 let KB=Object.assign({},KDEF),KACT={},kbCapture=null,ctrlMode='fixed';const DP={u:0,d:0,l:0,r:0};
 function kbIndex(){{const k=document.getElementById('shopKey');if(k&&typeof KB!=='undefined')k.textContent=keyName(KB.shop);}KACT={};for(const a of KACTS)KACT[KB[a]]=a;}
-try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===5)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
+try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===6)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
 kbIndex();
 const LOOK={sens:1,lock:false,free:false};try{const s=JSON.parse(localStorage.getItem('jungle-island-look')||'null');if(s){LOOK.sens=Math.max(0.2,Math.min(3,+s.sens||1));}}catch(_){ }
 function lookSave(){try{localStorage.setItem('jungle-island-look',JSON.stringify({sens:LOOK.sens,lock:LOOK.lock}));}catch(_){ }}
-function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:5,kb:KB,mode:ctrlMode}));}catch(_){ }}
+function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:6,kb:KB,mode:ctrlMode}));}catch(_){ }}
 function keyName(c){if(!c)return'—';const m=/^Key([A-Z])$/.exec(c)||/^Digit(\d)$/.exec(c);if(m)return m[1];
   return({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',MetaLeft:'Left ⌘',MetaRight:'Right ⌘',
     ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Equal:'=',Minus:'-',Enter:'Enter',Tab:'Tab',CapsLock:'Caps Lock',Backspace:'Backspace',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",

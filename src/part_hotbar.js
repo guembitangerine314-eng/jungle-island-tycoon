@@ -15,14 +15,15 @@ function bestOf(t){const cur=eqItem(WT[t].slot);if(cur&&cur.t===t)return cur;let
 function slotItem(n){const r=hbMap[n];return r&&r!=='item'?bestOf(r):null;}
 function slotOn(n){const r=hbMap[n];if(!r||r==='item'||held>=0)return false;if(r==='axe')return hbSel===1;if(r==='rod')return hbSel===2;const w=eqItem('weapon');return hbSel===0&&!!w&&w.t===r;}
 function hbInit(){player.sword.visible=player.bow.visible=player.staff.visible=false;}
+const hbHas=sp=>sp>=GEL_ID?SHOP.gel[sp-GEL_ID]>0:inv[sp]>0;
 function hbList(){const max=itemSlots().length,out=new Array(max).fill(undefined),used=new Set();
-  for(let k=0;k<max;k++){const sp=hbPins[k];if(sp>=0&&inv[sp]>0&&!used.has(sp)){out[k]=sp;used.add(sp);}}
-  const rest=Object.keys(inv).map(Number).filter(i=>inv[i]>0&&!used.has(i));for(let k=0;k<max&&rest.length;k++)if(out[k]===undefined)out[k]=rest.shift();
+  for(let k=0;k<max;k++){const sp=hbPins[k];if(sp>=0&&hbHas(sp)&&!used.has(sp)){out[k]=sp;used.add(sp);}}
+  const rest=[0,1,2,3].filter(i=>SHOP.gel[i]>0).map(i=>GEL_ID+i).concat(Object.keys(inv).map(Number).filter(i=>inv[i]>0)).filter(i=>!used.has(i));for(let k=0;k<max&&rest.length;k++)if(out[k]===undefined)out[k]=rest.shift();
   if(held>=0&&inv[held]>0&&!out.includes(held))out[max-1]=held;return out;}
 function hbRender(){const list=hbList(),IS=itemSlots();let h='';rbHot=['weapon','axe','rod'].some(k=>{const it=eqItem(k);return it&&!it.basic&&it.tier===10;});
   for(let n=0;n<9;n++){const role=hbMap[n];
     if(role!=='item'){const it=slotItem(n),on=slotOn(n);h+='<button class="hb'+(on?' on':'')+(it?'':' none')+'" data-n="'+n+'" style="--tc:'+(it?(it.basic?'#d8ccb8':TIERS[it.tier].u):'#888')+'" aria-label="'+WT[role].nm+'"><kbd>'+(n+1)+'</kbd>'+(it?'<img src="'+itemImg(it)+'" alt="" draggable="false">':'')+'<span>'+WT[role].nm+'</span></button>';continue;}
-    const k=IS.indexOf(n),sp=list[k];if(sp===undefined){h+='<button class="hb none" data-n="'+n+'" data-k="'+k+'" tabindex="-1"><kbd>'+(n+1)+'</kbd></button>';continue;}const S=SPECIES[sp];
+    const k=IS.indexOf(n),sp=list[k];if(sp===undefined){h+='<button class="hb none" data-n="'+n+'" data-k="'+k+'" tabindex="-1"><kbd>'+(n+1)+'</kbd></button>';continue;}if(sp>=GEL_ID){const g=sp-GEL_ID,G=GELS[g];h+='<button class="hb'+(hbGel===g?' on':'')+'" data-n="'+n+'" data-k="'+k+'" data-sp="'+sp+'" style="--tc:'+G.c+'" aria-label="'+G.nm+'"><kbd>'+(n+1)+'</kbd><img src="'+gelIcon(g)+'" alt="" draggable="false"><b>x'+SHOP.gel[g]+'</b><span>'+G.nm+'</span></button>';continue;}const S=SPECIES[sp];
     h+='<button class="hb'+(held===sp?' on':'')+'" data-n="'+n+'" data-k="'+k+'" data-sp="'+sp+'" style="--tc:'+RARCSS[S.rar]+'" aria-label="'+S.nm+'"><kbd>'+(n+1)+'</kbd><img src="'+SICON[sp]+'" alt="" draggable="false"><b>x'+inv[sp]+'</b><span>'+S.nm+'</span></button>';}
   {const it=eqItem('pet'),out=it&&!SHOP.petOff;h+='<button class="hb pet'+(it?'':' none')+(out?' on':'')+'" data-p="1" style="--tc:'+(it?(it.basic?'#d8ccb8':TIERS[it.tier].u):'#888')+'" aria-label="Pet"><kbd>0</kbd>'+(it?'<img src="'+itemImg(it)+'" alt="" draggable="false">':'')+'<span>'+(it?(out?'Pet out':'Pet away'):'Pet')+'</span></button>';}
   hbEl.innerHTML=h;
@@ -32,13 +33,13 @@ function hbRender(){const list=hbList(),IS=itemSlots();let h='';rbHot=['weapon',
 function hbPutKind(n,t,id){const role=roleOf(t),j=hbMap.indexOf(role);if(j!==n){const old=hbMap[n];hbMap[n]=role;if(j>=0)hbMap[j]=old;}
   const it=id!==undefined?itemById(id):bestOf(t);if(it){SHOP.load[WT[it.t].slot]=it.id;eqApply();}held=-1;hbSel=role==='axe'?1:role==='rod'?2:0;fishStop();hbKey='';saveGame();sfx('equip');
   toast((it?itemName(it):WT[t].nm)+' · hotbar slot '+(n+1),'good');}
-function hbSlot(n){const r=hbMap[n];if(r===undefined||P.dead)return;
+function hbSlot(n){const r=hbMap[n];if(r===undefined||P.dead)return;const gp=r==='item'?hbList()[itemSlots().indexOf(n)]:undefined;if(gp>=GEL_ID){const g=gp-GEL_ID;if(hbGel===g)hbGel=-1;else{if(held>=0)putAway();hbGel=g;hbSel=-1;fishStop();toast(GELS[g].nm+' ready · right click to eat');}sfx('equip');return;}hbGel=-1;
   if(r==='axe'||r==='rod'){hbPick(r==='axe'?1:2);return;}
   if(r!=='item'){const it=bestOf(r);if(!it){sfx('no');toast('You have no '+WT[r].nm.toLowerCase()+' yet · pull one in the Shop');return;}if(slotOn(n)){hbSel=-1;sfx('equip');return;}
     if(SHOP.load.weapon!==it.id){SHOP.load.weapon=it.id;eqApply();saveGame();}held=-1;hbSel=0;fishStop();sfx('equip');return;}const sp=hbList()[itemSlots().indexOf(n)];if(sp===undefined)return;fishStop();if(held===sp)putAway();else holdPlant(sp);}
-function hbPick(n){if(P.dead)return;if(n<3){if(held>=0)held=-1;else if(hbSel===n){hbSel=-1;sfx('equip');return;}hbSel=n;if(n!==2)fishStop();sfx('equip');return;}
+function hbPick(n){if(P.dead)return;hbGel=-1;if(n<3){if(held>=0)held=-1;else if(hbSel===n){hbSel=-1;sfx('equip');return;}hbSel=n;if(n!==2)fishStop();sfx('equip');return;}
   const sp=hbList()[n-3];if(sp===undefined)return;fishStop();if(held===sp)putAway();else holdPlant(sp);}
-function hbTick(){const l=SHOP.load,key=hbMap.join('')+hbSel+(ZP.on?'z':'')+'|'+held+'|'+l.weapon+','+l.axe+','+l.rod+','+l.pet+(SHOP.petOff?'x':'')+'|'+fishS.st+'|'+hbList().map(i=>i===undefined?'':i+':'+inv[i]).join(',');if(key!==hbKey){hbKey=key;hbRender();}wpnAnim(time);}
+function hbTick(){const l=SHOP.load,key=hbMap.join('')+hbSel+(ZP.on?'z':'')+'|'+held+'|'+hbGel+SHOP.gel.join('.')+'|'+l.weapon+','+l.axe+','+l.rod+','+l.pet+(SHOP.petOff?'x':'')+'|'+fishS.st+'|'+hbList().map(i=>i===undefined?'':i+':'+inv[i]).join(',');if(key!==hbKey){hbKey=key;hbRender();}wpnAnim(time);}
 function petToggle(){const it=eqItem('pet');if(!it){toast('No pet yet · pets arrive with the Utility section of the Shop');return;}SHOP.petOff=!SHOP.petOff;sfx('equip');toast(SHOP.petOff?'Your pet goes back to the zoo':'Your pet follows you');hbKey='';saveGame();}
 hbEl.addEventListener('click',e=>{const b=e.target.closest('.hb');if(!b)return;if(b.dataset.p!==undefined){petToggle();return;}if(b.dataset.sp===undefined&&b.dataset.n!==undefined&&hbMap[+b.dataset.n]!=='item')hbSlot(+b.dataset.n);else if(b.dataset.sp!==undefined){const sp=+b.dataset.sp;fishStop();if(held===sp)putAway();else holdPlant(sp);}});
 addEventListener('keydown',e=>{const m=/^Digit([1-9])$/.exec(e.code);if(m&&!eqOpen&&!bagOpen)hbSlot(+m[1]-1);if(e.code==='Digit0'&&!eqOpen&&!bagOpen)petToggle();});

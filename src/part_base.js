@@ -225,11 +225,14 @@ function zooTags(){let n=0;const near=BASE.built&&Math.hypot(P.x-BASE.x,P.z-BASE
   if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z);}
     for(const a of PEN.list){if(!a.M)continue;const r=(FAUNA[a.type]?FAUNA[a.type][2]:ASTAT[a.type].r)*PSC[a.type]*0.55+3.5;add(SPECIES[a.sp],a.x,(a.M.g.position.y||BASE.g)+r,a.z);}}
   for(let i=n;i<ZT.length;i++)if(ZT[i].style.display!=='none')ZT[i].style.display='none';}
-function holdPlant(i){if((inv[i]|0)<=0)return;if(held!==i)holdT=0;held=i;sfx('lift');}
+function holdPlant(i){if((inv[i]|0)<=0)return;hbGel=-1;if(held!==i)holdT=0;held=i;sfx('lift');}
 function putAway(){held=-1;sfx('equip');}
 function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;plotSp[bi]=held;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
   toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':sp.nm+' placed · <span class="r'+sp.rar+'">+'+sp.val+' / 5s</span>','good');eqRender();saveGame();}
 function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
+// while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
+function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
+  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
 function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)if(plotSp[i]>=0)sum+=SPECIES[plotSp[i]].val;for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */

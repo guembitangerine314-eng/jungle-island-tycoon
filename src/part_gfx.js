@@ -39,10 +39,11 @@ function canvasTex(W,Hh,pix,draw,norm,vars){const ti=texN++,cv=document.createEl
     if(norm){const im2=c.getImageData(0,0,W,Hh),e=im2.data,m=[0,0,0],n=e.length/4;for(let i=0;i<e.length;i+=4){m[0]+=e[i];m[1]+=e[i+1];m[2]+=e[i+2];}
       for(let k=0;k<3;k++)m[k]=127.5/(m[k]/n);for(let i=0;i<e.length;i+=4){e[i]=Math.min(255,e[i]*m[0]);e[i+1]=Math.min(255,e[i+1]*m[1]);e[i+2]=Math.min(255,e[i+2]*m[2]);}c.putImageData(im2,0,0);}
     t.needsUpdate=true;};
-  const keep=d=>{CSAVE.tex[ti]=d;return d;},raw=()=>{const im=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);im[o]=col[0];im[o+1]=col[1];im[o+2]=col[2];im[o+3]=255;o+=4;}return im;};
-  const hit=CACHED&&CACHED.tex&&CACHED.tex[ti];if(hit&&hit.length===W*Hh*4){TEXJOBS.push({paint,p:Promise.resolve(hit)});return t;}
-  if(!POOL){paint(keep(raw()));return t;}
   let kit=tnoise.toString()+';'+tfbm.toString()+';';try{if(typeof belly==='function')kit+='const belly='+belly.toString()+';';}catch(_){ }
+  const vsig=Object.entries(vars||{}).map(([k,v])=>k+'='+(v&&v.length>8?v.length+':'+v[0]+':'+v[v.length>>1]+':'+v[v.length-1]:JSON.stringify(v))).join(';'),key='tex:'+hstr(pix.toString()+'|'+vsig+'|'+kit+'|'+(draw?draw.toString():'')+'|'+norm)+'_'+W+'x'+Hh;
+  const keep=d=>{if(d)CSAVE.set(key,d);return d;},raw=()=>{const im=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);im[o]=col[0];im[o+1]=col[1];im[o+2]=col[2];im[o+3]=255;o+=4;}return im;};
+  const hit=CACHED&&CACHED.get(key);if(hit&&hit.length===W*Hh*4){CSAVE.set(key,hit);TEXJOBS.push({paint,p:Promise.resolve(hit)});return t;}
+  if(!POOL){paint(keep(raw()));return t;}
   TEXJOBS.push({paint,p:POOL.run({t:'tex',w:W,h:Hh,src:pix.toString(),vars:vars||{},kit}).then(r=>keep(r.d),()=>keep(raw()))});return t;}
 // waits for every texture still being painted, then finishes them in order
 async function texReady(){const L=TEXJOBS.splice(0);const ds=await Promise.all(L.map(j=>j.p));for(let i=0;i<L.length;i++)L[i].paint(ds[i]);if(POOL)POOL.done();cacheSave();}

@@ -155,11 +155,11 @@ body.touch #stickZone{display:block}
 body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:normal;text-align:center;width:max-content;max-width:86vw}
 </style>
 <div id="dpad" aria-label="Movement buttons"><button data-d="u" aria-label="Forward">▲</button><button data-d="l" aria-label="Left">◀</button><button data-d="r" aria-label="Right">▶</button><button data-d="d" aria-label="Back">▼</button></div><div id="stickZone" aria-label="Movement stick"><div id="stick"><div id="knob"></div></div></div>
-<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)">🔭</button><button id="btnGel" class="chip" aria-label="Eat a gel"></button>
+<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)">🔭</button>
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
-<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · H gel · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
+<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
 
 <style>
 /* ---------- shared sheet look: forge + backpack ---------- */
@@ -1075,11 +1075,15 @@ const TEXJOBS=[];
 /* ---------- the world cache ----------
    The baked terrain and the painted textures only change when the game itself changes, so after the first visit they are kept in the
    browser's IndexedDB under a fingerprint of this script. The next visit reads them back instead of working them out again. */
-const CKEY=(()=>{let h=2166136261;for(let i=0;i<SRC.length;i+=7)h=Math.imul(h^SRC.charCodeAt(i),16777619);return 'w'+(h>>>0).toString(36)+'_'+SRC.length;})();
-let CACHED=null;const CSAVE={terr:null,tex:[]};
-const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('jungle-island-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('w');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
-const cacheLoad=(async()=>{try{const db=await idb();const v=await new Promise(ok=>{const q=db.transaction('w').objectStore('w').get(CKEY);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});db.close();return v;}catch(e){return null;}})();
-function cacheSave(){if(CACHED||!CSAVE.terr)return;setTimeout(async()=>{try{const db=await idb(),tx=db.transaction('w','readwrite'),st=tx.objectStore('w');st.clear();st.put(CSAVE,CKEY);tx.oncomplete=()=>db.close();}catch(e){}},2500);}
+// Entries are keyed by a fingerprint of the code that makes them (the world generator, each texture painter), so an update
+// that does not touch them keeps the cache. Unused entries are dropped when the cache is written.
+const hstr=s=>{let h=2166136261,g=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h=Math.imul(h^c,16777619);g=Math.imul(g,33)^c;}return(h>>>0).toString(36)+(g>>>0).toString(36);};
+const WKEY=(()=>{const a=SRC.indexOf('/*@'+'W0@*/'),b=SRC.indexOf('/*@'+'BAKE@*/');return 'terr:'+hstr(SRC.slice(a,b))+'_'+(b-a);})();
+let CACHED=null;const CSAVE=new Map();
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('jungle-island-cache2',1);r.onupgradeneeded=()=>r.result.createObjectStore('w');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});
+const cacheLoad=(async()=>{try{const db=await idb();const m=await new Promise(ok=>{const st=db.transaction('w').objectStore('w'),out=new Map(),q=st.openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.set(c.key,c.value);c.continue();}else ok(out);};q.onerror=()=>ok(out);});db.close();return m;}catch(e){return null;}})();
+function cacheSave(){const nw=[...CSAVE].filter(([k])=>!(CACHED&&CACHED.has(k)));const stale=CACHED?[...CACHED.keys()].filter(k=>!CSAVE.has(k)):[];if(!nw.length&&!stale.length)return;
+  setTimeout(async()=>{try{const db=await idb(),tx=db.transaction('w','readwrite'),st=tx.objectStore('w');for(const k of stale)st.delete(k);for(const[k,v]of nw)st.put(v,k);tx.oncomplete=()=>db.close();}catch(e){}},4000);}
 /*@W0@*/
 /* =====================================================================
    Jungle Island prototype v6. Units = studs. Avatar is about 5 tall, walks 16/s.
@@ -1258,15 +1262,16 @@ const SITES={};
 const H=new Float32Array(NV*NV),B=new Uint8Array(NV*NV),E=new Float32Array(NV*NV),RFa=new Float32Array(NV*NV),VTa=new Float32Array(NV*NV),LFa=new Float32Array(NV*NV),MZa=new Float32Array(NV*NV),LKa=new Float32Array(NV*NV);
 const CR=new Float32Array(NV*NV),CG=new Float32Array(NV*NV),CB=new Float32Array(NV*NV),SP=new Float32Array(NV*NV*4); // SP = grass, litter, sand, rock
 CACHED=await Promise.race([cacheLoad,new Promise(r=>setTimeout(()=>r(null),1500))]);
-if(CACHED&&CACHED.terr&&CACHED.terr.h.length===NV*NV){const c=CACHED.terr;H.set(c.h);E.set(c.e);RFa.set(c.rf);VTa.set(c.vt);LFa.set(c.lf);MZa.set(c.mz);LKa.set(c.lk);B.set(c.b);}
-else{CACHED=null;{const bakeRows=(j0,j1)=>{for(let j=j0;j<j1;j++)for(let i=0;i<NV;i++){const k=j*NV+i;sample(-WORLD+i*CELL,-WORLD+j*CELL);H[k]=I.h;E[k]=I.e;RFa[k]=I.rf;VTa[k]=I.vt;LFa[k]=I.lf;MZa[k]=I.mz;LKa[k]=I.lk;B[k]=biomeOf();}};
+const TC=CACHED&&CACHED.get(WKEY);
+if(TC&&TC.h.length===NV*NV){const c=TC;CSAVE.set(WKEY,TC);H.set(c.h);E.set(c.e);RFa.set(c.rf);VTa.set(c.vt);LFa.set(c.lf);MZa.set(c.mz);LKa.set(c.lk);B.set(c.b);}
+else{{const bakeRows=(j0,j1)=>{for(let j=j0;j<j1;j++)for(let i=0;i<NV;i++){const k=j*NV+i;sample(-WORLD+i*CELL,-WORLD+j*CELL);H[k]=I.h;E[k]=I.e;RFa[k]=I.rf;VTa[k]=I.vt;LFa[k]=I.lf;MZa[k]=I.mz;LKa[k]=I.lk;B[k]=biomeOf();}};
   // shared out in bands of rows across the helper threads; a band that fails is baked here
   // this thread bakes its own share (the first rows) while the helpers do the rest
   if(POOL){const mine=Math.floor(NV/(POOL.n+1)),nb=POOL.n*3,step=Math.ceil((NV-mine)/nb),jobs=[];for(let j0=mine;j0<NV;j0+=step){const j1=Math.min(NV,j0+step);
       jobs.push(POOL.run({t:'terr',j0,j1}).then(r=>{const o=r.o,at=j0*NV;H.set(o.h,at);E.set(o.e,at);RFa.set(o.rf,at);VTa.set(o.vt,at);LFa.set(o.lf,at);MZa.set(o.mz,at);LKa.set(o.lk,at);B.set(o.b,at);},()=>bakeRows(j0,j1)));}
     bakeRows(0,mine);await Promise.all(jobs);}
   else bakeRows(0,NV);}
-  CSAVE.terr={h:H,e:E,rf:RFa,vt:VTa,lf:LFa,mz:MZa,lk:LKa,b:B};}
+  CSAVE.set(WKEY,{h:H,e:E,rf:RFa,vt:VTa,lf:LFa,mz:MZa,lk:LKa,b:B});}
 // from here on everything else reads the layout in real (stretched) coordinates
 for(const o of[VOLC,PLAT,SWAMP_C,GRASS_C,BAMB_C,HIGH_C,LAGOON_C,BAY,...ISLETS,...LAKES])for(const k of['x','z','r','rx','rz'])if(k in o)o[k]*=MS;
 function getHeight(x,z){let gx=(x+WORLD)/CELL,gz=(z+WORLD)/CELL;
@@ -1357,10 +1362,11 @@ function canvasTex(W,Hh,pix,draw,norm,vars){const ti=texN++,cv=document.createEl
     if(norm){const im2=c.getImageData(0,0,W,Hh),e=im2.data,m=[0,0,0],n=e.length/4;for(let i=0;i<e.length;i+=4){m[0]+=e[i];m[1]+=e[i+1];m[2]+=e[i+2];}
       for(let k=0;k<3;k++)m[k]=127.5/(m[k]/n);for(let i=0;i<e.length;i+=4){e[i]=Math.min(255,e[i]*m[0]);e[i+1]=Math.min(255,e[i+1]*m[1]);e[i+2]=Math.min(255,e[i+2]*m[2]);}c.putImageData(im2,0,0);}
     t.needsUpdate=true;};
-  const keep=d=>{CSAVE.tex[ti]=d;return d;},raw=()=>{const im=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);im[o]=col[0];im[o+1]=col[1];im[o+2]=col[2];im[o+3]=255;o+=4;}return im;};
-  const hit=CACHED&&CACHED.tex&&CACHED.tex[ti];if(hit&&hit.length===W*Hh*4){TEXJOBS.push({paint,p:Promise.resolve(hit)});return t;}
-  if(!POOL){paint(keep(raw()));return t;}
   let kit=tnoise.toString()+';'+tfbm.toString()+';';try{if(typeof belly==='function')kit+='const belly='+belly.toString()+';';}catch(_){ }
+  const vsig=Object.entries(vars||{}).map(([k,v])=>k+'='+(v&&v.length>8?v.length+':'+v[0]+':'+v[v.length>>1]+':'+v[v.length-1]:JSON.stringify(v))).join(';'),key='tex:'+hstr(pix.toString()+'|'+vsig+'|'+kit+'|'+(draw?draw.toString():'')+'|'+norm)+'_'+W+'x'+Hh;
+  const keep=d=>{if(d)CSAVE.set(key,d);return d;},raw=()=>{const im=new Uint8ClampedArray(W*Hh*4),col=[0,0,0];let o=0;for(let y=0;y<Hh;y++)for(let x=0;x<W;x++){pix(x/W,y/Hh,col,x,y);im[o]=col[0];im[o+1]=col[1];im[o+2]=col[2];im[o+3]=255;o+=4;}return im;};
+  const hit=CACHED&&CACHED.get(key);if(hit&&hit.length===W*Hh*4){CSAVE.set(key,hit);TEXJOBS.push({paint,p:Promise.resolve(hit)});return t;}
+  if(!POOL){paint(keep(raw()));return t;}
   TEXJOBS.push({paint,p:POOL.run({t:'tex',w:W,h:Hh,src:pix.toString(),vars:vars||{},kit}).then(r=>keep(r.d),()=>keep(raw()))});return t;}
 // waits for every texture still being painted, then finishes them in order
 async function texReady(){const L=TEXJOBS.splice(0);const ds=await Promise.all(L.map(j=>j.p));for(let i=0;i<L.length;i++)L[i].paint(ds[i]);if(POOL)POOL.done();cacheSave();}
@@ -3556,8 +3562,9 @@ const TIERC=['#c9925a','#ff8f4a','#d5dde4','#6fb1ff','#5ef3ff','#b07cff'],TIER3=
 const eq={active:null};   // the old fixed-price gear is gone; the Shop (part_shop) owns equipment now
 let ST={def:0,hp:100,atk:0,spd:0,block:0,auto:0};
 // v2 save: coins, what is in the backpack, every species ever found, and the base with what is planted on it
-function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
-function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
+let lastSeen=0;
+function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
+function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');lastSeen=d&&+d.seen||0;if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
     // species are saved by index: map old indices onto today's list (by name when the save has names, else by the known shift)
     {let M=null;if(Array.isArray(d.nm)){const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});M=v=>{const n=d.nm[v];return n in at?at[n]:-1;};}else if(!d.sv)M=v=>v>=G_OLD?v+G_ADD:v;
       if(M){const mo=o=>{const r={};for(const k in o||{}){const j=M(+k);if(j>=0)r[j]=o[k];}return r;},ma=a=>Array.isArray(a)?a.map(v=>v>=0?M(v):v):a;
@@ -3629,16 +3636,19 @@ function gearIcon(k,ci,ti){const cv=document.createElement('canvas');cv.width=cv
 const IC_BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',ICQ=[],ICQS=new Set();let icAll=null,icDirty=false;
 function icWant(key){if(ICQS.has(key))return;ICQS.add(key);ICQ.unshift(key);}
 const SICONS=[];const SICON=new Proxy(SICONS,{get(o,p){if(typeof p==='string'&&p.length<5&&p>='0'&&p<='9'){const v=o[p];if(v)return v;icWant('s'+p);return IC_BLANK;}return o[p];},set(o,p,v){o[p]=v;return true;}});
-function icBegin(){const SZ=256,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
+// icons render into their own offscreen target, so the game canvas is never resized (that used to stall the GPU every frame)
+let IC_RT=null,IC_A=null,IC_B=null;const IC_SZ=320;
+function icBegin(){const SZ=IC_SZ,ico=DynLayer({box:80,cyl:500,sph:600,cone:400,stem:80,rock:60,card:260,strip:360,gcard:260,glow:160}),cam=new THREE.OrthographicCamera(-1,1,1,-1,0.1,400),lit=[];
+  if(!IC_RT){IC_RT=new THREE.WebGLRenderTarget(SZ,SZ,{depthBuffer:true});IC_RT.texture.encoding=THREE.sRGBEncoding;IC_A=new Uint8Array(SZ*SZ*4);IC_B=new Uint8Array(SZ*SZ*4);}
   for(const k in ico.m)ico.m[k].im.layers.set(1);cam.layers.set(1);scene.traverse(o=>{if(o.isLight&&!o.layers.test(cam.layers)){o.layers.enable(1);lit.push(o);}});
-  const pr=renderer.getPixelRatio(),oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha(),sm=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setPixelRatio(1);renderer.setSize(SZ,SZ,false);
-  const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=a.height=b.width=b.height=SZ;
-  return{SZ,ico,cam,lit,pr,oldCol,oldA,sm,a,b,ax:a.getContext('2d',{willReadFrequently:true}),bx:b.getContext('2d',{willReadFrequently:true}),Y0:6000};}
-function icEnd(C){for(const k in C.ico.m)scene.remove(C.ico.m[k].im);for(const o of C.lit)o.layers.disable(1);renderer.setClearColor(C.oldCol,C.oldA);renderer.setPixelRatio(C.pr);renderer.shadowMap.autoUpdate=C.sm;resize();renderer.shadowMap.needsUpdate=true;}
-function icShot(C){const{SZ,ax,bx,cam}=C;renderer.setClearColor(0x000000,1);renderer.render(scene,cam);ax.drawImage(renderer.domElement,0,0);renderer.setClearColor(0xffffff,1);renderer.render(scene,cam);bx.drawImage(renderer.domElement,0,0);
-  const A=ax.getImageData(0,0,SZ,SZ),B=bx.getImageData(0,0,SZ,SZ),d=A.data,w=B.data;let u0=SZ,u1=0,v0=SZ,v1=0;
-  for(let p=0;p<d.length;p+=4){let al=255-((w[p]-d[p])+(w[p+1]-d[p+1])+(w[p+2]-d[p+2]))/3;al=Math.max(al,Math.max(d[p],d[p+1],d[p+2])*0.9);al=al<6?0:Math.min(255,al);
-    if(al){const f=255/al;d[p]=Math.min(255,d[p]*f);d[p+1]=Math.min(255,d[p+1]*f);d[p+2]=Math.min(255,d[p+2]*f);if(al>40){const q=p>>2,u=q%SZ,v=(q/SZ)|0;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}}d[p+3]=al;}
+  const oldCol=new THREE.Color();renderer.getClearColor(oldCol);const oldA=renderer.getClearAlpha(),sm=renderer.shadowMap.autoUpdate,fog=scene.fog;renderer.shadowMap.autoUpdate=false;scene.fog=null;
+  const a=document.createElement('canvas');a.width=a.height=SZ;return{SZ,ico,cam,lit,oldCol,oldA,sm,fog,a,ax:a.getContext('2d'),Y0:6000};}
+function icEnd(C){for(const k in C.ico.m)scene.remove(C.ico.m[k].im);for(const o of C.lit)o.layers.disable(1);renderer.setRenderTarget(null);renderer.setClearColor(C.oldCol,C.oldA);renderer.shadowMap.autoUpdate=C.sm;scene.fog=C.fog;}
+function icShot(C){const{SZ,ax,cam}=C;renderer.setRenderTarget(IC_RT);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(IC_RT,0,0,SZ,SZ,IC_A);
+  renderer.setClearColor(0xffffff,1);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(IC_RT,0,0,SZ,SZ,IC_B);renderer.setRenderTarget(null);
+  const A=ax.createImageData(SZ,SZ),d=A.data,s1=IC_A,w=IC_B;let u0=SZ,u1=0,v0=SZ,v1=0;
+  for(let y=0;y<SZ;y++){const ro=(SZ-1-y)*SZ*4,wo=y*SZ*4;for(let x=0;x<SZ;x++){const p=ro+x*4,q=wo+x*4;let al=255-((w[p]-s1[p])+(w[p+1]-s1[p+1])+(w[p+2]-s1[p+2]))/3;al=Math.max(al,Math.max(s1[p],s1[p+1],s1[p+2])*0.9);al=al<6?0:Math.min(255,al);
+    if(al){const f=255/al;d[q]=Math.min(255,s1[p]*f);d[q+1]=Math.min(255,s1[p+1]*f);d[q+2]=Math.min(255,s1[p+2]*f);if(al>40){if(x<u0)u0=x;if(x>u1)u1=x;if(y<v0)v0=y;if(y>v1)v1=y;}}d[q+3]=al;}}
   ax.putImageData(A,0,0);return[u0,u1,v0,v1];}
 function icSpecies(C,i){const sp=SPECIES[i],{ico,cam,Y0}=C;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9,mdl=null;ico.begin();
   if(sp.animal){mdl=BUILD[sp.animal]();if(mdl.o)poseQuad(mdl,0.6,0.5,0);mdl.g.position.set(0,Y0,0);mdl.g.rotation.y=-0.9;mdl.g.traverse(o=>o.layers.set(1));scene.add(mdl.g);mdl.g.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(mdl.g);x0=bb.min.x;x1=bb.max.x;y0=bb.min.y;y1=bb.max.y;z0=bb.min.z;z1=bb.max.z;}
@@ -3650,16 +3660,17 @@ function icWeapon(C,k,t,bs){const{cam,Y0}=C,m=wpnBuild(k,t,bs),wrap=new THREE.Gr
   const bb=new THREE.Box3();wrap.traverse(o=>{if(o.isMesh&&!o.userData.nf)bb.expandByObject(o);});const c=bb.getCenter(new THREE.Vector3()),R=bb.getSize(new THREE.Vector3()).length()/2+0.2;cam.left=-R;cam.right=R;cam.top=R;cam.bottom=-R;cam.position.set(c.x+20,c.y+12,c.z+90);cam.lookAt(c);cam.updateProjectionMatrix();
   const[u0,u1,v0,v1]=icShot(C),cv=document.createElement('canvas');cv.width=cv.height=200;if(u1>u0){const sz=Math.max(u1-u0,v1-v0)*1.06+4,mx=(u0+u1)/2,my=(v0+v1)/2;cv.getContext('2d').drawImage(C.a,mx-sz/2,my-sz/2,sz,sz,0,0,200,200);}
   const key=k+t+(bs?'b':'');WREND[key]=cv;delete ICON[key];scene.remove(wrap);wpnFree(wrap);}
-// once a frame: asked-for icons first, then the rest in the background, a few milliseconds at most
-function icPump(budget){if(!ICQ.length&&!(icAll&&icAll.length))return;const t0=performance.now();let C=null,n=0;
-  try{while(n===0||performance.now()-t0<budget){let key=ICQ.shift();if(key===undefined){if(!icAll||!icAll.length)break;key=icAll.pop();if(ICQS.has(key)&&!ICQ.includes(key)&&(key[0]==='s'?SICONS[+key.slice(1)]:true))continue;}
+// once a frame: icons something asked for. The rest are only filled in while a menu is open (the game is paused then anyway).
+function icPump(budget,fill){if(!ICQ.length&&!(fill&&icAll&&icAll.length))return;const t0=performance.now();let C=null,n=0;
+  try{while(n===0||performance.now()-t0<budget){let key=ICQ.shift();if(key===undefined){if(!fill||!icAll||!icAll.length)break;key=icAll.pop();}
+      if(key[0]==='s'?SICONS[+key.slice(1)]:WREND[key.split('|').slice(0,2).join('')+(key.split('|')[2]==='1'?'b':'')])continue;
       ICQS.add(key);n++;if(!C)C=icBegin();
-      if(key[0]==='s'){const i=+key.slice(1);if(!SICONS[i]&&SPECIES[i])icSpecies(C,i);}else{const q=key.split('|'),wk=q[0]+q[1]+(q[2]==='1'?'b':'');if(!WREND[wk])icWeapon(C,q[0],+q[1],q[2]==='1');}}}
+      if(key[0]==='s'){const i=+key.slice(1);if(SPECIES[i])icSpecies(C,i);}else{const q=key.split('|');icWeapon(C,q[0],+q[1],q[2]==='1');}}}
   catch(e){console.error('icon',e);}finally{if(C){icEnd(C);icDirty=true;}}}
 // the background fill: weapons first (shop and hotbar), then plants and animals
 function icQueueAll(){const L=[];for(let i=SPECIES.length-1;i>=0;i--)L.push('s'+i);for(const k of KINDS5){for(let t=10;t>=0;t--)L.push(k+'|'+t+'|0');if(k==='sword'||k==='axe'||k==='rod')L.push(k+'|0|1');}icAll=L;}
 // redraw what is on screen once new icons have arrived (at most a few times a second)
-let icLast=0;function icRefresh(){if(!icDirty||time-icLast<0.35)return;icDirty=false;icLast=time;hbKey='';if(bagOpen)bagRender();if(eqOpen&&!pfBusy)shopRender();}
+let icLast=0;function icRefresh(){const nw=performance.now()/1000;if(!icDirty||nw-icLast<0.3)return;icDirty=false;icLast=nw;hbKey='';if(bagOpen)bagRender();if(eqOpen&&!pfBusy)shopRender();}
 
 for(const box of document.querySelectorAll('.embers')){let h='';for(let i=0;i<16;i++){const z=3+Math.random()*4;h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+z.toFixed(1)+'px;height:'+z.toFixed(1)+'px;--dx:'+((Math.random()-0.5)*160|0)+'px;animation-duration:'+(5+Math.random()*7).toFixed(1)+'s;animation-delay:-'+(Math.random()*12).toFixed(1)+'s"></i>';}box.innerHTML=h;}
 
@@ -3751,7 +3762,7 @@ function axeSwing(){const it=eqItem('axe');if(!it||atkCd>0||P.dead)return;held=-
 function hitAnimal(A,dmg){if(A.deadT)return;if(P.gelT>0)dmg*=P.gelA;if(A.hp===undefined)A.hp=ASTAT[A.t].hp;A.hp-=dmg;A.aggro=8;if(A.state==='idle'||A.state==='return'){A.state=SPEC[A.t].shy?'flee':'chase';A.st=0;}
   const dx=A.x-P.x,dz=A.z-P.z,l=Math.hypot(dx,dz)||1,nx=A.x+dx/l*1.6,nz=A.z+dz/l*1.6;if(okA(A,nx,nz)){A.x=nx;A.z=nz;}
   sfx('hit');foe=A;foeT=4;if(A.hp<=0){sfx('kill');A.deadT=time+240;A.fall=0;A.taken=false;animalDied(A);toast(SPEC[A.t].name+' is down. Gather the body and carry it to your zoo.','good');foe=null;}}
-function playerAttack(){if(P.dead||atkCd>0)return;if(held<0&&toolAttack())return;if(held>=0||hbSel!==0){held=-1;hbSel=0;fishStop();}shopAttack();}   // attacking always draws your weapon
+function playerAttack(){if(P.dead||atkCd>0)return;hbGel=-1;if(held<0&&toolAttack())return;if(held>=0||hbSel!==0){held=-1;hbSel=0;fishStop();}shopAttack();}   // attacking always draws your weapon
 const arrowMat=new THREE.MeshLambertMaterial({color:LC(0x6b4a2b)});
 function shotsUpdate(dt){for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.life-=dt;let done=s.life<=0;
     if(s.A&&!s.A.deadT){const tx=s.A.x-s.x,ty=s.A.y+1.4-s.y,tz=s.A.z-s.z,l=Math.hypot(tx,ty,tz)||1;s.vx=tx/l;s.vy=ty/l;s.vz=tz/l;if(l<2.4+s.sp*dt){done=true;
@@ -3819,9 +3830,9 @@ const bxLeft=b=>{const s=bxS(b);return{n1:Math.max(0,STK[b]-s.u),n2:Math.max(0,S
 const bxCost=(b,n)=>{const s=bxS(b);let c=0;for(let i=0;i<n;i++)c+=BOXES[b].cost*(s.u+i<STK[b]?1:2);return c;};
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return(t/60|0)+':'+String(t%60).padStart(2,'0');};
 /* ---- utility: the telescope and the gels ---- */
-const SCOPE_Z=[1.6,2.5,3.2,4,5,6,7.2,8.5,10,12,14],scopeCost=l=>4000*Math.pow(3,l);
-const GELS=[{nm:'Gold Gel',cost:2500,dur:5,reg:3,atk:1.1,c:'#ffd23f',e:'#c98a00'},{nm:'Diamond Gel',cost:60000,dur:6,reg:9,atk:1.25,c:'#5fd8ff',e:'#1a6ad0'},
-  {nm:'Titanium Gel',cost:1500000,dur:8,reg:25,atk:1.5,c:'#d5dde8',e:'#6a7890'},{nm:'Gel of GOD',cost:40000000,dur:10,reg:80,atk:2.2,c:'#fff6d0',e:'#ff9a1f'}];
+const SCOPE_Z=[1.6,2.5,3.2,4,5,6,7.2,8.5,10,12,14],scopeCost=l=>50000*Math.pow(3,l);
+const GELS=[{nm:'Gold Gel',cost:20000,dur:5,reg:3,atk:1.1,c:'#ffd23f',e:'#c98a00'},{nm:'Diamond Gel',cost:90000,dur:6,reg:9,atk:1.25,c:'#5fd8ff',e:'#1a6ad0'},
+  {nm:'Titanium Gel',cost:400000,dur:8,reg:25,atk:1.5,c:'#d5dde8',e:'#6a7890'},{nm:'Gel of GOD',cost:3000000,dur:10,reg:80,atk:2.2,c:'#fff6d0',e:'#ff9a1f'}];
 const GELIC=[];function gelIcon(i){if(GELIC[i])return GELIC[i];const G=GELS[i],cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');g.translate(64,66);
   if(i===3){const h=g.createRadialGradient(0,0,8,0,0,62);h.addColorStop(0,'rgba(255,240,170,.95)');h.addColorStop(1,'rgba(255,200,80,0)');g.fillStyle=h;g.fillRect(-64,-66,128,128);g.save();g.globalAlpha=0.5;for(let k=0;k<12;k++){g.rotate(Math.PI/6);g.fillStyle='hsl('+k*30+',100%,65%)';g.beginPath();g.moveTo(-3,0);g.lineTo(3,0);g.lineTo(0,-62);g.fill();}g.restore();}
   const star=(R,r)=>{g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?r:R;g.lineTo(Math.cos(a)*q,Math.sin(a)*q);}g.closePath();};
@@ -3835,11 +3846,13 @@ const GELIC=[];function gelIcon(i){if(GELIC[i])return GELIC[i];const G=GELS[i],c
     g.fill();g.stroke();}
   g.globalAlpha=0.55;g.fillStyle='#fff';g.beginPath();g.ellipse(-13,-19,13,6,-0.6,0,7);g.fill();g.restore();GELIC[i]=cv.toDataURL();return GELIC[i];}
 function gelBuy(i,n){const G=GELS[i],c=G.cost*n;if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.gel[i]+=n;SHOP.gsel=i;sfx('buy');toast('+'+n+' '+G.nm,'good');gelHud();eqRender();saveGame();}
-function gelEat(){let i=SHOP.gsel|0;if(!(SHOP.gel[i]>0)){i=SHOP.gel.findIndex(n=>n>0);if(i<0){toast('No gels · buy some in Shop › Utility');return;}SHOP.gsel=i;}if(P.dead)return;
-  const G=GELS[i];SHOP.gel[i]--;P.gelT=G.dur;P.gelR=G.reg;P.gelA=G.atk;sfx('pick',Math.min(7,2+i*2));toast(G.nm+' · +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' s','good');gelHud();saveGame();}
+// gels live in the hotbar: pick the slot, then right click (or the action button) to eat one
+let hbGel=-1;const GEL_ID=9000;
+function gelEat(i){if(i===undefined)i=hbGel;if(!(i>=0)||!(SHOP.gel[i]>0)){hbGel=-1;return;}if(P.dead)return;
+  const G=GELS[i];SHOP.gel[i]--;if(!SHOP.gel[i])hbGel=-1;P.gelT=G.dur;P.gelR=G.reg;P.gelA=G.atk;sfx('pick',Math.min(7,2+i*2));toast(G.nm+' · +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' s','good');gelHud();saveGame();}
 function gelTick(dt){if(!(P.gelT>0))return;P.gelT-=dt;if(!P.dead&&P.hp<ST.hp)P.hp=Math.min(ST.hp,P.hp+P.gelR*dt);if(P.gelT<=0){P.gelT=0;gelHud();}}
-const gelBtn=document.getElementById('btnGel');gelBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();gelEat();});
-function gelHud(){let i=SHOP.gsel|0;if(!(SHOP.gel[i]>0))i=SHOP.gel.findIndex(n=>n>0);const has=i>=0&&SHOP.gel[i]>0;gelBtn.classList.toggle('has',has);if(has){const k=i+':'+SHOP.gel[i];if(gelBtn._k!==k){gelBtn._k=k;gelBtn.innerHTML='<img src="'+gelIcon(i)+'" alt="'+GELS[i].nm+'"><i>'+SHOP.gel[i]+'</i>';}}}
+
+function gelHud(){hbKey='';}
 function scopeBuy(){const l=SHOP.scope|0;if(l>=10)return;const c=scopeCost(l);if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.scope=l+1;sfx('buy');toast('Telescope ×'+SCOPE_Z[l+1]+' · hold C (or the 🔭 button) to look','good');eqRender();saveGame();}
 setInterval(()=>{if(!eqOpen||shopTab!==1)return;let re=false;document.querySelectorAll('#eqList [data-rs]').forEach(el=>{const b=+el.dataset.rs,s=bxS(b);if(!s.t){re=true;return;}el.textContent=mmss(s.t-Date.now());});if(re)eqRender();},1000);
 const itemName=it=>(it.basic?'Basic':TIERS[it.tier].nm)+' '+WT[it.t].nm;
@@ -3986,8 +3999,8 @@ function shopRender(enter){const L=eqListEl;eqListEl.classList.toggle('enter',!!
     h+='<p class="shNote">Gear that helps out in the wild. Hold <b>C</b> (or the 🔭 button) to zoom in; let go to zoom back out.</p>';
     h+='<div class="stc" style="--bc:#7dd0ff"><div class="stI">🔭</div><div class="stM"><h4>Telescope <b>×'+SCOPE_Z[l]+'</b></h4><p>'+(l?'See further, through the haze. Spot rare glints above the trees from a lookout hill.':'Without one you can only squint (×1.6). Buy it to see far across the jungle.')+'</p><div class="stBar"><u style="width:'+(l*10)+'%"></u></div><small>Level '+l+' / 10 · '+(full?'max zoom':'next ×'+SCOPE_Z[l+1])+'</small></div>'+
       (full?'<div class="stB"><span class="stMax">MAX</span></div>':'<div class="stB"><button class="sb'+(coins<c?' no':'')+'" data-scope="1"><b>'+(l?'Upgrade':'Buy')+'</b><span>'+COIN+c.toLocaleString()+'</span></button></div>')+'</div>';
-    GELS.forEach((G,i)=>{const n=SHOP.gel[i]|0,sel=(SHOP.gsel|0)===i&&n>0;
-      h+='<div class="stc gelc'+(sel?' sel':'')+'" style="--bc:'+G.c+'" data-gsel="'+i+'"><div class="stI"><img src="'+gelIcon(i)+'" alt=""></div><div class="stM"><h4>'+G.nm+' <b>'+n+' owned</b></h4><p>Eat it: +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' seconds.</p><small>'+(sel?'Ready on the gel button · key H':n?'Tap to make it the one you eat':'One use each')+'</small></div>'+
+    GELS.forEach((G,i)=>{const n=SHOP.gel[i]|0,sel=false;
+      h+='<div class="stc gelc'+(sel?' sel':'')+'" style="--bc:'+G.c+'" data-gsel="'+i+'"><div class="stI"><img src="'+gelIcon(i)+'" alt=""></div><div class="stM"><h4>'+G.nm+' <b>'+n+' owned</b></h4><p>Eat it: +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' seconds.</p><small>'+(n?'In your hotbar · pick its slot, then right click to eat':'One use each · goes into your hotbar')+'</small></div>'+
         '<div class="stB"><button class="sb'+(coins<G.cost?' no':'')+'" data-gel="'+i+'" data-n="1"><b>Buy 1</b><span>'+COIN+G.cost.toLocaleString()+'</span></button><button class="sb ten'+(coins<G.cost*5?' no':'')+'" data-gel="'+i+'" data-n="5">×5</button></div></div>';});}
   L.innerHTML=h;}
 eqStatsEl.addEventListener('click',e=>{const b=e.target.closest('.ld');if(!b)return;const it=eqItem(b.dataset.slot);shopTab=1;shopKind='gear';shopSel=it?it.id:null;sfx('ui');shopRender(true);});
@@ -3995,7 +4008,7 @@ eqListEl.addEventListener('click',e=>{const t=e.target;let b;
   if((b=t.closest('[data-scope]')))scopeBuy();else if((b=t.closest('[data-gel]')))gelBuy(+b.dataset.gel,+b.dataset.n);
   else if((b=t.closest('.sb')))statBuy(b.dataset.k,+b.dataset.n);
   else if((b=t.closest('.bo')))doOpen(shopKind,+b.dataset.box,+b.dataset.n);
-  else if((b=t.closest('[data-gsel]'))){const i=+b.dataset.gsel;if(SHOP.gel[i]>0){SHOP.gsel=i;gelHud();eqRender();saveGame();}}
+  
   else if((b=t.closest('.kchips button'))){shopKind=b.dataset.kind;sfx('ui');shopRender(true);eqListEl.scrollTop=0;}
   else if((b=t.closest('.icard'))){shopSel=+b.dataset.id===shopSel?null:+b.dataset.id;sfx('ui');shopRender();}
   else if((b=t.closest('.eqb')))equipItem(+b.dataset.id);
@@ -4484,11 +4497,14 @@ function zooTags(){let n=0;const near=BASE.built&&Math.hypot(P.x-BASE.x,P.z-BASE
   if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z);}
     for(const a of PEN.list){if(!a.M)continue;const r=(FAUNA[a.type]?FAUNA[a.type][2]:ASTAT[a.type].r)*PSC[a.type]*0.55+3.5;add(SPECIES[a.sp],a.x,(a.M.g.position.y||BASE.g)+r,a.z);}}
   for(let i=n;i<ZT.length;i++)if(ZT[i].style.display!=='none')ZT[i].style.display='none';}
-function holdPlant(i){if((inv[i]|0)<=0)return;if(held!==i)holdT=0;held=i;sfx('lift');}
+function holdPlant(i){if((inv[i]|0)<=0)return;hbGel=-1;if(held!==i)holdT=0;held=i;sfx('lift');}
 function putAway(){held=-1;sfx('equip');}
 function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;plotSp[bi]=held;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
   toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':sp.nm+' placed · <span class="r'+sp.rar+'">+'+sp.val+' / 5s</span>','good');eqRender();saveGame();}
 function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
+// while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
+function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
+  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
 function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)if(plotSp[i]>=0)sum+=SPECIES[plotSp[i]].val;for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
@@ -4855,14 +4871,15 @@ function bestOf(t){const cur=eqItem(WT[t].slot);if(cur&&cur.t===t)return cur;let
 function slotItem(n){const r=hbMap[n];return r&&r!=='item'?bestOf(r):null;}
 function slotOn(n){const r=hbMap[n];if(!r||r==='item'||held>=0)return false;if(r==='axe')return hbSel===1;if(r==='rod')return hbSel===2;const w=eqItem('weapon');return hbSel===0&&!!w&&w.t===r;}
 function hbInit(){player.sword.visible=player.bow.visible=player.staff.visible=false;}
+const hbHas=sp=>sp>=GEL_ID?SHOP.gel[sp-GEL_ID]>0:inv[sp]>0;
 function hbList(){const max=itemSlots().length,out=new Array(max).fill(undefined),used=new Set();
-  for(let k=0;k<max;k++){const sp=hbPins[k];if(sp>=0&&inv[sp]>0&&!used.has(sp)){out[k]=sp;used.add(sp);}}
-  const rest=Object.keys(inv).map(Number).filter(i=>inv[i]>0&&!used.has(i));for(let k=0;k<max&&rest.length;k++)if(out[k]===undefined)out[k]=rest.shift();
+  for(let k=0;k<max;k++){const sp=hbPins[k];if(sp>=0&&hbHas(sp)&&!used.has(sp)){out[k]=sp;used.add(sp);}}
+  const rest=[0,1,2,3].filter(i=>SHOP.gel[i]>0).map(i=>GEL_ID+i).concat(Object.keys(inv).map(Number).filter(i=>inv[i]>0)).filter(i=>!used.has(i));for(let k=0;k<max&&rest.length;k++)if(out[k]===undefined)out[k]=rest.shift();
   if(held>=0&&inv[held]>0&&!out.includes(held))out[max-1]=held;return out;}
 function hbRender(){const list=hbList(),IS=itemSlots();let h='';rbHot=['weapon','axe','rod'].some(k=>{const it=eqItem(k);return it&&!it.basic&&it.tier===10;});
   for(let n=0;n<9;n++){const role=hbMap[n];
     if(role!=='item'){const it=slotItem(n),on=slotOn(n);h+='<button class="hb'+(on?' on':'')+(it?'':' none')+'" data-n="'+n+'" style="--tc:'+(it?(it.basic?'#d8ccb8':TIERS[it.tier].u):'#888')+'" aria-label="'+WT[role].nm+'"><kbd>'+(n+1)+'</kbd>'+(it?'<img src="'+itemImg(it)+'" alt="" draggable="false">':'')+'<span>'+WT[role].nm+'</span></button>';continue;}
-    const k=IS.indexOf(n),sp=list[k];if(sp===undefined){h+='<button class="hb none" data-n="'+n+'" data-k="'+k+'" tabindex="-1"><kbd>'+(n+1)+'</kbd></button>';continue;}const S=SPECIES[sp];
+    const k=IS.indexOf(n),sp=list[k];if(sp===undefined){h+='<button class="hb none" data-n="'+n+'" data-k="'+k+'" tabindex="-1"><kbd>'+(n+1)+'</kbd></button>';continue;}if(sp>=GEL_ID){const g=sp-GEL_ID,G=GELS[g];h+='<button class="hb'+(hbGel===g?' on':'')+'" data-n="'+n+'" data-k="'+k+'" data-sp="'+sp+'" style="--tc:'+G.c+'" aria-label="'+G.nm+'"><kbd>'+(n+1)+'</kbd><img src="'+gelIcon(g)+'" alt="" draggable="false"><b>x'+SHOP.gel[g]+'</b><span>'+G.nm+'</span></button>';continue;}const S=SPECIES[sp];
     h+='<button class="hb'+(held===sp?' on':'')+'" data-n="'+n+'" data-k="'+k+'" data-sp="'+sp+'" style="--tc:'+RARCSS[S.rar]+'" aria-label="'+S.nm+'"><kbd>'+(n+1)+'</kbd><img src="'+SICON[sp]+'" alt="" draggable="false"><b>x'+inv[sp]+'</b><span>'+S.nm+'</span></button>';}
   {const it=eqItem('pet'),out=it&&!SHOP.petOff;h+='<button class="hb pet'+(it?'':' none')+(out?' on':'')+'" data-p="1" style="--tc:'+(it?(it.basic?'#d8ccb8':TIERS[it.tier].u):'#888')+'" aria-label="Pet"><kbd>0</kbd>'+(it?'<img src="'+itemImg(it)+'" alt="" draggable="false">':'')+'<span>'+(it?(out?'Pet out':'Pet away'):'Pet')+'</span></button>';}
   hbEl.innerHTML=h;
@@ -4872,13 +4889,13 @@ function hbRender(){const list=hbList(),IS=itemSlots();let h='';rbHot=['weapon',
 function hbPutKind(n,t,id){const role=roleOf(t),j=hbMap.indexOf(role);if(j!==n){const old=hbMap[n];hbMap[n]=role;if(j>=0)hbMap[j]=old;}
   const it=id!==undefined?itemById(id):bestOf(t);if(it){SHOP.load[WT[it.t].slot]=it.id;eqApply();}held=-1;hbSel=role==='axe'?1:role==='rod'?2:0;fishStop();hbKey='';saveGame();sfx('equip');
   toast((it?itemName(it):WT[t].nm)+' · hotbar slot '+(n+1),'good');}
-function hbSlot(n){const r=hbMap[n];if(r===undefined||P.dead)return;
+function hbSlot(n){const r=hbMap[n];if(r===undefined||P.dead)return;const gp=r==='item'?hbList()[itemSlots().indexOf(n)]:undefined;if(gp>=GEL_ID){const g=gp-GEL_ID;if(hbGel===g)hbGel=-1;else{if(held>=0)putAway();hbGel=g;hbSel=-1;fishStop();toast(GELS[g].nm+' ready · right click to eat');}sfx('equip');return;}hbGel=-1;
   if(r==='axe'||r==='rod'){hbPick(r==='axe'?1:2);return;}
   if(r!=='item'){const it=bestOf(r);if(!it){sfx('no');toast('You have no '+WT[r].nm.toLowerCase()+' yet · pull one in the Shop');return;}if(slotOn(n)){hbSel=-1;sfx('equip');return;}
     if(SHOP.load.weapon!==it.id){SHOP.load.weapon=it.id;eqApply();saveGame();}held=-1;hbSel=0;fishStop();sfx('equip');return;}const sp=hbList()[itemSlots().indexOf(n)];if(sp===undefined)return;fishStop();if(held===sp)putAway();else holdPlant(sp);}
-function hbPick(n){if(P.dead)return;if(n<3){if(held>=0)held=-1;else if(hbSel===n){hbSel=-1;sfx('equip');return;}hbSel=n;if(n!==2)fishStop();sfx('equip');return;}
+function hbPick(n){if(P.dead)return;hbGel=-1;if(n<3){if(held>=0)held=-1;else if(hbSel===n){hbSel=-1;sfx('equip');return;}hbSel=n;if(n!==2)fishStop();sfx('equip');return;}
   const sp=hbList()[n-3];if(sp===undefined)return;fishStop();if(held===sp)putAway();else holdPlant(sp);}
-function hbTick(){const l=SHOP.load,key=hbMap.join('')+hbSel+(ZP.on?'z':'')+'|'+held+'|'+l.weapon+','+l.axe+','+l.rod+','+l.pet+(SHOP.petOff?'x':'')+'|'+fishS.st+'|'+hbList().map(i=>i===undefined?'':i+':'+inv[i]).join(',');if(key!==hbKey){hbKey=key;hbRender();}wpnAnim(time);}
+function hbTick(){const l=SHOP.load,key=hbMap.join('')+hbSel+(ZP.on?'z':'')+'|'+held+'|'+hbGel+SHOP.gel.join('.')+'|'+l.weapon+','+l.axe+','+l.rod+','+l.pet+(SHOP.petOff?'x':'')+'|'+fishS.st+'|'+hbList().map(i=>i===undefined?'':i+':'+inv[i]).join(',');if(key!==hbKey){hbKey=key;hbRender();}wpnAnim(time);}
 function petToggle(){const it=eqItem('pet');if(!it){toast('No pet yet · pets arrive with the Utility section of the Shop');return;}SHOP.petOff=!SHOP.petOff;sfx('equip');toast(SHOP.petOff?'Your pet goes back to the zoo':'Your pet follows you');hbKey='';saveGame();}
 hbEl.addEventListener('click',e=>{const b=e.target.closest('.hb');if(!b)return;if(b.dataset.p!==undefined){petToggle();return;}if(b.dataset.sp===undefined&&b.dataset.n!==undefined&&hbMap[+b.dataset.n]!=='item')hbSlot(+b.dataset.n);else if(b.dataset.sp!==undefined){const sp=+b.dataset.sp;fishStop();if(held===sp)putAway();else holdPlant(sp);}});
 addEventListener('keydown',e=>{const m=/^Digit([1-9])$/.exec(e.code);if(m&&!eqOpen&&!bagOpen)hbSlot(+m[1]-1);if(e.code==='Digit0'&&!eqOpen&&!bagOpen)petToggle();});
@@ -5181,18 +5198,18 @@ function slashUpdate(dt){for(let i=SLASH.length-1;i>=0;i--){const s=SLASH[i];s.t
    3. Hotbar: which weapon or tool sits in each of slots 1-9, and the pet in 0
    ===================================================================== */
 const KDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',dive:'KeyZ',
-  attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',gel:'KeyH',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
+  attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
 const KMOUSE={attack:'Left click',act:'Right click'};
 const KNAME={fwd:'Move forward',back:'Move back',left:'Move left',right:'Move right',jump:'Jump',run:'Run',dive:'Crouch · dive in water',
-  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',gel:'Eat a gel',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
-const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','gel','lock','view','map','bag','shop'];
+  attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
+const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','lock','view','map','bag','shop'];
 let KB=Object.assign({},KDEF),KACT={},kbCapture=null,ctrlMode='fixed';const DP={u:0,d:0,l:0,r:0};
 function kbIndex(){{const k=document.getElementById('shopKey');if(k&&typeof KB!=='undefined')k.textContent=keyName(KB.shop);}KACT={};for(const a of KACTS)KACT[KB[a]]=a;}
-try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===5)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
+try{const s=JSON.parse(localStorage.getItem('jungle-island-keys')||'null');if(s){if(s.v===6)for(const k in KDEF)if(typeof s.kb?.[k]==='string')KB[k]=s.kb[k];if(['fixed','float','dpad'].includes(s.mode))ctrlMode=s.mode;}}catch(_){ }
 kbIndex();
 const LOOK={sens:1,lock:false,free:false};try{const s=JSON.parse(localStorage.getItem('jungle-island-look')||'null');if(s){LOOK.sens=Math.max(0.2,Math.min(3,+s.sens||1));}}catch(_){ }
 function lookSave(){try{localStorage.setItem('jungle-island-look',JSON.stringify({sens:LOOK.sens,lock:LOOK.lock}));}catch(_){ }}
-function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:5,kb:KB,mode:ctrlMode}));}catch(_){ }}
+function ctrlSave(){try{localStorage.setItem('jungle-island-keys',JSON.stringify({v:6,kb:KB,mode:ctrlMode}));}catch(_){ }}
 function keyName(c){if(!c)return'—';const m=/^Key([A-Z])$/.exec(c)||/^Digit(\d)$/.exec(c);if(m)return m[1];
   return({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',MetaLeft:'Left ⌘',MetaRight:'Right ⌘',
     ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Equal:'=',Minus:'-',Enter:'Enter',Tab:'Tab',CapsLock:'Caps Lock',Backspace:'Backspace',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",
@@ -5331,7 +5348,7 @@ let camEff=30;
 function setFP(on){if(on)camDist=0;else if(camDist<3.4)camDist=22;}
 btnView.addEventListener('click',()=>setFP(!fp));
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code===KB.jump&&!e.repeat)P.jb=0.15;const a=KACT[e.code];if(e.code==='Space'||e.code.startsWith('Arrow')||a||Object.values(KB).includes(e.code))e.preventDefault();if(e.repeat&&a!=='attack')return;
-  if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='gel')gelEat();if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);if(a==='home')goHome();
+  if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);if(a==='home')goHome();
   if(e.code==='Escape'){toggleMap(false);toggleBag(false);toggleEq(false);ctrlClose();}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 const keysClear=()=>{for(const k in keys)keys[k]=false;jumpHeld=false;zoomHeld=false;};
@@ -5465,7 +5482,8 @@ function update(dt,t){
   // gathering: prompt for the nearest one, automatic pick-up if a gatherer is equipped
   gBest=P.dead?null:gUpdate(t,dt);
   // one context action at a time: build the base, place or pick up a plant on a bed, otherwise gather
-  {let key='',html='',col='#ffcf5a',fn=null;if(!P.dead){const a=baseAction()||wildAction(!!gBest);
+  {let key='',html='',col='#ffcf5a',fn=null;if(!P.dead&&hbGel>=0&&SHOP.gel[hbGel]>0){const G=GELS[hbGel];key='gel'+hbGel;html='Eat '+G.nm+' <small>+'+G.reg+' hp/s · attack ×'+G.atk+' · '+G.dur+' s</small>';col=G.c;fn=()=>gelEat(hbGel);}
+    else if(!P.dead){const a=baseAction()||wildAction(!!gBest);
       if(a){key=a.key;html=a.html;col=a.col;fn=a.fn;}
       else if(gBest){const s=SPECIES[gBest.sp],gb=gBest;key='g'+gb.seed+':'+gb.sp;html='Gather '+s.nm+' <span class="r'+s.rar+'">'+RAR[s.rar]+'</span>'+incLine(s)+'<small>'+s.sci+'</small>';col=RARCSS[s.rar];fn=()=>gCollect(gb);}}
     if(key!==actKey){actKey=key;gatherBtn.classList.toggle('on',!!key);if(key){gatherBtn.innerHTML=(coarse?'':'['+keyName(KB.act)+'] ')+html;gatherBtn.style.setProperty('--gc',col);}}actFn=fn;}
@@ -5628,7 +5646,7 @@ function zoomTick(dt){const on=(keys[KB.zoom]||zoomHeld)&&!P.dead,want=on?SCOPE_
   const f=Math.atan(TAN0/zoomK)*360/Math.PI;if(Math.abs(camera.fov-f)>0.005){camera.fov=f;camera.updateProjectionMatrix();scene.fog.density=FOG0/(1+0.13*(zoomK-1));}
   if(on&&zPrev===null){zPrev=camDist;camDist=0;}else if(!on&&zPrev!==null){if(zPrev>=3.4)camDist=zPrev;zPrev=null;}
   const sc=zoomK>1.2&&(SHOP.scope|0)>0;if(sc!==scopeEl._on){scopeEl._on=sc;scopeEl.classList.toggle('on',sc);}if(sc){const tx='×'+zoomK.toFixed(1);if(tx!==scopeEl._t){scopeEl._t=tx;scopeTxt.textContent=tx;}}}
-function step(dt){time+=dt;icPump(ICQ.length>3?10:4);icRefresh();lookTick(dt);zoomTick(dt);gelTick(dt);update(dt,time);skTick(dt);cull();fpArmsUpdate();if(resDirty){resDirty=false;renderer.setPixelRatio(Math.max(0.6,resBase*resS));resize();}if(frame%3===0){sunFollow();renderer.shadowMap.needsUpdate=true;}renderer.render(scene,camera);baseTag();zooTags();if(frame%3===0)drawMini();if(frame%8===0)hud();frame++;}
+function step(dt){time+=dt;lookTick(dt);zoomTick(dt);gelTick(dt);update(dt,time);skTick(dt);cull();fpArmsUpdate();if(resDirty){resDirty=false;renderer.setPixelRatio(Math.max(0.6,resBase*resS));resize();}if(frame%3===0){sunFollow();renderer.shadowMap.needsUpdate=true;}renderer.render(scene,camera);baseTag();zooTags();if(frame%3===0)drawMini();if(frame%8===0)hud();frame++;}
 // Frame-rate guard. Dense jungle is fill-rate heavy (layers of leaves, each pixel lit and shadowed), so the render resolution
 // follows the frame time: it drops fast when frames get slow and creeps back up when there is headroom.
 // Only if the lowest resolution is still too slow do shadows go, and then the draw distance.
@@ -5649,7 +5667,7 @@ function adapt(raw){if(document.hidden||raw>0.5)return;qAcc+=raw;qN++;if(qN<24)r
 let loopErr=0;
 function loop(now){requestAnimationFrame(loop);   // booked first: an error in one frame can never stop the game
   const raw=(now-last)/1000,dt=Math.min(0.05,Math.max(0,raw));last=now;if(!(raw>=0))return;const run=!mapOpen&&!bagOpen&&!eqOpen;
-  try{if(run){step(dt);adapt(raw);}baseIncome(Math.min(raw,1),run);}catch(e){if(loopErr++<5)console.error('frame error',e);}}
+  try{icPump(run?3:14,!run);icRefresh();if(run){step(dt);adapt(raw);}baseIncome(Math.min(raw,1),run);}catch(e){if(loopErr++<5)console.error('frame error',e);}}
 // Warm-up: make the zoo signs and padlocks now and compile every shader once while the scene is fully visible,
 // so setting the zoo down never stalls on first-time shader compiles or texture uploads.
 await texReady();
@@ -5660,8 +5678,8 @@ await texReady();
   const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
   renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
-window.__island={skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
-hbInit();applyCtrlMode();loadGame();starterKit();setRes(resS);eqApply();step(0.016);hud();setTimeout(icQueueAll,1500);
+window.__island={icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
+hbInit();applyCtrlMode();loadGame();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
 const ld=document.getElementById('loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),600);
 setTimeout(()=>{document.getElementById('help').style.opacity='0';},10000);
 if(!window.__NOLOOP)requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});

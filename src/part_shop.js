@@ -56,9 +56,9 @@ const bxLeft=b=>{const s=bxS(b);return{n1:Math.max(0,STK[b]-s.u),n2:Math.max(0,S
 const bxCost=(b,n)=>{const s=bxS(b);let c=0;for(let i=0;i<n;i++)c+=BOXES[b].cost*(s.u+i<STK[b]?1:2);return c;};
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return(t/60|0)+':'+String(t%60).padStart(2,'0');};
 /* ---- utility: the telescope and the gels ---- */
-const SCOPE_Z=[1.6,2.5,3.2,4,5,6,7.2,8.5,10,12,14],scopeCost=l=>4000*Math.pow(3,l);
-const GELS=[{nm:'Gold Gel',cost:2500,dur:5,reg:3,atk:1.1,c:'#ffd23f',e:'#c98a00'},{nm:'Diamond Gel',cost:60000,dur:6,reg:9,atk:1.25,c:'#5fd8ff',e:'#1a6ad0'},
-  {nm:'Titanium Gel',cost:1500000,dur:8,reg:25,atk:1.5,c:'#d5dde8',e:'#6a7890'},{nm:'Gel of GOD',cost:40000000,dur:10,reg:80,atk:2.2,c:'#fff6d0',e:'#ff9a1f'}];
+const SCOPE_Z=[1.6,2.5,3.2,4,5,6,7.2,8.5,10,12,14],scopeCost=l=>50000*Math.pow(3,l);
+const GELS=[{nm:'Gold Gel',cost:20000,dur:5,reg:3,atk:1.1,c:'#ffd23f',e:'#c98a00'},{nm:'Diamond Gel',cost:90000,dur:6,reg:9,atk:1.25,c:'#5fd8ff',e:'#1a6ad0'},
+  {nm:'Titanium Gel',cost:400000,dur:8,reg:25,atk:1.5,c:'#d5dde8',e:'#6a7890'},{nm:'Gel of GOD',cost:3000000,dur:10,reg:80,atk:2.2,c:'#fff6d0',e:'#ff9a1f'}];
 const GELIC=[];function gelIcon(i){if(GELIC[i])return GELIC[i];const G=GELS[i],cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');g.translate(64,66);
   if(i===3){const h=g.createRadialGradient(0,0,8,0,0,62);h.addColorStop(0,'rgba(255,240,170,.95)');h.addColorStop(1,'rgba(255,200,80,0)');g.fillStyle=h;g.fillRect(-64,-66,128,128);g.save();g.globalAlpha=0.5;for(let k=0;k<12;k++){g.rotate(Math.PI/6);g.fillStyle='hsl('+k*30+',100%,65%)';g.beginPath();g.moveTo(-3,0);g.lineTo(3,0);g.lineTo(0,-62);g.fill();}g.restore();}
   const star=(R,r)=>{g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?r:R;g.lineTo(Math.cos(a)*q,Math.sin(a)*q);}g.closePath();};
@@ -72,11 +72,13 @@ const GELIC=[];function gelIcon(i){if(GELIC[i])return GELIC[i];const G=GELS[i],c
     g.fill();g.stroke();}
   g.globalAlpha=0.55;g.fillStyle='#fff';g.beginPath();g.ellipse(-13,-19,13,6,-0.6,0,7);g.fill();g.restore();GELIC[i]=cv.toDataURL();return GELIC[i];}
 function gelBuy(i,n){const G=GELS[i],c=G.cost*n;if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.gel[i]+=n;SHOP.gsel=i;sfx('buy');toast('+'+n+' '+G.nm,'good');gelHud();eqRender();saveGame();}
-function gelEat(){let i=SHOP.gsel|0;if(!(SHOP.gel[i]>0)){i=SHOP.gel.findIndex(n=>n>0);if(i<0){toast('No gels · buy some in Shop › Utility');return;}SHOP.gsel=i;}if(P.dead)return;
-  const G=GELS[i];SHOP.gel[i]--;P.gelT=G.dur;P.gelR=G.reg;P.gelA=G.atk;sfx('pick',Math.min(7,2+i*2));toast(G.nm+' · +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' s','good');gelHud();saveGame();}
+// gels live in the hotbar: pick the slot, then right click (or the action button) to eat one
+let hbGel=-1;const GEL_ID=9000;
+function gelEat(i){if(i===undefined)i=hbGel;if(!(i>=0)||!(SHOP.gel[i]>0)){hbGel=-1;return;}if(P.dead)return;
+  const G=GELS[i];SHOP.gel[i]--;if(!SHOP.gel[i])hbGel=-1;P.gelT=G.dur;P.gelR=G.reg;P.gelA=G.atk;sfx('pick',Math.min(7,2+i*2));toast(G.nm+' · +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' s','good');gelHud();saveGame();}
 function gelTick(dt){if(!(P.gelT>0))return;P.gelT-=dt;if(!P.dead&&P.hp<ST.hp)P.hp=Math.min(ST.hp,P.hp+P.gelR*dt);if(P.gelT<=0){P.gelT=0;gelHud();}}
-const gelBtn=document.getElementById('btnGel');gelBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();gelEat();});
-function gelHud(){let i=SHOP.gsel|0;if(!(SHOP.gel[i]>0))i=SHOP.gel.findIndex(n=>n>0);const has=i>=0&&SHOP.gel[i]>0;gelBtn.classList.toggle('has',has);if(has){const k=i+':'+SHOP.gel[i];if(gelBtn._k!==k){gelBtn._k=k;gelBtn.innerHTML='<img src="'+gelIcon(i)+'" alt="'+GELS[i].nm+'"><i>'+SHOP.gel[i]+'</i>';}}}
+
+function gelHud(){hbKey='';}
 function scopeBuy(){const l=SHOP.scope|0;if(l>=10)return;const c=scopeCost(l);if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.scope=l+1;sfx('buy');toast('Telescope ×'+SCOPE_Z[l+1]+' · hold C (or the 🔭 button) to look','good');eqRender();saveGame();}
 setInterval(()=>{if(!eqOpen||shopTab!==1)return;let re=false;document.querySelectorAll('#eqList [data-rs]').forEach(el=>{const b=+el.dataset.rs,s=bxS(b);if(!s.t){re=true;return;}el.textContent=mmss(s.t-Date.now());});if(re)eqRender();},1000);
 const itemName=it=>(it.basic?'Basic':TIERS[it.tier].nm)+' '+WT[it.t].nm;
@@ -223,8 +225,8 @@ function shopRender(enter){const L=eqListEl;eqListEl.classList.toggle('enter',!!
     h+='<p class="shNote">Gear that helps out in the wild. Hold <b>C</b> (or the 🔭 button) to zoom in; let go to zoom back out.</p>';
     h+='<div class="stc" style="--bc:#7dd0ff"><div class="stI">🔭</div><div class="stM"><h4>Telescope <b>×'+SCOPE_Z[l]+'</b></h4><p>'+(l?'See further, through the haze. Spot rare glints above the trees from a lookout hill.':'Without one you can only squint (×1.6). Buy it to see far across the jungle.')+'</p><div class="stBar"><u style="width:'+(l*10)+'%"></u></div><small>Level '+l+' / 10 · '+(full?'max zoom':'next ×'+SCOPE_Z[l+1])+'</small></div>'+
       (full?'<div class="stB"><span class="stMax">MAX</span></div>':'<div class="stB"><button class="sb'+(coins<c?' no':'')+'" data-scope="1"><b>'+(l?'Upgrade':'Buy')+'</b><span>'+COIN+c.toLocaleString()+'</span></button></div>')+'</div>';
-    GELS.forEach((G,i)=>{const n=SHOP.gel[i]|0,sel=(SHOP.gsel|0)===i&&n>0;
-      h+='<div class="stc gelc'+(sel?' sel':'')+'" style="--bc:'+G.c+'" data-gsel="'+i+'"><div class="stI"><img src="'+gelIcon(i)+'" alt=""></div><div class="stM"><h4>'+G.nm+' <b>'+n+' owned</b></h4><p>Eat it: +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' seconds.</p><small>'+(sel?'Ready on the gel button · key H':n?'Tap to make it the one you eat':'One use each')+'</small></div>'+
+    GELS.forEach((G,i)=>{const n=SHOP.gel[i]|0,sel=false;
+      h+='<div class="stc gelc'+(sel?' sel':'')+'" style="--bc:'+G.c+'" data-gsel="'+i+'"><div class="stI"><img src="'+gelIcon(i)+'" alt=""></div><div class="stM"><h4>'+G.nm+' <b>'+n+' owned</b></h4><p>Eat it: +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' seconds.</p><small>'+(n?'In your hotbar · pick its slot, then right click to eat':'One use each · goes into your hotbar')+'</small></div>'+
         '<div class="stB"><button class="sb'+(coins<G.cost?' no':'')+'" data-gel="'+i+'" data-n="1"><b>Buy 1</b><span>'+COIN+G.cost.toLocaleString()+'</span></button><button class="sb ten'+(coins<G.cost*5?' no':'')+'" data-gel="'+i+'" data-n="5">×5</button></div></div>';});}
   L.innerHTML=h;}
 eqStatsEl.addEventListener('click',e=>{const b=e.target.closest('.ld');if(!b)return;const it=eqItem(b.dataset.slot);shopTab=1;shopKind='gear';shopSel=it?it.id:null;sfx('ui');shopRender(true);});
@@ -232,7 +234,7 @@ eqListEl.addEventListener('click',e=>{const t=e.target;let b;
   if((b=t.closest('[data-scope]')))scopeBuy();else if((b=t.closest('[data-gel]')))gelBuy(+b.dataset.gel,+b.dataset.n);
   else if((b=t.closest('.sb')))statBuy(b.dataset.k,+b.dataset.n);
   else if((b=t.closest('.bo')))doOpen(shopKind,+b.dataset.box,+b.dataset.n);
-  else if((b=t.closest('[data-gsel]'))){const i=+b.dataset.gsel;if(SHOP.gel[i]>0){SHOP.gsel=i;gelHud();eqRender();saveGame();}}
+  
   else if((b=t.closest('.kchips button'))){shopKind=b.dataset.kind;sfx('ui');shopRender(true);eqListEl.scrollTop=0;}
   else if((b=t.closest('.icard'))){shopSel=+b.dataset.id===shopSel?null:+b.dataset.id;sfx('ui');shopRender();}
   else if((b=t.closest('.eqb')))equipItem(+b.dataset.id);
