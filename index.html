@@ -291,7 +291,7 @@ body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:no
 <div id="bagOverlay" class="sheet" role="dialog" aria-label="Backpack">
   <div class="fx"></div><div class="grid"></div><div class="embers"></div>
   <div class="sHead"><div class="ttl"><small>JUNGLE ISLAND</small><h2>BACKPACK</h2></div><div class="purse"><i class="coin"></i><span id="bagCoins">0</span></div><button id="btnBagClose" class="xBtn" aria-label="Close">✕</button></div>
-  <div id="bagTabs" class="tabs"><button data-tab="0" aria-selected="true">Inventory</button><button data-tab="1" aria-selected="false">Codex</button></div>
+  <div id="bagTabs" class="tabs"><button data-tab="0" aria-selected="true">Inventory</button><button data-tab="1" aria-selected="false">Index</button></div>
   <div id="invPanel" class="scroll"><div class="lbl">Equipped</div><div id="invHot" class="slots"></div><div class="lbl" style="margin-top:12px">Items · hold one, then drag it onto the hotbar</div><div id="invGrid" class="slots"></div><div id="invInfo"></div></div>
   <div id="codexPanel" class="scroll" hidden><div id="bagSum"></div><div id="bagList"></div></div>
 </div>
@@ -2622,13 +2622,13 @@ const GSP=[],gGrid=new Map(),GCELL=64;let gRespawn=()=>{};
   // from the island's own starting mix, so the share of every tier never drifts
   const TW=[0,0,0,0,0,0,0,0];for(const g of GSP)TW[SPECIES[g.sp].rar]++;const TWS=TW.reduce((a,b)=>a+b,0);
   // a replacement plant rolls its tier on the same odds as the map did (WT), so rare tiers can turn up even on a map that started without them
-  gRespawn=function(){const r=Math.random;let u=r(),t=0;while(t<7&&u>WT[t])t++;
-    for(let tries=0;tries<600;tries++){const x=(r()*2-1)*(WORLD-80),z=(r()*2-1)*(WORLD-80);if(Math.hypot(x-P.x,z-P.z)<90||Math.hypot(x-SITES.spawn.x,z-SITES.spawn.z)<48)continue;
+  gRespawn=function(o){const r=Math.random,near=o&&o.near,forced=o&&o.t>0;let t=forced?Math.max(o.t,tierRoll()):tierRoll();
+    for(let tries=0;tries<600;tries++){if(near&&!forced&&tries%200===199&&t>0)t--;let x,z;if(near){const a=r()*6.283,d=60+r()*(260+tries*2.5);x=P.x+Math.cos(a)*d;z=P.z+Math.sin(a)*d;if(Math.abs(x)>WORLD-80||Math.abs(z)>WORLD-80)continue;}else{x=(r()*2-1)*(WORLD-80);z=(r()*2-1)*(WORLD-80);if(Math.hypot(x-P.x,z-P.z)<90)continue;}if(Math.hypot(x-SITES.spawn.x,z-SITES.spawn.z)<48)continue;
       const k=nearIdx(x,z),b=B[k],h=getHeight(x,z);
-      if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){addG(wPick(WATG[t],r()),x,0,z,(r()*1e9)|0);return;}continue;}
+      if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){const s=addG(wPick(WATG[t],r()),x,0,z,(r()*1e9)|0);if(o&&o.ev)s.ev=1;return;}continue;}
       if(h<0.3||slopeAt(x,z)>0.9||blockedVeg(x,z)||(b===VOLCANO&&VTa[k]>VOLC.rim-0.04)||!byBio[b][t].length)continue;
-      addG(wPick(byBio[b][t],r()),x,h,z,(r()*1e9)|0);return;}};
-  function addG(sp,x,y,z,seed){const s={sp,x,y,z,seed,until:0};GSP.push(s);const key=Math.floor(x/GCELL)*4096+Math.floor(z/GCELL);let a=gGrid.get(key);if(!a){a=[];gGrid.set(key,a);}a.push(s);}
+      {const s=addG(wPick(byBio[b][t],r()),x,h,z,(r()*1e9)|0);if(o&&o.ev)s.ev=1;}return;}};
+  function addG(sp,x,y,z,seed){const s={sp,x,y,z,seed,until:0};GSP.push(s);const key=Math.floor(x/GCELL)*4096+Math.floor(z/GCELL);let a=gGrid.get(key);if(!a){a=[];gGrid.set(key,a);}a.push(s);return s;}
 })();
 // the light show around anything gatherable: halo, rune ring on the ground, rising sparkles, and a beam for epic and legendary
 const GSCALE=1.7;   // everything gatherable is drawn this much larger than life so it reads from a distance
@@ -3563,7 +3563,7 @@ const eq={active:null};   // the old fixed-price gear is gone; the Shop (part_sh
 let ST={def:0,hp:100,atk:0,spd:0,block:0,auto:0};
 // v2 save: coins, what is in the backpack, every species ever found, and the base with what is planted on it
 let lastSeen=0;
-function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
+function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,meta:metaSave(),base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
 function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');lastSeen=d&&+d.seen||0;if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
     // species are saved by index: map old indices onto today's list (by name when the save has names, else by the known shift)
     {let M=null;if(Array.isArray(d.nm)){const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});M=v=>{const n=d.nm[v];return n in at?at[n]:-1;};}else if(!d.sv)M=v=>v>=G_OLD?v+G_ADD:v;
@@ -3682,8 +3682,8 @@ function toast(html,kind){const d=document.createElement('div');d.className='chi
 /* ---------- gathering ---------- */
 // gathering puts the plant in the backpack and lifts it overhead; it earns nothing until it is planted on the base
 function gUnlist(s){const i=GSP.indexOf(s);if(i>=0)GSP.splice(i,1);const a=gGrid.get(Math.floor(s.x/GCELL)*4096+Math.floor(s.z/GCELL));if(a){const j=a.indexOf(s);if(j>=0)a.splice(j,1);}}
-function gCollect(s){const sp=SPECIES[s.sp];s.until=Infinity;gUnlist(s);setTimeout(()=>{gRespawn();gDirty=true;},15000+Math.random()*30000);gDirty=true;const first=!found[s.sp];found[s.sp]=1;inv[s.sp]=(inv[s.sp]||0)+1;sfx('pick',sp.rar);if(held!==s.sp)holdT=0;held=s.sp;
-  toast('+1 '+sp.nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> · in your backpack'+(first?' · NEW':''),first?'good':'');if(bagOpen)bagRender();saveGame();}
+function gCollect(s){const sp=SPECIES[s.sp];s.until=Infinity;gUnlist(s);if(!s.ev)setTimeout(()=>{gRespawn();gDirty=true;},(15000+Math.random()*30000)/evRegrow());gDirty=true;const first=!found[s.sp];found[s.sp]=1;inv[s.sp]=(inv[s.sp]||0)+1;sfx('pick',sp.rar);if(held!==s.sp)holdT=0;held=s.sp;
+  const m=mutRoll(),firstVar=m&&!((foundMu[s.sp]|0)>>m&1);muGive(s.sp,m);if(m)foundMu[s.sp]=(foundMu[s.sp]|0)|(1<<m);META.g++;findShow(s.sp,m,first,firstVar);if(first||firstVar)titleCheck();if(bagOpen)bagRender();saveGame();}
 
 /* ---------- applying equipment to stats and to the avatar ---------- */
 function eqApply(){gelHud();const U=SHOP.up;ST={def:U.def|0,hp:100+(U.hp|0),atk:U.atk|0,spd:U.spd|0,block:0,auto:0};if(P.hp>ST.hp)P.hp=ST.hp;
@@ -3710,7 +3710,7 @@ function invItems(){const hot=['weapon','axe','rod','pet'].map(s=>eqItem(s)?gear
   // every weapon and tool you own is in the backpack too (best first); tap one and Equip it
   SHOP.items.filter(it=>!on.has(it.id)).sort((a,b)=>(b.basic?-1:b.tier)-(a.basic?-1:a.tier)||a.t.localeCompare(b.t)).forEach(it=>items.push(gearItem(it)));
   SPECIES.map((s,i)=>i).filter(i=>inv[i]>0).sort((a,b)=>SPECIES[b].rar-SPECIES[a].rar||SPECIES[b].val-SPECIES[a].val).forEach(i=>{const s=SPECIES[i];
-    items.push({id:'s:'+i,sp:i,name:s.nm,col:RARCSS[s.rar],img:SICON[i],n:inv[i],sub:s.sell?'Sells for '+s.sell+' each, once':s.sapling?'Plant it in the Tree grove of your zoo and it grows into a tree':RAR[s.rar]+' '+(s.animal?'animal · earns '+s.val+' every 5 s in your zoo':(s.fish?'fish':s.fungus?'fungus':'plant')+' · earns '+s.val+' every 5 s on a bed in your zoo'),text:s.fact});});
+    items.push({id:'s:'+i,sp:i,name:s.nm,col:RARCSS[s.rar],img:SICON[i],n:inv[i],sub:s.sell?'Sells for '+s.sell+' each, once':s.sapling?'Plant it in the Tree grove of your zoo and it grows into a tree':RAR[s.rar]+' '+(s.animal?'animal · earns '+s.val+' every 5 s in your zoo':(s.fish?'fish':s.fungus?'fungus':'plant')+' · earns '+s.val+' every 5 s on a bed in your zoo'),text:muText(i)+s.fact});});
   return{hot,items};}
 // the Equip button for a weapon or tool: it always goes into its own hotbar slot (weapons 1, axe 2, rod 3)
 function gearBtn(gid){const it=itemById(gid),si=HSLOT.indexOf(WT[it.t].slot),on=SHOP.load[HSLOT[si]]===gid;if(on)return'<button class="act" data-gid="'+gid+'">Unequip</button>';
@@ -3723,10 +3723,10 @@ function bagRender(){document.getElementById('bagCoins').textContent=coins.toLoc
     else if(!it){let total=0,kinds=0;for(const k in inv)if(inv[k]>0){kinds++;total+=inv[k];}const gear=SHOP.items.length;invInfo.innerHTML='<div><h4>'+(total||gear>3?(total?total+' carried · '+kinds+' kinds':'')+(total&&gear?' · ':'')+gear+' weapons and tools':'Your backpack is empty')+'</h4><p>'+(total||gear>3?'Tap a slot: Hold a plant and carry it to your zoo, or Equip a weapon or tool.':'Walk up to a glowing plant or mushroom and gather it.')+'</p></div>';}
     else invInfo.innerHTML='<img src="'+it.img+'" alt=""><div><h4 style="color:'+it.col+'">'+it.name+(it.n>1?' ×'+it.n:'')+'</h4><p>'+it.sub+'</p><p>'+it.text+'</p></div>'+(it.gid?gearBtn(it.gid):(SPECIES[it.sp].sell?'<button class="act" data-sell="'+it.sp+'">Sell all · +'+(SPECIES[it.sp].sell*it.n).toLocaleString()+'</button>':'<button class="act" data-sp="'+it.sp+'">'+(held===it.sp?'Put away':'Hold')+'</button>'));}
   else{let nf=0;for(const k in found)if(SPECIES[k]&&!SPECIES[k].misc&&!SPECIES[k].retired)nf++;
-    document.getElementById('bagSum').textContent='Discovered '+nf+' of '+SPECIES.filter(s=>!s.misc&&!s.retired).length+' species';
+    document.getElementById('bagSum').innerHTML=indexHead();
     const order=SPECIES.map((s,i)=>i).filter(i=>!SPECIES[i].misc&&(!SPECIES[i].retired||found[i])).sort((a,b)=>SPECIES[a].rar-SPECIES[b].rar||(SPECIES[a].animal?2:SPECIES[a].fish?1:0)-(SPECIES[b].animal?2:SPECIES[b].fish?1:0)||(SPECIES[a].rank|0)-(SPECIES[b].rank|0));let h='';
     for(const i of order){const s=SPECIES[i],n=found[i]?1:0,where=s.animal?'the wild. Defeat one and gather the body':s.fish?(s.sea?'the sea':'rivers, lakes and swamps')+', by fishing':s.water?'floating on swamp and lake water':s.bio.map(b=>ZONE_NAME[b]).join(', ');
-      h+=n?'<div class="sp" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>'+s.nm+'<i>'+s.sci+'</i></span><b>'+RAR[s.rar]+' · '+s.val+' '+COIN+' / 5s</b><p>'+s.fact+' Found in: '+where+'.</p></div>'
+      h+=n?'<div class="sp" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>'+s.nm+'<i>'+s.sci+'</i></span><b>'+RAR[s.rar]+' · '+s.val+' '+COIN+' / 5s</b><p>'+s.fact+' Found in: '+where+'.</p>'+varBadges(i)+'</div>'
          :'<div class="sp lock" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>???<i>'+(s.animal?'animal':s.fish?'fish':s.fungus?'fungus':'plant')+'</i></span><b>'+RAR[s.rar]+'</b><p>Not found yet. Look in: '+where+'.</p></div>';}
     document.getElementById('bagList').innerHTML=h;}}
 function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;document.body.classList.toggle('bagopen',bagOpen);if(bagOpen&&eqOpen)toggleEq(false);bagOverlay.classList.toggle('open',bagOpen);if(bagOpen){if(!was)sfx('ui');bagRender();}else view.focus();}
@@ -3804,7 +3804,8 @@ const KINDS5=['sword','axe','rod','staff','bow'];
 const STATS=[{k:'atk',nm:'Attack',ic:'⚔️',col:'#ff8a3a',max:30,base:150,g:1.6,d:'Every weapon you use hits harder'},
   {k:'hp',nm:'Health',ic:'❤️',col:'#ff4b6e',max:100,base:100,g:1.15,d:'More maximum health (base 100)'},
   {k:'def',nm:'Defense',ic:'🛡️',col:'#5ecbff',max:50,base:120,g:1.34,d:'The same hit takes less of your health'},
-  {k:'spd',nm:'Speed',ic:'👟',col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'}];
+  {k:'spd',nm:'Speed',ic:'👟',col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'},
+  {k:'luck',nm:'Luck',ic:'🍀',col:'#9be7a8',max:100,base:400,g:1.1,d:'Variants (Shiny, Golden, Rainbow, Void) are likelier, and rarer plants grow back'}];
 const statCost=(S,l)=>{const v=S.base*Math.pow(S.g,l),m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/m)*m;};
 const statMul=k=>1+(SHOP.up[k]|0)/100;
 function statBuy(k,n){const S=STATS.find(x=>x.k===k);let got=0;while(got<n&&SHOP.up[k]<S.max){const c=statCost(S,SHOP.up[k]);if(coins<c)break;coins-=c;SHOP.up[k]++;got++;}
@@ -3821,7 +3822,7 @@ const BOXES=[
   {nm:'Royal',col:'#ff4b6e',cost:10000000,p:[0,0,0,28,34,22,11,4,0.9,0.09,0.01]},
   {nm:'Cosmic',col:'#8f9bff',cost:100000000,p:[0,0,0,0,30,32,21,11,5,0.9,0.1]}];
 const KDESC={sword:'Slashes everything in front of you',axe:'Fells trees faster, gives extra logs, and bites in a fight',rod:'Fish bite sooner and rarer fish turn up',staff:'A ball of magic that bursts on everything near its target',bow:'Shoots the nearest animal in front of you'};
-const SHOP={items:[],load:{weapon:null,axe:null,rod:null,pet:null},kit:0,up:{atk:0,hp:0,def:0,spd:0},next:1,stk:{},scope:0,gel:[0,0,0,0],gsel:0};
+const SHOP={items:[],load:{weapon:null,axe:null,rod:null,pet:null},kit:0,up:{atk:0,hp:0,def:0,spd:0,luck:0},next:1,stk:{},scope:0,gel:[0,0,0,0],gsel:0};
 /* ---- box stock: each box has a first stock at the normal price, then a smaller second stock at double price, then it is sold out.
    The restock clock starts with the first box bought after a restock; when it runs out everything is back. Rarer boxes: less stock, longer clock. ---- */
 const STK=[40,30,24,18,12,8,5,3],STK2=STK.map(n=>Math.round(n*2/3)),RST=[5,6,8,10,15,20,30,45];
@@ -4387,7 +4388,7 @@ function bRebuild(){const B=BASE,p=bLayer.put,g=B.g;bLayer.begin();
       if(sp.sapling){drawTree(p,pl.x,y,pl.z,growth(i),700+i,1.5);continue;}
       if(sp.fish){const T=Math.min(1.6,ZSZ[sp.rar]);p('cyl',pl.x,y+0.55,pl.z,2.5*T,1.1,2.5*T,0x7a5230);p('cyl',pl.x,y+1.02,pl.z,2.3*T,0.2,2.3*T,0x3fa8e0);p('cyl',pl.x,y+0.3,pl.z,2.56*T,0.16,2.56*T,0x3a3a3c);p('cyl',pl.x,y+0.85,pl.z,2.56*T,0.16,2.56*T,0x3a3a3c);
         const k=Math.min(2.4,3.6/sp.len)*ZSZ[sp.rar];drawScaled(p,sp,pl.x,y+1.2,pl.z,k,300+i*7+s);continue;}
-      drawScaled(p,sp,pl.x,y,pl.z,zooK(s),300+i*7+s);}
+      {const mu=plotMu[i]|0;drawScaled(mutPut(p,mu),sp,pl.x,y,pl.z,zooK(s),300+i*7+s);if(mu){const hh=plantExt(s).t*zooK(s);p('aura',pl.x,y+hh*0.5,pl.z,hh+3,hh+3,1,MUT[mu].glow);p('aura',pl.x,y+0.2,pl.z,9,1,4,MUT[mu].glow);}}}
     }
   bLayer.end();zooExtras(B.built?9:B.t*1.25,B.built);}
 
@@ -4490,22 +4491,22 @@ function capOffer(kind,where){const cost=capCost(kind);if(!cost)return{key:'capm
 // a floating name and rarity over every plant, tree and animal in your zoo
 const ZT=[],ztRoot=document.getElementById('ztags'),ztV=new THREE.Vector3();
 function zooTags(){let n=0;const near=BASE.built&&Math.hypot(P.x-BASE.x,P.z-BASE.z)<170+Math.max(BASE.ZW||0,BASE.ZD||0);
-  const add=(sp,x,y,z)=>{ztV.set(x,y,z);const d=camera.position.distanceTo(ztV);if(d>120)return;ztV.project(camera);if(ztV.z>1||Math.abs(ztV.x)>1.1||Math.abs(ztV.y)>1.1)return;
+  const add=(sp,x,y,z,mu)=>{mu=mu|0;ztV.set(x,y,z);const d=camera.position.distanceTo(ztV);if(d>120)return;ztV.project(camera);if(ztV.z>1||Math.abs(ztV.x)>1.1||Math.abs(ztV.y)>1.1)return;
     let e=ZT[n];if(!e){e=document.createElement('div');e.className='ztag';e.innerHTML='<b></b><i></i><s></s>';ztRoot.appendChild(e);ZT.push(e);e._k='';}
-    const k=sp.nm+'|'+sp.rar;if(e._k!==k){e._k=k;e.firstChild.textContent=sp.nm;e.children[1].textContent=sp.val?'+'+fmtR(sp.val)+' / 5s':'';e.children[1].className='r'+sp.rar;e.lastChild.textContent=RAR[sp.rar];e.lastChild.className='r'+sp.rar;}
+    const k=sp.nm+'|'+sp.rar+'|'+mu;if(e._k!==k){e._k=k;e.firstChild.innerHTML=mutSpan(mu)+sp.nm;e.children[1].textContent=sp.val?'+'+fmtR(sp.val*MUL(mu))+' / 5s':'';e.children[1].className='r'+sp.rar;e.lastChild.textContent=RAR[sp.rar];e.lastChild.className='r'+sp.rar;}
     const sc=Math.max(0.8,Math.min(1.2,55/d));e.style.transform='translate('+((ztV.x*0.5+0.5)*innerWidth).toFixed(1)+'px,'+((0.5-ztV.y*0.5)*innerHeight).toFixed(1)+'px) translate(-50%,-100%) scale('+sc.toFixed(2)+')';e.style.opacity=d>90?((120-d)/30).toFixed(2):'1';e.style.display='block';n++;};
-  if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z);}
+  if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z,plotMu[i]);}
     for(const a of PEN.list){if(!a.M)continue;const r=(FAUNA[a.type]?FAUNA[a.type][2]:ASTAT[a.type].r)*PSC[a.type]*0.55+3.5;add(SPECIES[a.sp],a.x,(a.M.g.position.y||BASE.g)+r,a.z);}}
   for(let i=n;i<ZT.length;i++)if(ZT[i].style.display!=='none')ZT[i].style.display='none';}
 function holdPlant(i){if((inv[i]|0)<=0)return;hbGel=-1;if(held!==i)holdT=0;held=i;sfx('lift');}
 function putAway(){held=-1;sfx('equip');}
-function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;plotSp[bi]=held;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
-  toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':sp.nm+' placed · <span class="r'+sp.rar+'">+'+sp.val+' / 5s</span>','good');eqRender();saveGame();}
-function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
+function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;const mu=muTake(held);plotSp[bi]=held;plotMu[bi]=mu;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
+  toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':mutSpan(mu)+sp.nm+' placed · <span class="r'+sp.rar+'">+'+fmtN(sp.val*MUL(mu))+' / 5s</span>','good');eqRender();saveGame();}
+function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;muGive(s,plotMu[bi]|0);plotMu[bi]=0;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
 // while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
 function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
   const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
-function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)if(plotSp[i]>=0)sum+=SPECIES[plotSp[i]].val;for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
+function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
 const holdU=()=>held>=0?holdT*holdT*(3-2*holdT):ZP.on&&!P.dead?1:0;
@@ -4516,14 +4517,14 @@ function heldUpdate(dt){if(held>=0&&(inv[held]|0)<=0)held=-1;
   holdT=Math.min(1,holdT+dt/0.42);const u=holdU(),sp=SPECIES[held],k=Math.max(0.75,Math.min(3.2,3.4/sp.top)),bob=P.onGround&&!P.swim?Math.abs(Math.sin(P.phase))*0.14*P.moving:0;
   // first person: held a little in front of and above your eyes, so looking up shows it in your raised hands
   const kk=fp?k*0.42:k,fpo=fp?1.75:0,ax=P.x+Math.sin(P.face)*((1-u)*1.3+fpo),az=P.z+Math.cos(P.face)*((1-u)*1.3+fpo),ay=fp?P.y+(4.75-1.35*P.cr)*AV+lerp(-0.6,0.8,u):P.y+lerp(2.4,6.2,u)*AV+bob;HOLDP.set(ax,ay,az);
-  hLayer.begin();drawScaled(hLayer.put,sp,ax,ay,az,kk,900+held);if(!fp)hLayer.put('aura',ax,ay+sp.top*k*0.5,az,sp.top*k+2.8,sp.top*k+2.8,1,RARCOL[sp.rar]);hLayer.end();hShown=true;}
+  hLayer.begin();drawScaled(mutPut(hLayer.put,muBest(held)),sp,ax,ay,az,kk,900+held);if(!fp)hLayer.put('aura',ax,ay+sp.top*k*0.5,az,sp.top*k+2.8,sp.top*k+2.8,1,RARCOL[sp.rar]);hLayer.end();hShown=true;}
 
 /* income: every 5 seconds each placed plant pays its value. A "+N" floats up from every bed you can see. */
 const popsEl=document.getElementById('pops'),tv=new THREE.Vector3();
-function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate();if(!sum)return;coins+=sum;saveGame();
+function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate()*evInc();if(!sum)return;coins+=sum;saveGame();
   if(!show||document.hidden||Math.hypot(P.x-BASE.x,P.z-BASE.z)>200)return;sfx('coin');
   for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const pl=BASE.plots[i];tv.set(pl.x,BASE.g+5,pl.z).project(camera);if(tv.z>1||Math.abs(tv.x)>1.05||Math.abs(tv.y)>1.05)continue;
-    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+SPECIES[s].val;popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
+    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(plotVal(i)*evInc());popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
 
 /* a label that floats over the plot (before building) or over the arch (after) */
 const wtag=document.getElementById('wtag');let wtagKey='';
@@ -4818,12 +4819,12 @@ function fxUpdate(dt){if(!FALLS.length&&!BITS.length&&!NOVAS.length){if(fxShown)
 /* ---------- dying drops what you were holding; it lies where you fell, under a beam, until you pick it up ---------- */
 const DROPS=[],dropLayer=DynLayer({box:60,cyl:400,sph:500,cone:300,stem:120,rock:40,card:300,strip:300,gcard:200,glow:120,aura:200});let dDirty=false;
 function dropHeld(){if(held<0||(inv[held]|0)<=0)return null;const i=held,n=inv[i]|0,y=Math.max(getHeight(P.x,P.z),WATER);delete inv[i];held=-1;
-  const D={sp:i,n,x:P.x,y,z:P.z,M:null};if(SPECIES[i].animal){D.M=BUILD[SPECIES[i].animal]();if(D.M.o)poseQuad(D.M,0,0,0);D.M.g.scale.setScalar(CSC[SPECIES[i].animal]*1.4);D.M.g.position.set(D.x,y+0.3,D.z);D.M.g.rotation.set(0,Math.random()*6,D.M.fish||D.M.snake?0:1.45);scene.add(D.M.g);}
+  const D={sp:i,n,x:P.x,y,z:P.z,M:null,mu:invMu[i]};delete invMu[i];if(SPECIES[i].animal){D.M=BUILD[SPECIES[i].animal]();if(D.M.o)poseQuad(D.M,0,0,0);D.M.g.scale.setScalar(CSC[SPECIES[i].animal]*1.4);D.M.g.position.set(D.x,y+0.3,D.z);D.M.g.rotation.set(0,Math.random()*6,D.M.fish||D.M.snake?0:1.45);scene.add(D.M.g);}
   DROPS.push(D);if(DROPS.length>20){const o=DROPS.shift();if(o.M)scene.remove(o.M.g);}dDirty=true;saveGame();return SPECIES[i].nm+(n>1?' ×'+n:'');}
 function dropsUpdate(){if(!dDirty)return;dDirty=false;dropLayer.begin();for(const D of DROPS){const sp=SPECIES[D.sp];
     if(!sp.animal){const k=sp.fish?Math.min(1.6,2.6/sp.len):sp.misc?1.3:Math.min(1.8,3/sp.top);drawScaled(dropLayer.put,sp,D.x,D.y,D.z,k,77+D.sp);}
     plantFx(dropLayer.put,D.x,D.y,D.z,{rar:sp.rar,top:2.4},D.sp,true);dropLayer.put('aura',D.x,D.y+18,D.z,2.6,36,2,0xffd27a);}dropLayer.end();}
-function pickDrop(k){const D=DROPS[k];if(!D)return;DROPS.splice(k,1);if(D.M)scene.remove(D.M.g);give(D.sp,D.n);held=D.sp;holdT=0;dDirty=true;sfx('pick',SPECIES[D.sp].rar);toast('Picked up your '+SPECIES[D.sp].nm+(D.n>1?' ×'+D.n:''),'good');eqRender();saveGame();}
+function pickDrop(k){const D=DROPS[k];if(!D)return;DROPS.splice(k,1);if(D.M)scene.remove(D.M.g);give(D.sp,D.n);if(D.mu)for(let m=1;m<MUT.length;m++)for(let c=D.mu[m]|0;c>0;c--)muGive(D.sp,m);held=D.sp;holdT=0;dDirty=true;sfx('pick',SPECIES[D.sp].rar);toast('Picked up your '+SPECIES[D.sp].nm+(D.n>1?' ×'+D.n:''),'good');eqRender();saveGame();}
 
 /* ---------- the context action for everything above ---------- */
 function wildAction(hasGather){
@@ -4854,6 +4855,209 @@ function wildAction(hasGather){
   return null;}
 function wildUpdate(dt,t){fishUpdate(dt,t);treesUpdate(dt);penUpdate(dt,t);dropsUpdate();}
 
+
+/* =====================================================================
+   META: the collecting game on top of the island.
+   variants (a second roll on every gather), luck, timed jungle events, the big-find moment and the
+   server feed, the Index with titles and rewards, and the first-minutes guide.
+   There is no player-versus-player anywhere: weapons are for wild animals only.
+   ===================================================================== */
+const TIERP=[0.6969,0.21,0.065,0.0168,0.008,0.0024,0.0008,0.0001];
+const cMix=(h,t,k)=>{const r=h>>16&255,g=h>>8&255,b=h&255,R=t>>16&255,G=t>>8&255,B=t&255;return(Math.round(r+(R-r)*k)<<16)|(Math.round(g+(G-g)*k)<<8)|Math.round(b+(B-b)*k);};
+const cLum=h=>((h>>16&255)*0.3+(h>>8&255)*0.59+(h&255)*0.11)/255;
+const cRamp=(h,lo,hi)=>cMix(lo,hi,Math.min(1,cLum(h)*1.25));
+function cHue(d){d=((d%360)+360)%360;const c=n=>{const k=(n+d/30)%12;return Math.round(255*(0.55-0.45*Math.max(-1,Math.min(k-3,9-k,1))));};return(c(0)<<16)|(c(8)<<8)|c(4);}
+// n = "1 in n" on an ordinary day. mul = how many times the plain plant's income it earns. ev = only during that event.
+const MUT=[null,
+  {nm:'Shiny',mul:2,n:25,css:'#dff6ff',tint:h=>cMix(h,0xffffff,0.42),glow:0xe8fbff},
+  {nm:'Shocked',mul:3,n:10,ev:'monsoon',css:'#6fe6ff',tint:h=>cMix(cRamp(h,0x0a3a6a,0x9ff4ff),h,0.25),glow:0x6fe6ff},
+  {nm:'Golden',mul:5,n:150,css:'#ffd23f',tint:h=>cRamp(h,0x7a4a00,0xffe066),glow:0xffc21a},
+  {nm:'Bloodlit',mul:6,n:14,ev:'blood',css:'#ff4460',tint:h=>cRamp(h,0x3a0008,0xff5a6a),glow:0xff2a44},
+  {nm:'Starstruck',mul:10,n:18,ev:'star',css:'#9db4ff',tint:h=>cRamp(h,0x0a1050,0xdfe8ff),glow:0x8fa8ff},
+  {nm:'Rainbow',mul:20,n:2000,css:'var(--rb)',tint:(h,x,y,z)=>cMix(cHue(x*23+y*37+z*17),h,0.18),glow:0xff7ad9},
+  {nm:'Void',mul:60,n:15000,css:'#b48cff',tint:h=>cRamp(h,0x05000c,0x7a3cff),glow:0x7a3cff}];
+const MUL=m=>m?MUT[m].mul:1;
+const mutPut=(put,m)=>!m?put:(kind,x,y,z,sx,sy,sz,hex,...r)=>put(kind,x,y,z,sx,sy,sz,typeof hex==='number'?MUT[m].tint(hex,x,y,z):hex,...r);
+const mutSpan=m=>m?'<span class="mu" style="'+(MUT[m].css.startsWith('var')?'background:'+MUT[m].css+';-webkit-background-clip:text;background-clip:text;color:transparent':'color:'+MUT[m].css)+'">'+MUT[m].nm+'</span> ':'';
+const oddsOf=(rar,m)=>Math.round((1/TIERP[rar])*(m?MUT[m].n:1));
+const fmtN=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e7?1:0)+'M':n.toLocaleString();
+
+/* ---------- what you carry, what stands on each bed, what you have ever found ---------- */
+const invMu={},plotMu=[],foundMu={};
+const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0};
+const muCount=sp=>{const a=invMu[sp];let n=0;if(a)for(let m=1;m<MUT.length;m++)n+=a[m]|0;return n;};
+const muBest=sp=>{const a=invMu[sp];let b=0;if(a)for(let m=1;m<MUT.length;m++)if((a[m]|0)>0&&MUL(m)>MUL(b))b=m;return b;};
+function muGive(sp,m){if(!m)return;const a=invMu[sp]||(invMu[sp]=[]);a[m]=(a[m]|0)+1;}
+function muTake(sp){const m=muBest(sp);if(m){invMu[sp][m]--;}return m;}
+function muFix(){for(const k in invMu){const have=inv[k]|0;let over=muCount(k)-have;for(let m=1;m<MUT.length&&over>0;m++){const a=invMu[k],c=Math.min(over,a[m]|0);a[m]=(a[m]|0)-c;over-=c;}if(!have)delete invMu[k];}}
+function muText(sp){const a=invMu[sp];if(!a||!muCount(sp))return'';let h=[];for(let m=MUT.length-1;m>0;m--)if((a[m]|0)>0)h.push(a[m]+' '+mutSpan(m).trim()+' (×'+MUT[m].mul+')');return'<b>Variants: '+h.join(', ')+'.</b> The best one is planted first. ';}
+const plotVal=i=>plotSp[i]>=0?SPECIES[plotSp[i]].val*MUL(plotMu[i]|0):0;
+
+/* ---------- luck ---------- */
+const isGath=s=>!s.misc&&!s.retired&&!s.animal&&!s.fish;
+let IDX=null;
+function idxCalc(){const tot=[0,0,0,0,0,0,0,0],got=[0,0,0,0,0,0,0,0];let all=0,have=0,vars=0;
+  SPECIES.forEach((s,i)=>{if(s.misc||s.retired)return;all++;if(found[i])have++;if(isGath(s)){tot[s.rar]++;if(found[i])got[s.rar]++;}});
+  for(const k in foundMu){let b=foundMu[k]|0;while(b){vars+=b&1;b>>=1;}}
+  let ti=0;for(let i=0;i<TITLES.length;i++)if(have>=Math.ceil(TITLES[i].f*all))ti=i;
+  let tl=0;for(let r=0;r<8;r++)if(META.claim[r])tl+=TIERLUCK[r];
+  IDX={tot,got,all,have,vars,ti,bonus:TITLES[ti].luck+tl+Math.floor(vars/3)};return IDX;}
+const TITLES=[{nm:'Newcomer',f:0,luck:0},{nm:'Forager',f:0.02,luck:3},{nm:'Collector',f:0.06,luck:6},{nm:'Botanist',f:0.12,luck:10},{nm:'Naturalist',f:0.2,luck:15},
+  {nm:'Explorer',f:0.32,luck:22},{nm:'Curator',f:0.48,luck:30},{nm:'Jungle Legend',f:0.68,luck:42},{nm:'Keeper of the Island',f:0.9,luck:60},{nm:'Living Index',f:1,luck:100}];
+const TIERLUCK=[2,4,6,10,15,20,30,50],TIERCOIN=[500,4000,20000,80000,300000,1200000,5000000,25000000];
+const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1);
+// tier of a plant that grows back: every tier above Common is `luck` times likelier (capped), an event can lift the top tiers further
+function tierRoll(){const L=Math.min(3,luckMul()),e=EV.cur,v=Math.random();let t=0,tail=1,prev=1;
+  for(let k=1;k<8;k++){tail-=TIERP[k-1];const b=Math.min(prev,tail*L*(e&&e.tb&&k>=e.minT?e.tb:1));if(v<b)t=k;else break;prev=b;}return t;}
+function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
+  for(let m=1;m<MUT.length;m++){const M=MUT[m];let p;if(M.ev){if(!e||e.k!==M.ev)continue;p=1/M.n;}else p=(1/M.n)*(e&&e.mutK&&e.mutK[m]||1);
+    if(Math.random()<Math.min(0.5,p*L)&&MUL(m)>MUL(best))best=m;}return best;}
+
+/* ---------- HUD pieces made here: event bar, server feed, big find, guide ---------- */
+(function(){const st=document.createElement('style');st.textContent=`
+.mu{font-weight:800;letter-spacing:.3px}
+#evBar{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;align-items:center;gap:10px;padding:5px 14px;border-radius:999px;font:700 13px var(--ui);color:#eaf3ee;background:rgba(8,18,12,.62);border:1.5px solid rgba(255,255,255,.18);white-space:nowrap;max-width:96vw}
+#evBar b{font-size:14px;letter-spacing:1px}#evBar i{font-style:normal;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis}#evBar u{text-decoration:none;font-variant-numeric:tabular-nums}
+#evBar.live{border-color:var(--ec);box-shadow:0 0 18px var(--ec);background:rgba(8,12,18,.78)}#evBar.live b{color:var(--ec)}
+#feed{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-width:min(270px,40vw)}
+#toast{top:calc(134px + env(safe-area-inset-top))}
+#feed div{padding:4px 10px;border-radius:9px;background:rgba(6,14,10,.6);border-left:3px solid var(--fc,#9be7a8);font:600 12.5px/1.3 var(--ui);color:#e8f2ec;animation:rise .25s ease-out;transition:opacity .6s}
+#feed div small{color:var(--muted);font-weight:600}
+#bigFind{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+#bigFind.on{display:flex}
+#bigFind:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,var(--bc) 0,transparent 58%);opacity:0;animation:bfFlash 2.6s ease-out forwards}
+#bigFind.cine:after{content:'';position:absolute;inset:0;background:#fff;opacity:0;animation:bfWhite .7s ease-out forwards}
+#bigFind>*{position:relative}
+#bfTier{font:900 clamp(34px,9vw,92px)/1 var(--ui);letter-spacing:clamp(2px,1vw,10px);text-transform:uppercase;color:var(--bc);text-shadow:0 0 26px var(--bc),0 4px 0 rgba(0,0,0,.55);animation:bfStamp .45s cubic-bezier(.2,1.6,.4,1) both}
+#bfName{font:800 clamp(18px,4vw,34px) var(--ui);color:#fff;text-shadow:0 2px 8px #000;animation:rise .4s .25s both}
+#bfOdds{font:800 clamp(15px,3vw,24px) var(--ui);color:#ffe9a8;text-shadow:0 2px 8px #000;animation:rise .4s .45s both;font-variant-numeric:tabular-nums}
+#bfNew{font:800 13px var(--ui);letter-spacing:2px;color:#0c1a10;background:#9be7a8;padding:3px 12px;border-radius:999px;animation:rise .4s .6s both}
+@keyframes bfFlash{0%{opacity:.85}100%{opacity:0}}@keyframes bfWhite{0%{opacity:.9}100%{opacity:0}}@keyframes bfStamp{0%{transform:scale(3.2);opacity:0}100%{transform:scale(1);opacity:1}}
+#quest{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(150px + env(safe-area-inset-top));z-index:5;width:min(270px,58vw);padding:9px 12px;border-radius:14px;background:rgba(8,18,12,.72);border:1.5px solid #ffcf5a;box-shadow:0 0 16px rgba(255,207,90,.25);font:600 13px/1.35 var(--ui);color:#eaf3ee;pointer-events:none;display:none}
+#quest.on{display:block}#quest h5{margin:0 0 3px;font:800 11px var(--ui);letter-spacing:1.5px;color:#ffcf5a;display:flex;justify-content:space-between}
+#quest b{display:block;font-size:15px}#quest p{margin:2px 0 0;color:var(--muted);font-weight:500}
+#quest .go{display:flex;align-items:center;gap:8px;margin-top:6px;font:800 14px var(--ui);color:#ffe9a8}#quest .go svg{width:26px;height:26px;transition:transform .15s linear;flex:none}
+#quest .rw{margin-top:5px;font:700 12px var(--ui);color:#9be7a8}
+#quest.done{animation:qPop .5s}@keyframes qPop{0%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 30px #9be7a8}100%{transform:scale(1)}}
+body.bagopen #btnHome,body.bagopen #quest,body.bagopen #feed,body.bagopen #evBar{opacity:0}
+#ixHead{display:grid;gap:8px;margin-bottom:10px}
+#ixHead .ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,207,90,.16),rgba(255,255,255,.03));border:1px solid rgba(255,207,90,.4)}
+#ixHead .ttl b{font:800 19px var(--ui);color:#ffcf5a}#ixHead .ttl span{font:600 13px var(--ui);color:var(--muted)}#ixHead .ttl em{font:800 14px var(--ui);font-style:normal;color:#9be7a8}
+#ixHead .tr{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;font:700 13px var(--ui)}
+#ixHead .tr .bar{height:9px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}#ixHead .tr .bar u{display:block;height:100%;background:var(--rc)}
+#ixHead .tr button{font:800 12px var(--ui);padding:4px 10px;border-radius:9px;border:1.5px solid #9be7a8;background:rgba(155,231,168,.18);color:#d9ffe0;cursor:pointer}
+#ixHead .tr small{font:600 12px var(--ui);color:var(--muted);white-space:nowrap}
+.sp .vr{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.sp .vr i{font:800 10.5px var(--ui);font-style:normal;padding:1px 7px;border-radius:999px;border:1px solid currentColor;opacity:.28}.sp .vr i.on{opacity:1;background:rgba(255,255,255,.08)}
+@media(max-width:560px){#evBar i{display:none}#feed{top:calc(128px + env(safe-area-inset-top));max-width:56vw}#feed{max-width:44vw}#quest{top:calc(184px + env(safe-area-inset-top));width:min(200px,50vw);padding:7px 9px}#quest p{display:none}}`;
+  document.head.appendChild(st);
+  const mk=(id,html)=>{const d=document.createElement('div');d.id=id;d.innerHTML=html||'';document.body.appendChild(d);return d;};
+  mk('evBar','<b></b><i></i><u></u>');mk('feed');mk('bigFind','<div id="bfTier"></div><div id="bfName"></div><div id="bfOdds"></div><div id="bfNew"></div>');
+  mk('quest');const tn=mk('evTint');tn.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1';})();
+const evBar=document.getElementById('evBar'),feedEl=document.getElementById('feed'),bigEl=document.getElementById('bigFind'),questEl=document.getElementById('quest'),tintEl=document.getElementById('evTint');
+// the feed is what every player on the server reads: big finds and events. (Here you are the only one on it.)
+function feed(html,col){const d=document.createElement('div');d.innerHTML=html;if(col)d.style.setProperty('--fc',col);feedEl.appendChild(d);while(feedEl.children.length>4)feedEl.firstChild.remove();
+  setTimeout(()=>{d.style.opacity='0';setTimeout(()=>d.remove(),650);},14000);}
+
+/* ---------- the find: every gather is a roll ---------- */
+let slowT=0,bigT=null;
+const slowK=raw=>{if(slowT<=0)return 1;slowT-=raw;return slowT>0.45?0.22:0.22+0.78*(1-Math.max(0,slowT)/0.45);};
+function findShow(i,m,first,firstVar){const sp=SPECIES[i],N=oddsOf(sp.rar,m),col=m&&MUL(m)>=5?MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css:RARCSS[sp.rar],nm=mutSpan(m)+sp.nm;
+  if(N>META.best){META.best=N;META.bestNm=(m?MUT[m].nm+' ':'')+sp.nm;}
+  const val=sp.val*MUL(m);
+  toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(N>=10?' · 1 in '+fmtN(N):'')+(first?' · NEW':firstVar?' · NEW VARIANT':''),first||firstVar||m?'good':'');
+  if(N<100)return;
+  feed('🌟 <b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
+  const cine=N>=1000||sp.rar>=5;bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc',col);
+  document.getElementById('bfTier').innerHTML=m&&MUL(m)>=5?MUT[m].nm:RAR[sp.rar];document.getElementById('bfTier').className=m&&MUT[m].css.startsWith('var')?'r7':'';
+  document.getElementById('bfName').innerHTML=nm+(m&&MUL(m)>=5?' · <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>':'')+' · +'+fmtN(val)+' / 5s';
+  document.getElementById('bfOdds').textContent='1 in '+N.toLocaleString();const nw=document.getElementById('bfNew');nw.textContent=first?'NEW IN YOUR INDEX':firstVar?'NEW VARIANT':'';nw.style.display=first||firstVar?'':'none';
+  bigEl.classList.add('on');if(cine)bigEl.classList.add('cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),cine?3400:2400);
+  sfx('reveal',Math.min(9,sp.rar+(m?2:0)+(cine?1:0)));if(cine){slowT=1.5;camShake=Math.max(camShake,0.55);}}
+
+/* ---------- jungle events ---------- */
+const EVENTS={
+  monsoon:{k:'monsoon',nm:'MONSOON',ic:'🌧️',c:'#6fe6ff',w:4,luck:1.5,regrow:3,burst:28,d:'Luck ×1.5 · plants grow back 3× faster · Shocked variants (×3)',
+    look:{sun:0xbfd0e0,si:0.5,hi:0.7,hc:0xa8b8c8,vg:'40,60,80',fog:0x8fa3ad,hor:0x9fb1b8,zen:0x55697a},rain:[0x9fd8ff,520,1]},
+  golden:{k:'golden',nm:'GOLDEN HOUR',ic:'🌅',c:'#ffd23f',w:4,inc:2,mutK:{3:12},burst:20,d:'Zoo income ×2 · Golden variants 12× likelier',
+    look:{sun:0xffa040,si:1.15,hi:0.9,hc:0xffd9a0,vg:'255,170,40',fog:0xf1c98a,hor:0xf6cf96,zen:0x5a8fc9}},
+  blood:{k:'blood',nm:'BLOOD MOON',ic:'🌕',c:'#ff4460',w:2,tb:6,minT:3,sure:2,burst:30,d:'Legendary and rarer ×6 · Bloodlit variants (×6)',
+    look:{sun:0xff6a55,si:0.75,hi:0.55,hc:0xe8a0a0,vg:'120,0,20',fog:0x5a1c22,hor:0x6a2026,zen:0x1a0a14}},
+  star:{k:'star',nm:'STARFALL',ic:'🌠',c:'#9db4ff',w:1,tb:25,minT:5,sure:1,burst:26,d:'Celestial and rarer ×25 · Starstruck variants (×10)',
+    look:{sun:0x8fa4ff,si:0.6,hi:0.42,hc:0x7f90ff,vg:'20,30,140',fog:0x1c2450,hor:0x283070,zen:0x060a24},rain:[0xdfe8ff,60,0]}};
+const EV={cur:null,t:0,next:150,k:0,look:null,n:0};
+const evLook=(function(){const hemi=scene.children.find(o=>o.isHemisphereLight),B={sun:sun.color.clone(),si:sun.intensity,hi:hemi?hemi.intensity:1,hc:hemi?hemi.color.clone():null,fog:scene.fog.color.clone(),hor:sky.material.uniforms.uHor.value.clone(),zen:sky.material.uniforms.uZen.value.clone()},c=new THREE.Color();
+  return function(L,k){if(!L)return;sun.color.copy(B.sun).lerp(LC(L.sun),k);sun.intensity=B.si*(1+(L.si-1)*k);if(hemi){hemi.intensity=B.hi*(1+(L.hi-1)*k);hemi.color.copy(B.hc).lerp(LC(L.hc),k);}tintEl.style.opacity=(k*0.9).toFixed(2);if(tintEl._v!==L.vg){tintEl._v=L.vg;tintEl.style.background='radial-gradient(ellipse at 50% 45%,rgba('+L.vg+',.04) 35%,rgba('+L.vg+',.3) 100%)';}
+    scene.fog.color.copy(B.fog).lerp(c.setHex(L.fog),k);sky.material.uniforms.uHor.value.copy(B.hor).lerp(c.setHex(L.hor),k);sky.material.uniforms.uZen.value.copy(B.zen).lerp(c.setHex(L.zen),k);};})();
+// rain and falling stars: one LineSegments around the camera
+const rainFx=(function(){const MAX=520,pos=new Float32Array(MAX*6),sd=new Float32Array(MAX*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.5,fog:false,depthWrite:false}),ln=new THREE.LineSegments(geo,mat);ln.frustumCulled=false;ln.visible=false;scene.add(ln);
+  for(let i=0;i<MAX*3;i++)sd[i]=Math.random();
+  return function(R,k,t){if(!R||k<=0.02){ln.visible=false;return;}ln.visible=true;mat.color.setHex(R[0]);mat.opacity=(R[2]?0.42:0.9)*k;const n=Math.min(MAX,R[1]);geo.setDrawRange(0,n*2);const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
+    for(let i=0;i<n;i++){const a=sd[i*3],b=sd[i*3+1],c=sd[i*3+2],o=i*6;
+      if(R[2]){const x=cx+(a-0.5)*120,z=cz+(b-0.5)*120,y=cy+40-((c*70+t*(55+a*20))%70);pos[o]=x;pos[o+1]=y;pos[o+2]=z;pos[o+3]=x+0.5;pos[o+4]=y-2.6;pos[o+5]=z+0.2;}
+      else{const u=(c+t*(0.12+a*0.1))%1,x=cx+(a-0.5)*1800+u*380,z=cz+(b-0.5)*1800,y=cy+520-u*430-a*120;pos[o]=x;pos[o+1]=y;pos[o+2]=z;pos[o+3]=x-34;pos[o+4]=y+38;pos[o+5]=z;}}
+    geo.attributes.position.needsUpdate=true;};})();
+const evInc=()=>EV.cur&&EV.cur.inc||1,evRegrow=()=>EV.cur&&EV.cur.regrow||1;
+function evStart(k){const e=EVENTS[k];if(!e)return;if(EV.cur)evEnd(true);EV.cur=e;EV.look=e.look;EV.rain=e.rain;EV.t=240;EV.n++;
+  for(let i=0;i<e.burst;i++)gRespawn({near:true,ev:true,t:i<(e.sure|0)?e.minT:0});gDirty=true;
+  sfx('reveal',6);toast(e.ic+' <b style="color:'+e.c+'">'+e.nm+'</b> has begun · 4 minutes<br><small>'+e.d+'</small>','good');
+  feed(e.ic+' <b style="color:'+e.c+'">'+e.nm+'</b> · '+e.burst+' plants sprouted near you',e.c);evHud(true);}
+function evEnd(quiet){const e=EV.cur;if(!e)return;EV.cur=null;EV.next=360+Math.random()*180;let n=0;for(const s of GSP.filter(s=>s.ev)){gUnlist(s);n++;}gDirty=true;
+  if(!quiet){toast(e.ic+' '+e.nm+' is over','');feed(e.ic+' '+e.nm+' ended'+(n?' · '+n+' event plants withered':''),'#8aa');}evHud(true);}
+let evKey='';
+function evHud(force){const e=EV.cur,sec=Math.max(0,Math.ceil(e?EV.t:EV.next)),tm=(sec/60|0)+':'+('0'+sec%60).slice(-2),key=(e?e.k:'-')+tm;if(key===evKey&&!force)return;evKey=key;
+  evBar.classList.toggle('live',!!e);if(e){evBar.style.setProperty('--ec',e.c);evBar.children[0].textContent=e.ic+' '+e.nm;evBar.children[1].textContent=e.d;evBar.children[2].textContent=tm;}
+  else{evBar.children[0].textContent='';evBar.children[1].textContent='Next jungle event';evBar.children[2].textContent=tm;}}
+function evPick(){let T=0;for(const k in EVENTS)T+=EVENTS[k].w;let u=Math.random()*T;for(const k in EVENTS){u-=EVENTS[k].w;if(u<=0)return k;}return'monsoon';}
+function metaUpdate(dt,t){
+  if(EV.cur){EV.t-=dt;if(EV.t<=0)evEnd();}else if(META.tutDone||META.tut>=3){EV.next-=dt;if(EV.next<=0)evStart(evPick());}
+  const target=EV.cur?1:0,was=EV.k;if(EV.k!==target)EV.k+=Math.sign(target-EV.k)*Math.min(Math.abs(target-EV.k),dt/3);if(EV.k>0||was>0)evLook(EV.look,EV.k*EV.k*(3-2*EV.k));
+  rainFx(EV.rain,EV.k,t);evHud();tutTick(dt);}
+
+/* ---------- Index: progress, titles, tier rewards ---------- */
+function indexHead(){META.sawIdx=true;const X=idxCalc(),T=TITLES[X.ti],nx=TITLES[X.ti+1];
+  let h='<div id="ixHead"><div class="ttl"><b>'+T.nm+'</b><span>'+X.have+' / '+X.all+' species · '+X.vars+' variants</span><em>🍀 Luck +'+X.bonus+'% from your Index</em>'+
+    (nx?'<span style="flex-basis:100%">Next title: <b style="font-size:14px;color:#fff">'+nx.nm+'</b> at '+Math.ceil(nx.f*X.all)+' species (+'+nx.luck+'% luck) · every 3 variants: +1% luck'+(META.best?' · Best find: '+META.bestNm+' (1 in '+fmtN(META.best)+')':'')+'</span>':'')+'</div>';
+  for(let r=0;r<8;r++){if(!X.tot[r])continue;const full=X.got[r]>=X.tot[r];
+    h+='<div class="tr" style="--rc:'+RARCSS[r]+'"><span class="r'+r+'">'+RAR[r]+'</span><div class="bar"><u style="width:'+(X.got[r]/X.tot[r]*100).toFixed(0)+'%"></u></div>'+
+      (META.claim[r]?'<small>✓ +'+TIERLUCK[r]+'% luck</small>':full?'<button data-claim="'+r+'">Claim '+fmtN(TIERCOIN[r])+' '+COIN+' · +'+TIERLUCK[r]+'% luck</button>':'<small>'+X.got[r]+' / '+X.tot[r]+' plants · '+fmtN(TIERCOIN[r])+' '+COIN+' + '+TIERLUCK[r]+'% luck</small>')+'</div>';}
+  return h+'</div>';}
+function varBadges(i){if(!isGath(SPECIES[i]))return'';const b=foundMu[i]|0;let h='<div class="vr">';for(let m=1;m<MUT.length;m++)h+='<i class="'+(b>>m&1?'on':'')+'" style="color:'+(MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css)+'">'+MUT[m].nm+' ×'+MUT[m].mul+'</i>';return h+'</div>';}
+document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(!b)return;const r=+b.dataset.claim,X=idxCalc();if(META.claim[r]||X.got[r]<X.tot[r])return;
+  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found · +'+fmtN(TIERCOIN[r])+' '+COIN+' · +'+TIERLUCK[r]+'% luck forever','good');feed('📖 <b>You</b> completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
+function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b> · Luck +'+T.luck+'%','good');feed('🏅 <b>You</b> earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
+
+/* ---------- the first minutes: one step at a time, with an arrow ---------- */
+const TUT=[
+  {t:'Set down your zoo',p:'Walk to open, flat ground until the outline turns green, then place it.',rw:50,ok:()=>BASE.built||ZP.owned||BASE.t>=0},
+  {t:'Gather a glowing plant',p:'Every gather is a roll: it can come out Shiny, Golden or rarer.',rw:50,ok:()=>META.g>=1,at:()=>nearG()},
+  {t:'Plant it in your zoo',p:'Carry it to an open bed and place it. It earns coins every 5 seconds.',rw:100,ok:()=>plotSp.some(v=>v>=0),at:()=>BASE.built?{x:BASE.x,z:BASE.z}:null},
+  {t:'Fill 3 beds',p:'Rarer plants and variants earn far more. Glowing beams mark the rare ones.',rw:250,ok:()=>plotSp.filter(v=>v>=0).length>=3,at:()=>held>=0&&BASE.built?{x:BASE.x,z:BASE.z}:nearG()},
+  {t:'Buy 1 Luck',p:'Open the Shop and raise Luck: better variants, rarer plants growing back.',rw:300,ok:()=>(SHOP.up.luck|0)>=1},
+  {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx}];
+function nearG(){let b=null,bd=1e9;for(const s of GSP){const d=(s.x-P.x)*(s.x-P.x)+(s.z-P.z)*(s.z-P.z);if(d<bd){bd=d;b=s;}}return b;}
+let tutT=0,tutKey='',tutHold=0;const tutV=new THREE.Vector3();
+function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
+  tutT-=dt;if(tutT>0)return;tutT=0.2;if(tutHold>0){tutHold-=0.2;return;}
+  const S=TUT[META.tut];if(!S){META.tutDone=true;saveGame();return;}
+  if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done');
+    const last=META.tut>=TUT.length;questEl.innerHTML='<h5><span>'+(last?'GUIDE COMPLETE':'DONE')+'</span><span>'+META.tut+' / '+TUT.length+'</span></h5><b>✓ '+S.t+'</b><div class="rw">+'+S.rw+' '+COIN+'</div>'+(last?'<p>Jungle events start every few minutes. Watch the bar at the top.</p>':'');
+    tutKey='';tutHold=last?5:1.4;if(last)META.tutDone=true;eqRender();saveGame();return;}
+  const tg=S.at&&S.at();let go='';
+  if(tg){const dx=tg.x-P.x,dz=tg.z-P.z,d=Math.hypot(dx,dz);camera.getWorldDirection(tutV);const fx=tutV.x,fz=tutV.z,ang=Math.atan2(dx*-fz+dz*fx,dx*fx+dz*fz);
+    go='<div class="go"><svg viewBox="0 0 24 24" style="transform:rotate('+ang.toFixed(2)+'rad)"><path fill="#ffcf5a" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round" d="M12 2 20 20 12 15.500 4 20Z"/></svg>'+(d<12?'right here':Math.round(d/3)+' m')+'</div>';}
+  const key=META.tut+go;if(key===tutKey)return;tutKey=key;questEl.classList.add('on');
+  questEl.innerHTML='<h5><span>GUIDE</span><span>'+(META.tut+1)+' / '+TUT.length+'</span></h5><b>'+S.t+'</b><p>'+S.p+'</p>'+go+'<div class="rw">Reward: '+S.rw+' '+COIN+'</div>';}
+
+/* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
+function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
+  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title};}
+function metaLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');}catch(_){ }const m=d&&d.meta;
+  if(!m){if(d&&d.base&&d.base.built&&(d.base.plots||[]).some(v=>v>=0)){META.tutDone=true;META.tut=TUT.length;}IDX=null;META.title=idxCalc().ti;return;}
+  const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});
+  for(const n in m.mu||{})if(n in at)invMu[at[n]]=(m.mu[n]||[]).map(v=>Math.max(0,v|0)).slice(0,MUT.length);for(const n in m.fm||{})if(n in at)foundMu[at[n]]=m.fm[n]|0;
+  (m.pm||[]).forEach((v,i)=>{if(i<PLOT_N&&plotSp[i]>=0&&MUT[v|0])plotMu[i]=v|0;});
+  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
 /* =====================================================================
    hotbar (bottom centre): 1 weapon, 2 axe, 3 fishing rod, then the things you carry.
    Tap a slot or press its number. A tool only works while its slot is selected.
@@ -5485,10 +5689,10 @@ function update(dt,t){
   {let key='',html='',col='#ffcf5a',fn=null;if(!P.dead&&hbGel>=0&&SHOP.gel[hbGel]>0){const G=GELS[hbGel];key='gel'+hbGel;html='Eat '+G.nm+' <small>+'+G.reg+' hp/s · attack ×'+G.atk+' · '+G.dur+' s</small>';col=G.c;fn=()=>gelEat(hbGel);}
     else if(!P.dead){const a=baseAction()||wildAction(!!gBest);
       if(a){key=a.key;html=a.html;col=a.col;fn=a.fn;}
-      else if(gBest){const s=SPECIES[gBest.sp],gb=gBest;key='g'+gb.seed+':'+gb.sp;html='Gather '+s.nm+' <span class="r'+s.rar+'">'+RAR[s.rar]+'</span>'+incLine(s)+'<small>'+s.sci+'</small>';col=RARCSS[s.rar];fn=()=>gCollect(gb);}}
+      else if(gBest){const s=SPECIES[gBest.sp],gb=gBest;key='g'+gb.seed+':'+gb.sp;html='Gather '+s.nm+' <span class="r'+s.rar+'">'+RAR[s.rar]+'</span>'+incLine(s)+'<small>'+s.sci+' · 1 in '+fmtN(oddsOf(s.rar,0))+(luckMul()>1.001?' · 🍀 luck ×'+luckMul().toFixed(2):'')+'</small>';col=RARCSS[s.rar];fn=()=>gCollect(gb);}}
     if(key!==actKey){actKey=key;gatherBtn.classList.toggle('on',!!key);if(key){gatherBtn.innerHTML=(coarse?'':'['+keyName(KB.act)+'] ')+html;gatherBtn.style.setProperty('--gc',col);}}actFn=fn;}
   if(ST.auto&&!P.dead){autoT+=dt;if(autoT>0.3){autoT=0;for(const s of gNear){if(s.until>t)continue;if(Math.hypot(s.x-P.x,s.z-P.z)<ST.auto){gCollect(s);break;}}}}
-  animalsUpdate(dt,t);shotsUpdate(dt);baseUpdate(dt);heldUpdate(dt);wildUpdate(dt,t);shopUpdate(dt,t);
+  animalsUpdate(dt,t);shotsUpdate(dt);baseUpdate(dt);heldUpdate(dt);wildUpdate(dt,t);shopUpdate(dt,t);metaUpdate(dt,t);
   const bg=Math.max(getHeight(P.x,P.z),P.onPlat?g:-99,WATER);blob2.position.set(P.x,bg+0.12,P.z);blob2.visible=!fp&&!sun.castShadow&&P.y-bg<14;
   // camera
   const cp=Math.cos(camPitch),ox=Math.sin(camYaw)*cp,oy=Math.sin(camPitch),oz=Math.cos(camYaw)*cp;
@@ -5667,7 +5871,7 @@ function adapt(raw){if(document.hidden||raw>0.5)return;qAcc+=raw;qN++;if(qN<24)r
 let loopErr=0;
 function loop(now){requestAnimationFrame(loop);   // booked first: an error in one frame can never stop the game
   const raw=(now-last)/1000,dt=Math.min(0.05,Math.max(0,raw));last=now;if(!(raw>=0))return;const run=!mapOpen&&!bagOpen&&!eqOpen;
-  try{icPump(run?3:14,!run);icRefresh();if(run){step(dt);adapt(raw);}baseIncome(Math.min(raw,1),run);}catch(e){if(loopErr++<5)console.error('frame error',e);}}
+  try{icPump(run?3:14,!run);icRefresh();if(run){step(dt*slowK(raw));adapt(raw);}baseIncome(Math.min(raw,1),run);}catch(e){if(loopErr++<5)console.error('frame error',e);}}
 // Warm-up: make the zoo signs and padlocks now and compile every shader once while the scene is fully visible,
 // so setting the zoo down never stalls on first-time shader compiles or texture uploads.
 await texReady();
@@ -5678,8 +5882,8 @@ await texReady();
   const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
   renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
-window.__island={icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
-hbInit();applyCtrlMode();loadGame();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
+window.__island={META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
+hbInit();applyCtrlMode();loadGame();metaLoad();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
 const ld=document.getElementById('loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),600);
 setTimeout(()=>{document.getElementById('help').style.opacity='0';},10000);
 if(!window.__NOLOOP)requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});

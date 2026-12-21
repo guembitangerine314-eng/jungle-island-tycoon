@@ -284,12 +284,12 @@ function fxUpdate(dt){if(!FALLS.length&&!BITS.length&&!NOVAS.length){if(fxShown)
 /* ---------- dying drops what you were holding; it lies where you fell, under a beam, until you pick it up ---------- */
 const DROPS=[],dropLayer=DynLayer({box:60,cyl:400,sph:500,cone:300,stem:120,rock:40,card:300,strip:300,gcard:200,glow:120,aura:200});let dDirty=false;
 function dropHeld(){if(held<0||(inv[held]|0)<=0)return null;const i=held,n=inv[i]|0,y=Math.max(getHeight(P.x,P.z),WATER);delete inv[i];held=-1;
-  const D={sp:i,n,x:P.x,y,z:P.z,M:null};if(SPECIES[i].animal){D.M=BUILD[SPECIES[i].animal]();if(D.M.o)poseQuad(D.M,0,0,0);D.M.g.scale.setScalar(CSC[SPECIES[i].animal]*1.4);D.M.g.position.set(D.x,y+0.3,D.z);D.M.g.rotation.set(0,Math.random()*6,D.M.fish||D.M.snake?0:1.45);scene.add(D.M.g);}
+  const D={sp:i,n,x:P.x,y,z:P.z,M:null,mu:invMu[i]};delete invMu[i];if(SPECIES[i].animal){D.M=BUILD[SPECIES[i].animal]();if(D.M.o)poseQuad(D.M,0,0,0);D.M.g.scale.setScalar(CSC[SPECIES[i].animal]*1.4);D.M.g.position.set(D.x,y+0.3,D.z);D.M.g.rotation.set(0,Math.random()*6,D.M.fish||D.M.snake?0:1.45);scene.add(D.M.g);}
   DROPS.push(D);if(DROPS.length>20){const o=DROPS.shift();if(o.M)scene.remove(o.M.g);}dDirty=true;saveGame();return SPECIES[i].nm+(n>1?' ×'+n:'');}
 function dropsUpdate(){if(!dDirty)return;dDirty=false;dropLayer.begin();for(const D of DROPS){const sp=SPECIES[D.sp];
     if(!sp.animal){const k=sp.fish?Math.min(1.6,2.6/sp.len):sp.misc?1.3:Math.min(1.8,3/sp.top);drawScaled(dropLayer.put,sp,D.x,D.y,D.z,k,77+D.sp);}
     plantFx(dropLayer.put,D.x,D.y,D.z,{rar:sp.rar,top:2.4},D.sp,true);dropLayer.put('aura',D.x,D.y+18,D.z,2.6,36,2,0xffd27a);}dropLayer.end();}
-function pickDrop(k){const D=DROPS[k];if(!D)return;DROPS.splice(k,1);if(D.M)scene.remove(D.M.g);give(D.sp,D.n);held=D.sp;holdT=0;dDirty=true;sfx('pick',SPECIES[D.sp].rar);toast('Picked up your '+SPECIES[D.sp].nm+(D.n>1?' ×'+D.n:''),'good');eqRender();saveGame();}
+function pickDrop(k){const D=DROPS[k];if(!D)return;DROPS.splice(k,1);if(D.M)scene.remove(D.M.g);give(D.sp,D.n);if(D.mu)for(let m=1;m<MUT.length;m++)for(let c=D.mu[m]|0;c>0;c--)muGive(D.sp,m);held=D.sp;holdT=0;dDirty=true;sfx('pick',SPECIES[D.sp].rar);toast('Picked up your '+SPECIES[D.sp].nm+(D.n>1?' ×'+D.n:''),'good');eqRender();saveGame();}
 
 /* ---------- the context action for everything above ---------- */
 function wildAction(hasGather){

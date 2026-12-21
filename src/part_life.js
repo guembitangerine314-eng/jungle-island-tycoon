@@ -158,13 +158,13 @@ const GSP=[],gGrid=new Map(),GCELL=64;let gRespawn=()=>{};
   // from the island's own starting mix, so the share of every tier never drifts
   const TW=[0,0,0,0,0,0,0,0];for(const g of GSP)TW[SPECIES[g.sp].rar]++;const TWS=TW.reduce((a,b)=>a+b,0);
   // a replacement plant rolls its tier on the same odds as the map did (WT), so rare tiers can turn up even on a map that started without them
-  gRespawn=function(){const r=Math.random;let u=r(),t=0;while(t<7&&u>WT[t])t++;
-    for(let tries=0;tries<600;tries++){const x=(r()*2-1)*(WORLD-80),z=(r()*2-1)*(WORLD-80);if(Math.hypot(x-P.x,z-P.z)<90||Math.hypot(x-SITES.spawn.x,z-SITES.spawn.z)<48)continue;
+  gRespawn=function(o){const r=Math.random,near=o&&o.near,forced=o&&o.t>0;let t=forced?Math.max(o.t,tierRoll()):tierRoll();
+    for(let tries=0;tries<600;tries++){if(near&&!forced&&tries%200===199&&t>0)t--;let x,z;if(near){const a=r()*6.283,d=60+r()*(260+tries*2.5);x=P.x+Math.cos(a)*d;z=P.z+Math.sin(a)*d;if(Math.abs(x)>WORLD-80||Math.abs(z)>WORLD-80)continue;}else{x=(r()*2-1)*(WORLD-80);z=(r()*2-1)*(WORLD-80);if(Math.hypot(x-P.x,z-P.z)<90)continue;}if(Math.hypot(x-SITES.spawn.x,z-SITES.spawn.z)<48)continue;
       const k=nearIdx(x,z),b=B[k],h=getHeight(x,z);
-      if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){addG(wPick(WATG[t],r()),x,0,z,(r()*1e9)|0);return;}continue;}
+      if(h<-0.2){if((b===SWAMP||b===LAKE)&&h>-3.2&&WATG[t].length){const s=addG(wPick(WATG[t],r()),x,0,z,(r()*1e9)|0);if(o&&o.ev)s.ev=1;return;}continue;}
       if(h<0.3||slopeAt(x,z)>0.9||blockedVeg(x,z)||(b===VOLCANO&&VTa[k]>VOLC.rim-0.04)||!byBio[b][t].length)continue;
-      addG(wPick(byBio[b][t],r()),x,h,z,(r()*1e9)|0);return;}};
-  function addG(sp,x,y,z,seed){const s={sp,x,y,z,seed,until:0};GSP.push(s);const key=Math.floor(x/GCELL)*4096+Math.floor(z/GCELL);let a=gGrid.get(key);if(!a){a=[];gGrid.set(key,a);}a.push(s);}
+      {const s=addG(wPick(byBio[b][t],r()),x,h,z,(r()*1e9)|0);if(o&&o.ev)s.ev=1;}return;}};
+  function addG(sp,x,y,z,seed){const s={sp,x,y,z,seed,until:0};GSP.push(s);const key=Math.floor(x/GCELL)*4096+Math.floor(z/GCELL);let a=gGrid.get(key);if(!a){a=[];gGrid.set(key,a);}a.push(s);return s;}
 })();
 // the light show around anything gatherable: halo, rune ring on the ground, rising sparkles, and a beam for epic and legendary
 const GSCALE=1.7;   // everything gatherable is drawn this much larger than life so it reads from a distance

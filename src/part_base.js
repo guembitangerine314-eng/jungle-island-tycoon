@@ -115,7 +115,7 @@ function bRebuild(){const B=BASE,p=bLayer.put,g=B.g;bLayer.begin();
       if(sp.sapling){drawTree(p,pl.x,y,pl.z,growth(i),700+i,1.5);continue;}
       if(sp.fish){const T=Math.min(1.6,ZSZ[sp.rar]);p('cyl',pl.x,y+0.55,pl.z,2.5*T,1.1,2.5*T,0x7a5230);p('cyl',pl.x,y+1.02,pl.z,2.3*T,0.2,2.3*T,0x3fa8e0);p('cyl',pl.x,y+0.3,pl.z,2.56*T,0.16,2.56*T,0x3a3a3c);p('cyl',pl.x,y+0.85,pl.z,2.56*T,0.16,2.56*T,0x3a3a3c);
         const k=Math.min(2.4,3.6/sp.len)*ZSZ[sp.rar];drawScaled(p,sp,pl.x,y+1.2,pl.z,k,300+i*7+s);continue;}
-      drawScaled(p,sp,pl.x,y,pl.z,zooK(s),300+i*7+s);}
+      {const mu=plotMu[i]|0;drawScaled(mutPut(p,mu),sp,pl.x,y,pl.z,zooK(s),300+i*7+s);if(mu){const hh=plantExt(s).t*zooK(s);p('aura',pl.x,y+hh*0.5,pl.z,hh+3,hh+3,1,MUT[mu].glow);p('aura',pl.x,y+0.2,pl.z,9,1,4,MUT[mu].glow);}}}
     }
   bLayer.end();zooExtras(B.built?9:B.t*1.25,B.built);}
 
@@ -218,22 +218,22 @@ function capOffer(kind,where){const cost=capCost(kind);if(!cost)return{key:'capm
 // a floating name and rarity over every plant, tree and animal in your zoo
 const ZT=[],ztRoot=document.getElementById('ztags'),ztV=new THREE.Vector3();
 function zooTags(){let n=0;const near=BASE.built&&Math.hypot(P.x-BASE.x,P.z-BASE.z)<170+Math.max(BASE.ZW||0,BASE.ZD||0);
-  const add=(sp,x,y,z)=>{ztV.set(x,y,z);const d=camera.position.distanceTo(ztV);if(d>120)return;ztV.project(camera);if(ztV.z>1||Math.abs(ztV.x)>1.1||Math.abs(ztV.y)>1.1)return;
+  const add=(sp,x,y,z,mu)=>{mu=mu|0;ztV.set(x,y,z);const d=camera.position.distanceTo(ztV);if(d>120)return;ztV.project(camera);if(ztV.z>1||Math.abs(ztV.x)>1.1||Math.abs(ztV.y)>1.1)return;
     let e=ZT[n];if(!e){e=document.createElement('div');e.className='ztag';e.innerHTML='<b></b><i></i><s></s>';ztRoot.appendChild(e);ZT.push(e);e._k='';}
-    const k=sp.nm+'|'+sp.rar;if(e._k!==k){e._k=k;e.firstChild.textContent=sp.nm;e.children[1].textContent=sp.val?'+'+fmtR(sp.val)+' / 5s':'';e.children[1].className='r'+sp.rar;e.lastChild.textContent=RAR[sp.rar];e.lastChild.className='r'+sp.rar;}
+    const k=sp.nm+'|'+sp.rar+'|'+mu;if(e._k!==k){e._k=k;e.firstChild.innerHTML=mutSpan(mu)+sp.nm;e.children[1].textContent=sp.val?'+'+fmtR(sp.val*MUL(mu))+' / 5s':'';e.children[1].className='r'+sp.rar;e.lastChild.textContent=RAR[sp.rar];e.lastChild.className='r'+sp.rar;}
     const sc=Math.max(0.8,Math.min(1.2,55/d));e.style.transform='translate('+((ztV.x*0.5+0.5)*innerWidth).toFixed(1)+'px,'+((0.5-ztV.y*0.5)*innerHeight).toFixed(1)+'px) translate(-50%,-100%) scale('+sc.toFixed(2)+')';e.style.opacity=d>90?((120-d)/30).toFixed(2):'1';e.style.display='block';n++;};
-  if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z);}
+  if(near){for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const sp=SPECIES[s],pl=BASE.plots[i];if(sp.sapling)continue;add(sp,pl.x,BASE.g+(pl.tree?11:sp.fish?5.5+ZSZ[sp.rar]*1.6:0.95+plantExt(s).t*zooK(s)+1.6),pl.z,plotMu[i]);}
     for(const a of PEN.list){if(!a.M)continue;const r=(FAUNA[a.type]?FAUNA[a.type][2]:ASTAT[a.type].r)*PSC[a.type]*0.55+3.5;add(SPECIES[a.sp],a.x,(a.M.g.position.y||BASE.g)+r,a.z);}}
   for(let i=n;i<ZT.length;i++)if(ZT[i].style.display!=='none')ZT[i].style.display='none';}
 function holdPlant(i){if((inv[i]|0)<=0)return;hbGel=-1;if(held!==i)holdT=0;held=i;sfx('lift');}
 function putAway(){held=-1;sfx('equip');}
-function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;plotSp[bi]=held;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
-  toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':sp.nm+' placed · <span class="r'+sp.rar+'">+'+sp.val+' / 5s</span>','good');eqRender();saveGame();}
-function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
+function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const sp=SPECIES[held];if(sp.animal||sp.sell)return;const mu=muTake(held);plotSp[bi]=held;plotMu[bi]=mu;plotT[bi]=Date.now();inv[held]--;if(inv[held]<=0){delete inv[held];held=-1;}else holdT=0;bDirty=true;sfx('place');
+  toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':mutSpan(mu)+sp.nm+' placed · <span class="r'+sp.rar+'">+'+fmtN(sp.val*MUL(mu))+' / 5s</span>','good');eqRender();saveGame();}
+function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;muGive(s,plotMu[bi]|0);plotMu[bi]=0;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
 // while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
 function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
   const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
-function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)if(plotSp[i]>=0)sum+=SPECIES[plotSp[i]].val;for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
+function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
 const holdU=()=>held>=0?holdT*holdT*(3-2*holdT):ZP.on&&!P.dead?1:0;
@@ -244,14 +244,14 @@ function heldUpdate(dt){if(held>=0&&(inv[held]|0)<=0)held=-1;
   holdT=Math.min(1,holdT+dt/0.42);const u=holdU(),sp=SPECIES[held],k=Math.max(0.75,Math.min(3.2,3.4/sp.top)),bob=P.onGround&&!P.swim?Math.abs(Math.sin(P.phase))*0.14*P.moving:0;
   // first person: held a little in front of and above your eyes, so looking up shows it in your raised hands
   const kk=fp?k*0.42:k,fpo=fp?1.75:0,ax=P.x+Math.sin(P.face)*((1-u)*1.3+fpo),az=P.z+Math.cos(P.face)*((1-u)*1.3+fpo),ay=fp?P.y+(4.75-1.35*P.cr)*AV+lerp(-0.6,0.8,u):P.y+lerp(2.4,6.2,u)*AV+bob;HOLDP.set(ax,ay,az);
-  hLayer.begin();drawScaled(hLayer.put,sp,ax,ay,az,kk,900+held);if(!fp)hLayer.put('aura',ax,ay+sp.top*k*0.5,az,sp.top*k+2.8,sp.top*k+2.8,1,RARCOL[sp.rar]);hLayer.end();hShown=true;}
+  hLayer.begin();drawScaled(mutPut(hLayer.put,muBest(held)),sp,ax,ay,az,kk,900+held);if(!fp)hLayer.put('aura',ax,ay+sp.top*k*0.5,az,sp.top*k+2.8,sp.top*k+2.8,1,RARCOL[sp.rar]);hLayer.end();hShown=true;}
 
 /* income: every 5 seconds each placed plant pays its value. A "+N" floats up from every bed you can see. */
 const popsEl=document.getElementById('pops'),tv=new THREE.Vector3();
-function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate();if(!sum)return;coins+=sum;saveGame();
+function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate()*evInc();if(!sum)return;coins+=sum;saveGame();
   if(!show||document.hidden||Math.hypot(P.x-BASE.x,P.z-BASE.z)>200)return;sfx('coin');
   for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const pl=BASE.plots[i];tv.set(pl.x,BASE.g+5,pl.z).project(camera);if(tv.z>1||Math.abs(tv.x)>1.05||Math.abs(tv.y)>1.05)continue;
-    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+SPECIES[s].val;popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
+    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(plotVal(i)*evInc());popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
 
 /* a label that floats over the plot (before building) or over the arch (after) */
 const wtag=document.getElementById('wtag');let wtagKey='';

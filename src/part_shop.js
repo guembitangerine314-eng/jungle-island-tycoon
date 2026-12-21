@@ -30,7 +30,8 @@ const KINDS5=['sword','axe','rod','staff','bow'];
 const STATS=[{k:'atk',nm:'Attack',ic:'⚔️',col:'#ff8a3a',max:30,base:150,g:1.6,d:'Every weapon you use hits harder'},
   {k:'hp',nm:'Health',ic:'❤️',col:'#ff4b6e',max:100,base:100,g:1.15,d:'More maximum health (base 100)'},
   {k:'def',nm:'Defense',ic:'🛡️',col:'#5ecbff',max:50,base:120,g:1.34,d:'The same hit takes less of your health'},
-  {k:'spd',nm:'Speed',ic:'👟',col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'}];
+  {k:'spd',nm:'Speed',ic:'👟',col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'},
+  {k:'luck',nm:'Luck',ic:'🍀',col:'#9be7a8',max:100,base:400,g:1.1,d:'Variants (Shiny, Golden, Rainbow, Void) are likelier, and rarer plants grow back'}];
 const statCost=(S,l)=>{const v=S.base*Math.pow(S.g,l),m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/m)*m;};
 const statMul=k=>1+(SHOP.up[k]|0)/100;
 function statBuy(k,n){const S=STATS.find(x=>x.k===k);let got=0;while(got<n&&SHOP.up[k]<S.max){const c=statCost(S,SHOP.up[k]);if(coins<c)break;coins-=c;SHOP.up[k]++;got++;}
@@ -47,7 +48,7 @@ const BOXES=[
   {nm:'Royal',col:'#ff4b6e',cost:10000000,p:[0,0,0,28,34,22,11,4,0.9,0.09,0.01]},
   {nm:'Cosmic',col:'#8f9bff',cost:100000000,p:[0,0,0,0,30,32,21,11,5,0.9,0.1]}];
 const KDESC={sword:'Slashes everything in front of you',axe:'Fells trees faster, gives extra logs, and bites in a fight',rod:'Fish bite sooner and rarer fish turn up',staff:'A ball of magic that bursts on everything near its target',bow:'Shoots the nearest animal in front of you'};
-const SHOP={items:[],load:{weapon:null,axe:null,rod:null,pet:null},kit:0,up:{atk:0,hp:0,def:0,spd:0},next:1,stk:{},scope:0,gel:[0,0,0,0],gsel:0};
+const SHOP={items:[],load:{weapon:null,axe:null,rod:null,pet:null},kit:0,up:{atk:0,hp:0,def:0,spd:0,luck:0},next:1,stk:{},scope:0,gel:[0,0,0,0],gsel:0};
 /* ---- box stock: each box has a first stock at the normal price, then a smaller second stock at double price, then it is sold out.
    The restock clock starts with the first box bought after a restock; when it runs out everything is back. Rarer boxes: less stock, longer clock. ---- */
 const STK=[40,30,24,18,12,8,5,3],STK2=STK.map(n=>Math.round(n*2/3)),RST=[5,6,8,10,15,20,30,45];

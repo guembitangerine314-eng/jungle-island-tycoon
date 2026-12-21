@@ -7,7 +7,7 @@ const eq={active:null};   // the old fixed-price gear is gone; the Shop (part_sh
 let ST={def:0,hp:100,atk:0,spd:0,block:0,auto:0};
 // v2 save: coins, what is in the backpack, every species ever found, and the base with what is planted on it
 let lastSeen=0;
-function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
+function saveGame(){try{localStorage.setItem('jungle-island-save-v2',JSON.stringify({sv:3,seen:Date.now(),nm:SPECIES.map(s=>s.nm),coins,inv,found,hb:hbPins,shop:SHOP,hbMap,meta:metaSave(),base:{built:BASE.built||ZP.owned,plots:plotSp,plotT,pen:PEN.on,animals:PEN.list.map(a=>a.sp),cap:BASE.cap}}));}catch(_){ }}
 function loadGame(){try{let d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');lastSeen=d&&+d.seen||0;if(!d){d=JSON.parse(localStorage.getItem('jungle-island-save-v1')||'null');if(d)d={coins:d.coins,inv:d.inv};}if(!d)return;
     // species are saved by index: map old indices onto today's list (by name when the save has names, else by the known shift)
     {let M=null;if(Array.isArray(d.nm)){const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});M=v=>{const n=d.nm[v];return n in at?at[n]:-1;};}else if(!d.sv)M=v=>v>=G_OLD?v+G_ADD:v;
@@ -126,8 +126,8 @@ function toast(html,kind){const d=document.createElement('div');d.className='chi
 /* ---------- gathering ---------- */
 // gathering puts the plant in the backpack and lifts it overhead; it earns nothing until it is planted on the base
 function gUnlist(s){const i=GSP.indexOf(s);if(i>=0)GSP.splice(i,1);const a=gGrid.get(Math.floor(s.x/GCELL)*4096+Math.floor(s.z/GCELL));if(a){const j=a.indexOf(s);if(j>=0)a.splice(j,1);}}
-function gCollect(s){const sp=SPECIES[s.sp];s.until=Infinity;gUnlist(s);setTimeout(()=>{gRespawn();gDirty=true;},15000+Math.random()*30000);gDirty=true;const first=!found[s.sp];found[s.sp]=1;inv[s.sp]=(inv[s.sp]||0)+1;sfx('pick',sp.rar);if(held!==s.sp)holdT=0;held=s.sp;
-  toast('+1 '+sp.nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> · in your backpack'+(first?' · NEW':''),first?'good':'');if(bagOpen)bagRender();saveGame();}
+function gCollect(s){const sp=SPECIES[s.sp];s.until=Infinity;gUnlist(s);if(!s.ev)setTimeout(()=>{gRespawn();gDirty=true;},(15000+Math.random()*30000)/evRegrow());gDirty=true;const first=!found[s.sp];found[s.sp]=1;inv[s.sp]=(inv[s.sp]||0)+1;sfx('pick',sp.rar);if(held!==s.sp)holdT=0;held=s.sp;
+  const m=mutRoll(),firstVar=m&&!((foundMu[s.sp]|0)>>m&1);muGive(s.sp,m);if(m)foundMu[s.sp]=(foundMu[s.sp]|0)|(1<<m);META.g++;findShow(s.sp,m,first,firstVar);if(first||firstVar)titleCheck();if(bagOpen)bagRender();saveGame();}
 
 /* ---------- applying equipment to stats and to the avatar ---------- */
 function eqApply(){gelHud();const U=SHOP.up;ST={def:U.def|0,hp:100+(U.hp|0),atk:U.atk|0,spd:U.spd|0,block:0,auto:0};if(P.hp>ST.hp)P.hp=ST.hp;
@@ -154,7 +154,7 @@ function invItems(){const hot=['weapon','axe','rod','pet'].map(s=>eqItem(s)?gear
   // every weapon and tool you own is in the backpack too (best first); tap one and Equip it
   SHOP.items.filter(it=>!on.has(it.id)).sort((a,b)=>(b.basic?-1:b.tier)-(a.basic?-1:a.tier)||a.t.localeCompare(b.t)).forEach(it=>items.push(gearItem(it)));
   SPECIES.map((s,i)=>i).filter(i=>inv[i]>0).sort((a,b)=>SPECIES[b].rar-SPECIES[a].rar||SPECIES[b].val-SPECIES[a].val).forEach(i=>{const s=SPECIES[i];
-    items.push({id:'s:'+i,sp:i,name:s.nm,col:RARCSS[s.rar],img:SICON[i],n:inv[i],sub:s.sell?'Sells for '+s.sell+' each, once':s.sapling?'Plant it in the Tree grove of your zoo and it grows into a tree':RAR[s.rar]+' '+(s.animal?'animal · earns '+s.val+' every 5 s in your zoo':(s.fish?'fish':s.fungus?'fungus':'plant')+' · earns '+s.val+' every 5 s on a bed in your zoo'),text:s.fact});});
+    items.push({id:'s:'+i,sp:i,name:s.nm,col:RARCSS[s.rar],img:SICON[i],n:inv[i],sub:s.sell?'Sells for '+s.sell+' each, once':s.sapling?'Plant it in the Tree grove of your zoo and it grows into a tree':RAR[s.rar]+' '+(s.animal?'animal · earns '+s.val+' every 5 s in your zoo':(s.fish?'fish':s.fungus?'fungus':'plant')+' · earns '+s.val+' every 5 s on a bed in your zoo'),text:muText(i)+s.fact});});
   return{hot,items};}
 // the Equip button for a weapon or tool: it always goes into its own hotbar slot (weapons 1, axe 2, rod 3)
 function gearBtn(gid){const it=itemById(gid),si=HSLOT.indexOf(WT[it.t].slot),on=SHOP.load[HSLOT[si]]===gid;if(on)return'<button class="act" data-gid="'+gid+'">Unequip</button>';
@@ -167,10 +167,10 @@ function bagRender(){document.getElementById('bagCoins').textContent=coins.toLoc
     else if(!it){let total=0,kinds=0;for(const k in inv)if(inv[k]>0){kinds++;total+=inv[k];}const gear=SHOP.items.length;invInfo.innerHTML='<div><h4>'+(total||gear>3?(total?total+' carried · '+kinds+' kinds':'')+(total&&gear?' · ':'')+gear+' weapons and tools':'Your backpack is empty')+'</h4><p>'+(total||gear>3?'Tap a slot: Hold a plant and carry it to your zoo, or Equip a weapon or tool.':'Walk up to a glowing plant or mushroom and gather it.')+'</p></div>';}
     else invInfo.innerHTML='<img src="'+it.img+'" alt=""><div><h4 style="color:'+it.col+'">'+it.name+(it.n>1?' ×'+it.n:'')+'</h4><p>'+it.sub+'</p><p>'+it.text+'</p></div>'+(it.gid?gearBtn(it.gid):(SPECIES[it.sp].sell?'<button class="act" data-sell="'+it.sp+'">Sell all · +'+(SPECIES[it.sp].sell*it.n).toLocaleString()+'</button>':'<button class="act" data-sp="'+it.sp+'">'+(held===it.sp?'Put away':'Hold')+'</button>'));}
   else{let nf=0;for(const k in found)if(SPECIES[k]&&!SPECIES[k].misc&&!SPECIES[k].retired)nf++;
-    document.getElementById('bagSum').textContent='Discovered '+nf+' of '+SPECIES.filter(s=>!s.misc&&!s.retired).length+' species';
+    document.getElementById('bagSum').innerHTML=indexHead();
     const order=SPECIES.map((s,i)=>i).filter(i=>!SPECIES[i].misc&&(!SPECIES[i].retired||found[i])).sort((a,b)=>SPECIES[a].rar-SPECIES[b].rar||(SPECIES[a].animal?2:SPECIES[a].fish?1:0)-(SPECIES[b].animal?2:SPECIES[b].fish?1:0)||(SPECIES[a].rank|0)-(SPECIES[b].rank|0));let h='';
     for(const i of order){const s=SPECIES[i],n=found[i]?1:0,where=s.animal?'the wild. Defeat one and gather the body':s.fish?(s.sea?'the sea':'rivers, lakes and swamps')+', by fishing':s.water?'floating on swamp and lake water':s.bio.map(b=>ZONE_NAME[b]).join(', ');
-      h+=n?'<div class="sp" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>'+s.nm+'<i>'+s.sci+'</i></span><b>'+RAR[s.rar]+' · '+s.val+' '+COIN+' / 5s</b><p>'+s.fact+' Found in: '+where+'.</p></div>'
+      h+=n?'<div class="sp" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>'+s.nm+'<i>'+s.sci+'</i></span><b>'+RAR[s.rar]+' · '+s.val+' '+COIN+' / 5s</b><p>'+s.fact+' Found in: '+where+'.</p>'+varBadges(i)+'</div>'
          :'<div class="sp lock" style="--rc:'+RARCSS[s.rar]+'"><img src="'+SICON[i]+'" alt=""><span>???<i>'+(s.animal?'animal':s.fish?'fish':s.fungus?'fungus':'plant')+'</i></span><b>'+RAR[s.rar]+'</b><p>Not found yet. Look in: '+where+'.</p></div>';}
     document.getElementById('bagList').innerHTML=h;}}
 function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;document.body.classList.toggle('bagopen',bagOpen);if(bagOpen&&eqOpen)toggleEq(false);bagOverlay.classList.toggle('open',bagOpen);if(bagOpen){if(!was)sfx('ui');bagRender();}else view.focus();}
