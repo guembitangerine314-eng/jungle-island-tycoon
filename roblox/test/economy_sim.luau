@@ -14,7 +14,8 @@ local function pickAnimal(dmg)
 	end
 	return nil
 end
-local function run(animals)
+local FISH_S = 19 -- a catch, plus the walk to put it on a bed now and then
+local function run(animals, fishing)
 	local coins, luck, reb, t = 0, 0, 0, 0
 	local bedCount, beds, pen, found, owned = GD.BEDS_START, {}, {}, {}, {}
 	local marks, nextPlant, nextHunt, crates, spent = {}, 15, 240, 0, 0
@@ -27,7 +28,15 @@ local function run(animals)
 	while t < HOURS * 3600 do
 		t += 5
 		coins += income()
-		if t >= nextPlant then
+		if fishing and t >= nextPlant then
+			nextPlant = t + FISH_S
+			local list = GD.fishByTier[Odds.pick(GD.FISH_ODDS, math.random())]
+			local value = list[math.random(#list)].value
+			if #beds < bedCount then table.insert(beds, value) else
+				local lo = 1 for i, b in beds do if b < beds[lo] then lo = i end end
+				if value > beds[lo] then beds[lo] = value end
+			end
+		elseif t >= nextPlant then
 			nextPlant = t + PLANT_S
 			local l = (1 + luck / 100) * (1 + GD.REBIRTH_LUCK * reb)
 			local ti = Odds.pick(Odds.tier(GD.TIERS, l, nil), math.random())
@@ -73,11 +82,14 @@ local function run(animals)
 	end
 	return marks, owned, crates, firstAt
 end
-for _, animals in { false, true } do
+local FISHING = false
+for _, mode in { "plants", "all", "fish" } do
+	local animals = mode ~= "plants"
+	FISHING = mode == "fish"
 	local times, firsts = {}, {}
 	local tiers = { [0] = 0, 0, 0, 0, 0, 0 }
 	for _ = 1, RUNS do
-		local m, owned, _, first = run(animals)
+		local m, owned, _, first = run(animals, FISHING)
 		for b, at in first do firsts[b] = firsts[b] or {} table.insert(firsts[b], at) end
 		for r, at in m do times[r] = times[r] or {} table.insert(times[r], at) end
 		tiers[(GD.bestWeapon(owned))] += 1
@@ -86,7 +98,7 @@ for _, animals in { false, true } do
 	for r = 1, 12 do
 		if times[r] and #times[r] >= RUNS / 2 then table.sort(times[r]) table.insert(line, ("r%d %.0f min (%.0f-%.0f)"):format(r, times[r][math.ceil(RUNS / 2)] / 60, times[r][math.ceil(#times[r] * 0.1)] / 60, times[r][math.ceil(#times[r] * 0.9)] / 60)) end
 	end
-	print(animals and "with animals and crates:" or "plants only:", table.concat(line, ", "))
+	print(({ plants = "plants only:", all = "plants, animals and crates:", fish = "fishing instead of plants, animals and crates:" })[mode], table.concat(line, ", "))
 	if animals then
 		local f = {}
 		for b = 1, 5 do if firsts[b] then table.sort(firsts[b]) table.insert(f, ("%s in %d%% of runs, median %.0f min"):format(GD.WEAPON_TIERS[b].name, #firsts[b] / RUNS * 100, firsts[b][math.ceil(#firsts[b] / 2)] / 60)) end end

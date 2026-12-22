@@ -194,7 +194,7 @@ local function cast(player: Player, root: BasePart, tool: Tool, stats)
 	end
 	float.Parent = floats
 	local now = os.clock()
-	lines[player] = { float = float, at = at, tool = tool, stats = stats, from = root.Position, state = "wait", since = now, askAt = now + rng:NextNumber(2, 3.5), visitorAt = now + rng:NextNumber(5, 10), fish = nil }
+	lines[player] = { float = float, at = at, tool = tool, stats = stats, from = root.Position, state = "wait", since = now, askAt = now + rng:NextNumber(3.5, 7), visitorAt = now + rng:NextNumber(5, 10), fish = nil }
 end
 
 -- the rod was used: cast, pull, or bring the line back in
@@ -249,7 +249,8 @@ local function tick(player: Player, line, now: number)
 		for _, record in fish do
 			if not record.busy and now > record.shyUntil and ((record.pos - line.at) * Vector3.new(1, 0, 1)).Magnitude < GameData.FISH_NOTICE then
 				near += 1
-				if rng:NextNumber() < line.stats.bite then
+				-- a fish that swam in after the bait is keener than one that lives here
+				if rng:NextNumber() < line.stats.bite * (if record.visitor then 4 else 1) then
 					table.insert(eager, record)
 				end
 			end

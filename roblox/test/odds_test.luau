@@ -184,6 +184,6 @@ do
 		end
 	end
 	assert(GD.oneIn("arowana") == 13 and GD.oneIn("leviathan") == 10000 and GD.itemValue({ p = "arowana" }) == 62)
-	assert(GD.weaponStats("rod", 1, 0).powerText == "13% bite chance a second", GD.weaponStats("rod", 1, 0).powerText)
+	assert(GD.weaponStats("rod", 1, 0).powerText == "6.5% bite chance a second", GD.weaponStats("rod", 1, 0).powerText)
 	print("fish: 10 species, odds and values ok")
 end

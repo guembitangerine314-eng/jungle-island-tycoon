@@ -290,12 +290,12 @@ GameData.WEAPONS = {
 		label = "Rod",
 		cooldown = 0.5,
 		sharpen = 0.02,
-		[0] = { name = "Cane Rod", bite = 0.1 },
-		{ name = "Bronze Rod", bite = 0.13 },
-		{ name = "Steel Rod", bite = 0.17 },
-		{ name = "Jade Rod", bite = 0.22 },
-		{ name = "Obsidian Rod", bite = 0.28 },
-		{ name = "Primal Rod", bite = 0.36 },
+		[0] = { name = "Cane Rod", bite = 0.05 },
+		{ name = "Bronze Rod", bite = 0.065 },
+		{ name = "Steel Rod", bite = 0.085 },
+		{ name = "Jade Rod", bite = 0.11 },
+		{ name = "Obsidian Rod", bite = 0.14 },
+		{ name = "Primal Rod", bite = 0.18 },
 	},
 }
 GameData.SHARPEN_MAX = 10 -- a weapon you already own sharpens the one you have
