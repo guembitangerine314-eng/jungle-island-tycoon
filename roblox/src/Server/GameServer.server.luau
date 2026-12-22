@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
+local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Odds = require(Shared:WaitForChild("Odds"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -141,24 +142,8 @@ end
 local function buildPlant(plant, variantIndex: number?, scale: number): Model
 	local tier = GameData.TIERS[plant.tier]
 	local variant = variantIndex and GameData.VARIANTS[variantIndex]
-	local color = if variant then tier.color:Lerp(variant.color, 0.65) else tier.color
-	local model = Instance.new("Model")
-	model.Name = plant.id
-	local stem = part({ Name = "Stem", Size = Vector3.new(0.5, 2.2, 0.5) * scale, Color = Color3.fromRGB(58, 140, 70), Material = Enum.Material.Grass })
-	stem.CFrame = CFrame.new(0, 1.1 * scale, 0)
-	stem.Parent = model
-	local headSize = (1.6 + plant.tier * 0.22) * scale
-	local head = part({
-		Name = "Head",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * headSize,
-		Color = color,
-		Material = if plant.tier >= 5 or variant then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-	})
-	head.CFrame = CFrame.new(0, 2.2 * scale + headSize * 0.4, 0)
-	head.Parent = model
-	model.PrimaryPart = head
-	return model
+	-- the top four tiers give off a little light in their tier colour
+	return PlantModels.build(plant.id, variant, scale, if plant.tier >= 5 then tier.color else nil)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -198,15 +183,15 @@ local function renderBed(plot, index: number)
 	if not plant then
 		return
 	end
-	local display = buildPlant(plant, item.v, 1.5)
+	local display = buildPlant(plant, item.v, 1.15)
 	display.Name = "Display"
-	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2 + 3.6, 0)))
+	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2, 0)))
 	local tier = GameData.TIERS[plant.tier]
 	local earns = math.round(GameData.itemValue(item) * (1 + GameData.REBIRTH_INCOME * data.rebirth))
 	billboard(display.PrimaryPart, {
 		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
 		{ text = "+" .. GameData.commas(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
-	}, 2.6)
+	}, 1.5)
 	display.Parent = bed
 end
 
@@ -302,8 +287,8 @@ local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?
 	local choices = GameData.plantsByTier[tierIndex]
 	local plant = choices[rng:NextInteger(1, #choices)]
 	local tier = GameData.TIERS[tierIndex]
-	local model = buildPlant(plant, nil, 1)
-	model:PivotTo(CFrame.new(position + Vector3.new(0, model.PrimaryPart.Position.Y, 0)))
+	local model = buildPlant(plant, nil, 1.2)
+	model:PivotTo(CFrame.new(position - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	model:SetAttribute("PlantId", plant.id)
 	if ownerId then
 		model:SetAttribute("OwnerId", ownerId) -- a new player's first plants: nobody else can take them
@@ -311,7 +296,7 @@ local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?
 	billboard(model.PrimaryPart, {
 		{ text = plant.name, color = Color3.new(1, 1, 1), size = 16 },
 		{ text = tier.name, color = tier.color, size = 14 },
-	}, 2.2)
+	}, 1.3)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Pick"
 	prompt.ObjectText = plant.name
