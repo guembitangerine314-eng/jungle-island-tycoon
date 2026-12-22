@@ -60,3 +60,13 @@ local dup = false
 for _, pl in GameData.PLANTS do if seen[pl.value] then dup = true end seen[pl.value] = true end
 check("no two plants earn the same", not dup)
 print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))
+
+-- number formatting
+do
+	local GD = require("../src/Shared/GameData")
+	local cases = { {0,"0"}, {999,"999"}, {1000,"1,000"}, {140000,"140,000"}, {1234567,"1,234,567"}, {3112464960,"3,112,464,960"}, {1e15,"1,000,000,000,000,000"}, {12.9,"12"} }
+	for _, c in cases do
+		assert(GD.commas(c[1]) == c[2], "commas(" .. c[1] .. ") gave " .. GD.commas(c[1]))
+	end
+	print("commas: " .. #cases .. " cases ok")
+end

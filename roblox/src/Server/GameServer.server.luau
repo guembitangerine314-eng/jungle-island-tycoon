@@ -205,7 +205,7 @@ local function renderBed(plot, index: number)
 	local earns = math.round(GameData.itemValue(item) * (1 + GameData.REBIRTH_INCOME * data.rebirth))
 	billboard(display.PrimaryPart, {
 		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
-		{ text = "+" .. earns .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
+		{ text = "+" .. GameData.commas(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
 	}, 2.6)
 	display.Parent = bed
 end
@@ -485,7 +485,7 @@ function actions.BuyLuck(player, data)
 	end
 	local cost = GameData.luckCost(data.luck)
 	if data.coins < cost then
-		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
 		return
 	end
 	data.coins -= cost
@@ -498,7 +498,7 @@ function actions.ExpandBeds(player, data)
 		return
 	end
 	if data.coins < cost then
-		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
 		return
 	end
 	data.coins -= cost
@@ -515,7 +515,7 @@ function actions.Rebirth(player, data)
 	end
 	local cost = GameData.rebirthCost(data.rebirth)
 	if data.coins < cost then
-		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
 		return
 	end
 	data.coins = 0

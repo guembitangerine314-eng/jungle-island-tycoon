@@ -20,11 +20,7 @@ gui.Name = "Hud"
 gui.ResetOnSpawn = false
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local function commas(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
+local commas = GameData.commas
 
 local function make(class: string, props, parent: Instance?)
 	local inst = Instance.new(class)

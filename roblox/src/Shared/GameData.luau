@@ -119,6 +119,13 @@ function GameData.luckCost(level: number): number
 	return roundTo2(GameData.LUCK_COST_BASE * GameData.LUCK_COST_GROWTH ^ level)
 end
 
+-- 1234567 -> "1,234,567". Used by both the server messages and the HUD so numbers read the same everywhere.
+function GameData.commas(n: number): string
+	local digits = string.format("%.0f", math.floor(n))
+	local out = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
 -- "1 in N" shown to players: tier odds times variant odds, both at luck x1
 function GameData.oneIn(plantId: string, variantIndex: number?): number
 	local plant = GameData.plantById[plantId]
