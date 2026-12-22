@@ -131,6 +131,12 @@ end
 
 local function draw(part: BasePart, body)
 	local rig = AnimalModels.build(body.spec.id)
+	if part:GetAttribute("State") == "pen" and rig.length > 18 then
+		-- the giants are shown smaller in a pen, or they would stand through the fence
+		local fit = 18 / rig.length
+		rig.model:Destroy()
+		rig = AnimalModels.build(body.spec.id, fit)
+	end
 	rig.model.Parent = stage
 	body.rig = rig
 	body.tag = tag(part, body.spec, rig.height)
