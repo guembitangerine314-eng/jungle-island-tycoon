@@ -250,6 +250,17 @@ end
 
 -- a point on the island's ground: anywhere, or in a ring around `near`
 local BARE = { [Enum.Material.Water] = true, [Enum.Material.CrackedLava] = true }
+-- landmarks that take up ground: { centre, radius }
+local keepClear = {}
+do
+	local landmarks = world:FindFirstChild("Landmarks")
+	for _, m in if landmarks then landmarks:GetChildren() else {} do
+		local at, clear = m:GetAttribute("At"), m:GetAttribute("Clear")
+		if typeof(at) == "Vector3" and type(clear) == "number" and clear > 0 then
+			table.insert(keepClear, { at, clear })
+		end
+	end
+end
 local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vector3?
 	for _ = 1, 80 do
 		local x, z
@@ -261,6 +272,12 @@ local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vec
 			x, z = rng:NextNumber(-WORLD_HALF, WORLD_HALF), rng:NextNumber(-WORLD_HALF, WORLD_HALF)
 		end
 		local ok = (x - HUB.X) ^ 2 + (z - HUB.Z) ^ 2 > 26 ^ 2
+		for _, c in keepClear do
+			if (x - c[1].X) ^ 2 + (z - c[1].Z) ^ 2 < c[2] ^ 2 then
+				ok = false
+				break
+			end
+		end
 		if ok then
 			for _, plot in plots do
 				local c = plotCenter(plot)

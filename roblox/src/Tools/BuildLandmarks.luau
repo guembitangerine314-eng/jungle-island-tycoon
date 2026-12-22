@@ -27,10 +27,12 @@ end
 
 local noGrow = {} -- { x, z, r }: trees standing here are removed
 
-local function landmark(name: string, title: string, x: number, z: number): Model
+-- `clear`: wild plants do not grow within this many studs of the landmark's centre
+local function landmark(name: string, title: string, x: number, z: number, clear: number?): Model
 	local m = Instance.new("Model")
 	m.Name = name
 	m:SetAttribute("Title", title)
+	m:SetAttribute("Clear", clear or 0)
 	m:SetAttribute("At", Vector3.new(x, ground(x, z), z))
 	m.Parent = folder
 	return m
@@ -175,7 +177,7 @@ do
 	local t = sites.temple
 	local x, z = t.x, t.z
 	local g = math.floor(ground(x, z) + 0.5)
-	local m = landmark("Temple", "Forgotten Temple", x, z)
+	local m = landmark("Temple", "Forgotten Temple", x, z, 62)
 	local STONE = Enum.Material.Cobblestone
 	local sizes, colors = { 68, 54, 40, 26 }, { 0x8f8c7a, 0x9a9783, 0x8a8775, 0xa09d89 }
 	for i, s in sizes do
@@ -251,7 +253,7 @@ task.wait()
 do
 	local v = sites.volcano
 	local y = v.crater + 10
-	local m = landmark("VolcanoCrater", "Volcano Crater", v.x, v.z)
+	local m = landmark("VolcanoCrater", "Volcano Crater", v.x, v.z, 72)
 	local lava = cyl(m, v.x, y - 6, v.z, 64, 12, 0xff6a1a, nil, nil, nil, Enum.Material.CrackedLava)
 	lava.Name = "Lava"
 	local hot = cyl(m, v.x, y + 0.1, v.z, 30, 0.3, 0xffc23a, nil, nil, nil, Enum.Material.Neon)
@@ -394,7 +396,7 @@ do
 	local g = ground(x, z)
 	local ry = 0.7
 	local ax, az = math.cos(ry), -math.sin(ry)
-	local m = landmark("Shipwreck", "Shipwreck", x, z)
+	local m = landmark("Shipwreck", "Shipwreck", x, z, 26)
 	local W = Enum.Material.Wood
 	box(m, x, g + 1.6, z, 34, 7, 10, 0x5e4630, ry, 0.3, 0.06, W)
 	box(m, x, g + 4.6, z - 1, 31, 0.8, 8.6, 0x7d6040, ry, 0.3, 0.06)
