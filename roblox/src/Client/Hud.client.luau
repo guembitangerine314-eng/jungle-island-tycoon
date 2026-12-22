@@ -611,7 +611,7 @@ local function refreshDaily(state)
 		c.leaf.Visible = r.coins == nil
 		c.reward.Text = if r.coins then commas(r.coins) .. " coins" else r.text
 		c.claim.Visible = isToday
-		c.status.Text = if isToday then "" elseif taken then "Taken" else "Day " .. i
+		c.status.Text = if taken then "Taken" else ""
 		c.status.TextColor3 = if taken then STAMP else INK_SOFT
 		c.card.BackgroundColor3 = if isToday then PAPER elseif taken then PAPER_DARK else PAPER
 		c.card.BackgroundTransparency = if taken then 0.35 else 0
