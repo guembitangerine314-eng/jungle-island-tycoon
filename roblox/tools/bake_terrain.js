@@ -65,6 +65,38 @@ const sites = {
   lands: W.NEWLANDS.map(l => ({ name: l.nm, x: l.x, z: l.z, r: l.r })), islets: W.ISLETS,
 };
 fs.writeFileSync(`${outDir}/sites.json`, JSON.stringify(sites));
+
+// ---------- vegetation: where each tree stands. Jittered grid, one candidate per cell, kept or dropped by biome. ----------
+// kind: 0 canopy tree, 1 emergent (very tall), 2 understory, 3 palm, 4 bamboo clump, 5 acacia, 6 mangrove, 7 bush, 8 highland pine, 9 boulder
+const rnd = W.R ? W.R : null;
+let seed = 20261222; const rand = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const colOf = (x, z) => { const i = Math.max(0, Math.min(NC - 1, Math.floor((x + WORLD) / STEP))), j = Math.max(0, Math.min(NC - 1, Math.floor((z + WORLD) / STEP))); return j * NC + i; };
+const slopeAt = (x, z) => { const i = Math.floor((x + WORLD) / STEP), j = Math.floor((z + WORLD) / STEP); return Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * STEP); };
+const base = W.SITES.base, spawn = W.SITES.spawn, temple = W.SITES.temple;
+const trees = []; const perKind = {};
+const G = 14;   // grid cell in studs
+for (let gz = -WORLD; gz < WORLD; gz += G) for (let gx = -WORLD; gx < WORLD; gx += G) {
+  const x = gx + rand() * G, z = gz + rand() * G, k = colOf(x, z), h = H[k], b = B[k], u = rand();
+  if (h < 1.3) { if (b === 4 && h > -1.6 && u < 0.10) trees.push([6, x, h, z]); continue; }        // mangroves stand in the swamp shallows
+  if (Math.hypot(x - base.x, z - base.z) < 205 || Math.hypot(x - spawn.x, z - spawn.z) < 45 || Math.hypot(x - temple.x, z - temple.z) < 70) continue;
+  const sl = slopeAt(x, z); if (sl > 0.95) { if (u < 0.012 && b !== 1) trees.push([9, x, h, z]); continue; }
+  const trail = W.trailAt(x, z) < 0.014;
+  let kind = -1;
+  if (b === 2) { if (trail) kind = -1; else if (u < 0.26) kind = 0; else if (u < 0.285) kind = 1; else if (u < 0.36) kind = 2; else if (u < 0.44) kind = 7; }
+  else if (b === 3) { if (trail) kind = -1; else if (u < 0.33) kind = 0; else if (u < 0.37) kind = 1; else if (u < 0.45) kind = 2; else if (u < 0.52) kind = 7; }
+  else if (b === 1 || b === 9) { if (u < 0.14 && h > 1.8) kind = 3; }
+  else if (b === 10) { if (u < 0.30) kind = 4; else if (u < 0.33) kind = 7; }
+  else if (b === 11) { if (u < 0.03) kind = 5; else if (u < 0.05) kind = 7; else if (u < 0.055) kind = 9; }
+  else if (b === 4) { if (u < 0.12) kind = 6; else if (u < 0.16) kind = 7; }
+  else if (b === 7) { if (u < 0.05) kind = 2; else if (u < 0.08) kind = 7; else if (u < 0.09) kind = 0; }
+  else if (b === 12) { if (h < 150 && u < 0.22) kind = 8; else if (u < 0.25) kind = 9; }
+  else if (b === 8 || b === 13) { if (u < 0.012) kind = 9; }
+  if (kind >= 0) trees.push([kind, x, h, z]);
+}
+let txt = '';
+for (const t of trees) { perKind[t[0]] = (perKind[t[0]] || 0) + 1; txt += `${t[0]},${t[1].toFixed(1)},${t[2].toFixed(1)},${t[3].toFixed(1)},${Math.floor(rand() * 360)},${(0.78 + rand() * 0.6).toFixed(2)}\n`; }
+fs.writeFileSync(`${outDir}/trees.txt`, txt);
+console.log("trees", trees.length, JSON.stringify(perKind), Math.round(txt.length / 1024) + ' KB');
 const counts = {}; for (const b of B) counts[sites.biomes[b]] = (counts[sites.biomes[b]] || 0) + 1;
 console.log(`columns ${NC}x${NC}, height ${round(hmin)}..${round(hmax)}, land ${(land / (NC * NC) * 100).toFixed(1)}% = ${Math.round(land * 16 / 1e6 * 10) / 10}M studs2`);
 console.log('biomes %', Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, +(v / (NC * NC) * 100).toFixed(1)])));

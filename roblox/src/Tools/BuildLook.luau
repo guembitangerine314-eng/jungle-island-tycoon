@@ -42,7 +42,7 @@ local function one(className: string, parent: Instance, props)
 	return inst
 end
 -- humid air: distant hills fade into a green-blue haze
-one("Atmosphere", Lighting, { Density = 0.32, Offset = 0.12, Color = Color3.fromRGB(196, 214, 204), Decay = Color3.fromRGB(104, 134, 126), Glare = 0.1, Haze = 1.6 })
+one("Atmosphere", Lighting, { Density = 0.2, Offset = 0.3, Color = Color3.fromRGB(204, 220, 214), Decay = Color3.fromRGB(120, 150, 140), Glare = 0.1, Haze = 0.9 })
 one("ColorCorrectionEffect", Lighting, { Saturation = 0.12, Contrast = 0.06, TintColor = Color3.fromRGB(255, 252, 244) })
 one("BloomEffect", Lighting, { Intensity = 0.25, Size = 24, Threshold = 1.4 })
 one("SunRaysEffect", Lighting, { Intensity = 0.06, Spread = 0.7 })
