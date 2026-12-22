@@ -24,8 +24,8 @@ local function base(b: Builder, p: BasePart, cf: CFrame, color: Color3, material
 	p.CanTouch = false
 	p.CastShadow = false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	if keep then
-		p:SetAttribute("Keep", true) -- stems and bark keep their colour when a variant tints the plant
+	if keep or color == GREEN or color == DARK or color == LIME then
+		p:SetAttribute("Keep", true) -- stems, bark and plain leaves keep their colour when a variant tints the plant
 	end
 	p.Parent = b.model
 	local half = p.Size / 2
@@ -173,8 +173,8 @@ function shapes.dragon_fruit(b)
 end
 
 function shapes.sacred_lotus(b)
-	blob(b, V(3.6, 0.16, 3.6), at(0, 0.2, 0), rgb(60, 130, 70))
-	blob(b, V(2.2, 0.14, 2.2), at(1.6, 0.3, 1.2), rgb(72, 146, 80))
+	blob(b, V(3.6, 0.16, 3.6), at(0, 0.2, 0), rgb(60, 130, 70), nil, true)
+	blob(b, V(2.2, 0.14, 2.2), at(1.6, 0.3, 1.2), rgb(72, 146, 80), nil, true)
 	stem(b, 2.6, 0.1, at(0, 0, 0), GREEN)
 	ring(b, 8, V(0.26, 1.5, 0.7), 3.1, 0.62, 34, rgb(246, 150, 190))
 	ring(b, 6, V(0.22, 1.3, 0.6), 3.25, 0.3, 14, rgb(255, 200, 220), nil, 30)
