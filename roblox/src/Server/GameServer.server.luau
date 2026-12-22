@@ -872,7 +872,7 @@ AnimalService.start(HUB, world, {
 		data.kills += 1
 		local first = not data.foundAnimals[spec.id]
 		data.foundAnimals[spec.id] = true
-		toast(player, "You beat a " .. spec.name .. "  +" .. GameData.commas(coins) .. " coins." .. (if first then " Carry it to your pen to keep it." else ""), "good")
+		toast(player, "You beat " .. GameData.withArticle(spec.name) .. "  +" .. GameData.commas(coins) .. " coins." .. (if first then " Carry it to your pen to keep it." else ""), "good")
 		sendState(player)
 	end,
 	carry = function(player: Player, spec, owner: Player?, owned: boolean): boolean
@@ -913,6 +913,10 @@ local function onPlayerAdded(player: Player)
 			showTitle(player)
 		end)
 	end)
+
+	if player.Character then
+		task.spawn(outfit, player, player.Character) -- it was there before we were listening
+	end
 
 	local data = DataService.load(player)
 	if not data then

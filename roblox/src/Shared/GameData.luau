@@ -254,6 +254,10 @@ end
 -- what everyone starts with; the weapon shop comes next
 GameData.STARTER_WEAPON = { name = "Machete", dmg = 14, range = 7, cooldown = 0.55 }
 
+function GameData.withArticle(name: string): string
+	return (if name:match("^[AEIOUaeiou]") then "an " else "a ") .. name
+end
+
 function GameData.countOf(map): number
 	local n = 0
 	for _ in map do

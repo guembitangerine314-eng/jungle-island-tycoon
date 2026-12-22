@@ -744,7 +744,7 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	elseif info.kind == "hurt" then
 		showHurt(info.dmg)
 	elseif info.kind == "died" then
-		toast((if info.by then "A " .. info.by .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else " You keep your coins and your bag."), "bad", 6)
+		toast((if info.by then (GameData.withArticle(info.by):gsub("^a", "A")) .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else " You keep your coins and your bag."), "bad", 6)
 	elseif info.kind == "offline" then
 		local hours, minutes = math.floor(info.seconds / 3600), math.floor(info.seconds % 3600 / 60)
 		toast("While you were away (" .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min) your camp earned " .. commas(info.coins) .. " coins." .. (if info.capped then " That is the 12 hour limit." else ""), "good", 7)
