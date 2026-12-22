@@ -7,6 +7,7 @@ local AnimalModels = {}
 local rgb = Color3.fromRGB
 local V = Vector3.new
 local at = CFrame.new
+local NEON_MATERIAL = Enum.Material.Neon
 local BLACK, WHITE, IVORY = rgb(24, 22, 22), rgb(244, 240, 230), rgb(236, 224, 192)
 
 local function rot(x: number, y: number, z: number): CFrame
@@ -421,6 +422,157 @@ function shapes.brachiosaurus(rig)
 	rig.height, rig.length = 38, 44
 end
 
+---------------------------------------------------------------- Fish: they face -Z too, belly at y = 0
+local function fish(rig, o)
+	local h, w, len = o.h, o.w, o.len
+	local y = h / 2 + (o.lift or 0)
+	blob(rig, V(w, h, len), at(0, y, 0), o.color, nil, o.material)
+	blob(rig, V(w * 0.96, h * 0.6, len * 0.92), at(0, y - h * 0.17, 0), o.belly or o.color)
+	-- the back half swings with the tail
+	joint(rig, "tail", at(0, y, len * 0.3), "fin")
+	blob(rig, V(w * 0.6, h * 0.5, len * 0.42), at(0, y, len * 0.42), o.color, "tail", o.material)
+	for _, s in { -1, 1 } do
+		blob(rig, V(w * 0.14, h * (o.tailH or 0.62), len * 0.26), at(0, y + s * h * (o.tailH or 0.62) * 0.36, len * 0.64) * rot(-36 * s, 0, 0), o.fin, "tail")
+	end
+	if o.dorsal then
+		blob(rig, V(w * 0.13, o.dorsal, len * (o.dorsalLen or 0.4)), at(0, y + h * 0.48, len * (o.dorsalAt or 0.02)), o.fin)
+	end
+	if o.anal then
+		blob(rig, V(w * 0.13, o.anal, len * (o.analLen or 0.36)), at(0, y - h * 0.44, len * 0.16), o.fin)
+	end
+	for i, s in { -1, 1 } do
+		local name = joint(rig, "side" .. i, at(w * 0.42 * s, y - h * 0.14, -len * 0.18), "paddle", if s == 1 then 0 else math.pi, s)
+		blob(rig, V(len * 0.2, h * 0.08, len * 0.13), at((w * 0.42 + len * 0.08) * s, y - h * 0.18, -len * 0.14) * rot(0, -28 * s, -24 * s), o.fin, name)
+	end
+	eyes(rig, V(0, y + h * 0.12, -len * 0.38), w * 0.34, math.max(0.12, h * (o.eyeSize or 0.13)), o.eye or BLACK, nil :: any)
+	blob(rig, V(w * 0.5, h * 0.1, len * 0.08), at(0, y - h * 0.08, -len * 0.48), o.mouth or rgb(60, 44, 40))
+	rig.height, rig.length = h + (o.lift or 0) + (o.dorsal or 0) * 0.5, len * 1.5
+	return y
+end
+function shapes.climbingperch(rig)
+	fish(rig, { len = 1.9, h = 0.85, w = 0.5, color = rgb(122, 124, 70), belly = rgb(206, 196, 140), fin = rgb(96, 88, 48), dorsal = 0.42, dorsalLen = 0.66, anal = 0.3, eye = rgb(220, 90, 40) })
+end
+function shapes.snakehead(rig)
+	local y = fish(rig, { len = 3, h = 0.72, w = 0.62, color = rgb(74, 62, 44), belly = rgb(214, 204, 176), fin = rgb(58, 48, 36), dorsal = 0.36, dorsalLen = 0.7, dorsalAt = 0.1, anal = 0.28, analLen = 0.5 })
+	for i = 0, 6 do
+		blob(rig, V(0.6, 0.36, 0.14), at(0, y + 0.06, -0.8 + i * 0.32) * rot(24, 0, 0), rgb(40, 32, 24))
+	end
+end
+function shapes.gourami(rig)
+	local y = fish(rig, { len = 2.5, h = 1.6, w = 0.6, color = rgb(196, 176, 128), belly = rgb(232, 218, 180), fin = rgb(222, 150, 74), dorsal = 0.6, dorsalLen = 0.5, dorsalAt = 0.12, anal = 0.7, analLen = 0.55 })
+	for i = 0, 3 do
+		blob(rig, V(0.62, 1.2, 0.1), at(0, y, -0.5 + i * 0.36), rgb(150, 126, 84))
+	end
+	for _, s in { -1, 1 } do -- the long feelers
+		limb(rig, V(0.12 * s, 0.4, -0.7), V(0.3 * s, -0.1, 0.5), 0.03, rgb(222, 150, 74))
+	end
+end
+function shapes.featherback(rig)
+	local y = fish(rig, { len = 3, h = 1.45, w = 0.42, color = rgb(188, 192, 200), belly = rgb(222, 224, 230), fin = rgb(120, 124, 136), anal = 0.55, analLen = 0.9, tailH = 0.4, material = Enum.Material.Metal })
+	for i = 0, 4 do
+		for _, s in { -1, 1 } do
+			blob(rig, V(0.06, 0.34, 0.34), at(0.19 * s, y - 0.16, -0.3 + i * 0.38), rgb(236, 238, 242))
+			blob(rig, V(0.08, 0.24, 0.24), at(0.19 * s, y - 0.16, -0.3 + i * 0.38), rgb(34, 34, 42))
+		end
+	end
+end
+function shapes.arowana(rig)
+	local y = fish(rig, { len = 3.9, h = 1.15, w = 0.62, color = rgb(214, 64, 34), belly = rgb(250, 176, 70), fin = rgb(190, 34, 30), dorsal = 0.5, dorsalLen = 0.26, dorsalAt = 0.3, anal = 0.56, analLen = 0.34, eye = rgb(255, 236, 160) })
+	for row = 0, 1 do -- big gold scales
+		for i = 0, 6 do
+			for _, s in { -1, 1 } do
+				blob(rig, V(0.12, 0.36, 0.42), at(0.27 * s, y + 0.2 - row * 0.36, -0.95 + i * 0.38 + row * 0.18), if (i + row) % 2 == 0 then rgb(255, 190, 84) else rgb(236, 110, 46), nil, Enum.Material.Foil)
+			end
+		end
+	end
+	for _, s in { -1, 1 } do
+		limb(rig, V(0.1 * s, y - 0.2, -1.9), V(0.16 * s, y - 0.1, -2.4), 0.04, rgb(250, 176, 70))
+	end
+end
+function shapes.stingray(rig)
+	local skin = rgb(134, 104, 74)
+	blob(rig, V(4.4, 0.6, 4.6), at(0, 0.4, 0), skin)
+	blob(rig, V(4.2, 0.36, 4.4), at(0, 0.22, 0), rgb(236, 226, 206))
+	blob(rig, V(1.5, 0.9, 2.4), at(0, 0.62, -0.3), rgb(116, 88, 62))
+	for i, s in { -1, 1 } do
+		local name = joint(rig, "side" .. i, at(1.5 * s, 0.4, 0), "paddle", if s == 1 then 0 else math.pi, s)
+		blob(rig, V(1.8, 0.24, 3.4), at(2.1 * s, 0.4, 0.1), skin, name)
+	end
+	eyes(rig, V(0, 1.0, -0.95), 0.46, 0.3, rgb(240, 200, 90), nil :: any)
+	joint(rig, "tail", at(0, 0.45, 2), "fin")
+	limb(rig, V(0, 0.45, 2), V(0, 0.5, 4.4), 0.14, rgb(100, 76, 54), "tail")
+	limb(rig, V(0, 0.5, 4.4), V(0, 0.55, 6.6), 0.07, rgb(80, 60, 44), "tail")
+	cone(rig, V(0.12, 0.5, 0.9), at(0, 0.78, 3.6) * rot(28, 0, 0), IVORY, "tail")
+	rig.height, rig.length = 1.2, 9
+end
+function shapes.mekongcatfish(rig)
+	local y = fish(rig, { len = 6.6, h = 1.9, w = 1.7, color = rgb(104, 118, 134), belly = rgb(226, 226, 220), fin = rgb(74, 84, 98), dorsal = 0.9, dorsalLen = 0.16, dorsalAt = -0.08, anal = 0.6, analLen = 0.3, eyeSize = 0.1 })
+	blob(rig, V(1.9, 1.1, 1.8), at(0, y - 0.1, -2.5), rgb(112, 126, 142))
+	for _, s in { -1, 1 } do
+		limb(rig, V(0.4 * s, y - 0.1, -2.9), V(1.2 * s, y - 0.5, -4), 0.07, rgb(74, 84, 98))
+		limb(rig, V(0.25 * s, y - 0.3, -2.9), V(0.55 * s, y - 0.9, -3.7), 0.06, rgb(74, 84, 98))
+	end
+end
+function shapes.coelacanth(rig)
+	local blue = rgb(52, 74, 132)
+	local y = fish(rig, { len = 5, h = 1.8, w = 1.2, color = blue, belly = rgb(78, 104, 164), fin = rgb(36, 52, 98), dorsal = 0.9, dorsalLen = 0.2, dorsalAt = -0.08, eye = rgb(190, 255, 200), eyeSize = 0.17, tailH = 0.8 })
+	for _, f in { { 0.4, -1.1 }, { 0.36, 0.6 } } do -- fins on stalks, like little legs
+		for _, s in { -1, 1 } do
+			limb(rig, V(f[1] * 0.6 * s, y - 0.35, f[2]), V((f[1] + 0.36) * s, y - 1, f[2] + 0.4), 0.17, blue)
+			blob(rig, V(0.8, 0.2, 1), at((f[1] + 0.5) * s, y - 1.04, f[2] + 0.6) * rot(0, 0, -30 * s), rgb(36, 52, 98))
+		end
+	end
+	local rng = Random.new(5)
+	for _ = 1, 16 do
+		local s = if rng:NextNumber() < 0.5 then -1 else 1
+		local z = rng:NextNumber(-1.7, 1.6)
+		local k = math.sqrt(math.max(0.15, 1 - (z / 2.5) ^ 2))
+		blob(rig, V(0.1, 0.24, 0.3), at(0.56 * s * k, y + rng:NextNumber(-0.4, 0.5) * k, z), rgb(222, 232, 246))
+	end
+end
+function shapes.dunkleosteus(rig)
+	local plate, dark = rgb(122, 112, 92), rgb(84, 76, 62)
+	local y = fish(rig, { len = 8.4, h = 2.9, w = 2.5, color = rgb(92, 104, 108), belly = rgb(186, 184, 168), fin = rgb(66, 74, 80), dorsal = 1.1, dorsalLen = 0.24, dorsalAt = 0.12, eyeSize = 0.01 })
+	blob(rig, V(2.9, 3.2, 3.2), at(0, y + 0.1, -2.6), plate, nil, Enum.Material.Slate) -- the armoured head
+	blob(rig, V(2.7, 1.2, 2.6), at(0, y - 1.1, -3) * rot(-10, 0, 0), dark, nil, Enum.Material.Slate)
+	for i = -1, 1 do
+		blob(rig, V(3, 0.24, 0.5), at(0, y + 1.2 - math.abs(i) * 0.2, -2.6 + i * 0.9), dark)
+	end
+	for _, s in { -1, 1 } do -- blades of bone instead of teeth
+		cone(rig, V(0.4, 1.3, 0.5), at(0.6 * s, y - 0.7, -3.95) * rot(-8, 0, 0), IVORY)
+		cone(rig, V(0.4, 1, 0.5), at(0.62 * s, y - 1.25, -4) * rot(170, 0, 0), IVORY)
+		blob(rig, V(0.3, 0.8, 0.8), at(1.22 * s, y + 0.6, -3.1), dark)
+		blob(rig, V(0.34, 0.46, 0.46), at(1.3 * s, y + 0.6, -3.14), rgb(255, 170, 40))
+	end
+end
+function shapes.leviathan(rig)
+	local deep, glow = rgb(34, 40, 92), rgb(150, 220, 255)
+	for i = 1, 16 do
+		local t = (i - 1) / 15
+		local r = 1.15 * (if t < 0.1 then 0.85 else 1 - t * 0.78)
+		local name = joint(rig, "seg" .. i, CFrame.new(), "seg", i * 0.5, 0.95 * math.min(1, t * 2.5))
+		local z = -4.6 + i * 1.15
+		blob(rig, V(r * 1.7, r * 2, 1.9), at(0, 1.4, z), if i % 2 == 0 then deep else rgb(48, 58, 124), name)
+		blob(rig, V(0.12, r * 1.3, 1.3), at(0, 1.4 + r * 1.25, z), rgb(96, 110, 220), name)
+		for _, s in { -1, 1 } do
+			blob(rig, V(0.2, 0.3, 0.3), at(r * 0.84 * s, 1.4, z), glow, name, NEON_MATERIAL)
+		end
+	end
+	joint(rig, "head", at(0, 1.4, -3.6), "head")
+	blob(rig, V(2.1, 1.9, 3), at(0, 1.5, -4.8), deep, "head")
+	blob(rig, V(1.6, 0.7, 2.3), at(0, 0.75, -5.2) * rot(-8, 0, 0), rgb(48, 58, 124), "head")
+	eyes(rig, V(0, 1.9, -5.4), 0.8, 0.5, glow, "head")
+	for _, s in { -1, 1 } do
+		blob(rig, V(0.2, 2, 0.7), at(0.9 * s, 2.4, -3.8) * rot(34, 0, -24 * s), rgb(96, 110, 220), "head")
+		for i = 0, 3 do
+			cone(rig, V(0.14, 0.44, 0.14), at(0.55 * s, 0.98, -5 - i * 0.36), WHITE, "head")
+		end
+	end
+	blob(rig, V(0.9, 0.9, 0.9), at(0, 3.2, -5.9), rgb(230, 244, 255), "head", NEON_MATERIAL) -- the moon it carries
+	limb(rig, V(0, 2.2, -4.9), V(0, 3, -5.7), 0.07, deep, "head")
+	rig.height, rig.length = 3.6, 20
+end
+
 ----------------------------------------------------------------------------------------------------
 function AnimalModels.has(id: string): boolean
 	return shapes[id] ~= nil
@@ -470,6 +622,53 @@ function AnimalModels.pose(rig, base: CFrame, moves: { [string]: CFrame }?, part
 			entry.part.CFrame = cf
 		end
 	end
+end
+
+-- a fish on show at a camp: a glass tank standing on the bed. Pivot on the ground, unseen PrimaryPart "Head" on top.
+function AnimalModels.tank(id: string): Model
+	local model = Instance.new("Model")
+	model.Name = id
+	local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, transparency: number)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = material
+		p.Transparency = transparency
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+	local wood = rgb(96, 64, 40)
+	part("Base", V(5.6, 0.5, 3.4), at(0, 0.25, 0), wood, Enum.Material.Wood, 0)
+	part("Gravel", V(5.1, 0.25, 2.9), at(0, 0.62, 0), rgb(206, 186, 140), Enum.Material.Sand, 0)
+	part("Water", V(5.1, 2.5, 2.9), at(0, 1.9, 0), rgb(96, 190, 220), Enum.Material.Glass, 0.62)
+	for _, x in { -2.6, 2.6 } do
+		for _, z in { -1.5, 1.5 } do
+			part("Post", V(0.22, 2.9, 0.22), at(x, 1.95, z), wood, Enum.Material.Wood, 0)
+		end
+	end
+	part("Rim", V(5.5, 0.2, 0.24), at(0, 3.3, 1.5), wood, Enum.Material.Wood, 0)
+	part("Rim", V(5.5, 0.2, 0.24), at(0, 3.3, -1.5), wood, Enum.Material.Wood, 0)
+	local rig = AnimalModels.build(id)
+	local fit = math.min(4.2 / rig.length, 1.9 / rig.height, 1.4)
+	rig.model:Destroy()
+	rig = AnimalModels.build(id, fit)
+	AnimalModels.pose(rig, at(0, 1.9 - rig.height / 2, 0) * rot(0, 90, 0))
+	for _, entry in rig.parts do
+		entry.part.Parent = model
+	end
+	rig.model:Destroy()
+	local top = part("Head", V(1, 1, 1), at(0, 3.6, 0), wood, Enum.Material.Wood, 1)
+	top.PivotOffset = top.CFrame:Inverse()
+	model.PrimaryPart = top
+	return model
 end
 
 return AnimalModels

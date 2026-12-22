@@ -67,7 +67,7 @@ end
 local STEEL, DARK_STEEL = rgb(196, 204, 212), rgb(74, 78, 86)
 local GOLD, LEATHER = rgb(244, 190, 66), rgb(98, 62, 36)
 
-local shapes = { sword = {}, axe = {} }
+local shapes = { sword = {}, axe = {}, rod = {} }
 
 shapes.sword[0] = function(list) -- Machete
 	block(list, V(0.28, 1.1, 0.34), at(0, 0, 0), LEATHER, WOOD)
@@ -177,6 +177,53 @@ shapes.axe[5] = function(list) -- Primal Worldaxe
 	ball(list, V(0.8, 0.8, 0.8), at(0, 3.7, 0), hot, NEON)
 end
 
+-- Rods: a pole that thins and bends forward, rings along it, a reel by the grip. The line leaves from ROD_TIP.
+local ROD_PIECES, ROD_STEP, ROD_BEND = 6, 1.15, 5
+local function rodSpine(i: number): CFrame
+	local cf = at(0, 0.6, 0)
+	for _ = 1, i do
+		cf *= at(0, ROD_STEP, 0) * rot(-ROD_BEND)
+	end
+	return cf
+end
+WeaponModels.ROD_TIP = rodSpine(ROD_PIECES).Position
+local function pole(list, o)
+	rod(list, 1.7, 0.17, at(0, -0.1, 0), o.grip, FABRIC)
+	ball(list, V(0.4, 0.4, 0.4), at(0, -1, 0), o.trim, o.trimMaterial)
+	for i = 0, ROD_PIECES - 1 do
+		local radius = 0.12 - i * 0.015
+		rod(list, ROD_STEP * 1.06, radius, rodSpine(i) * at(0, ROD_STEP / 2, 0), if i % 2 == 0 then o.color else (o.color2 or o.color), o.material)
+		block(list, V(radius * 2.6, 0.12, radius * 2.6 + 0.12), rodSpine(i + 1), o.trim, o.trimMaterial)
+	end
+	-- the reel hangs in front of the grip
+	rod(list, 0.34, 0.36, at(0, 0.35, -0.42) * rot(0, 0, 90), o.trim, o.trimMaterial)
+	rod(list, 0.4, 0.2, at(0, 0.35, -0.42) * rot(0, 0, 90), o.reel, o.reelMaterial or METAL)
+	block(list, V(0.12, 0.12, 0.4), at(0.26, 0.35, -0.62), o.trim, o.trimMaterial)
+	if o.gem then
+		for i = 1, 5, 2 do
+			ball(list, V(0.24, 0.24, 0.24), rodSpine(i) * at(0, 0, 0.12), o.gem, NEON)
+		end
+	end
+end
+shapes.rod[0] = function(list)
+	pole(list, { grip = rgb(120, 84, 50), color = rgb(196, 168, 104), color2 = rgb(176, 146, 84), material = WOOD, trim = rgb(110, 78, 46), trimMaterial = WOOD, reel = rgb(150, 110, 66), reelMaterial = WOOD })
+end
+shapes.rod[1] = function(list)
+	pole(list, { grip = LEATHER, color = rgb(120, 74, 40), material = WOOD, trim = rgb(214, 140, 74), trimMaterial = METAL, reel = rgb(240, 180, 106) })
+end
+shapes.rod[2] = function(list)
+	pole(list, { grip = rgb(40, 52, 78), color = STEEL, color2 = rgb(120, 140, 172), material = METAL, trim = rgb(236, 242, 248), trimMaterial = METAL, reel = rgb(70, 130, 220) })
+end
+shapes.rod[3] = function(list)
+	pole(list, { grip = rgb(54, 36, 28), color = rgb(34, 156, 104), color2 = rgb(70, 196, 140), material = GLASS, trim = GOLD, trimMaterial = FOIL, reel = rgb(140, 240, 190), reelMaterial = NEON })
+end
+shapes.rod[4] = function(list)
+	pole(list, { grip = rgb(62, 34, 84), color = rgb(30, 24, 42), color2 = rgb(54, 40, 78), material = GLASS, trim = rgb(168, 92, 255), trimMaterial = NEON, reel = rgb(30, 24, 42), reelMaterial = SLATE })
+end
+shapes.rod[5] = function(list)
+	pole(list, { grip = rgb(120, 34, 22), color = GOLD, color2 = rgb(255, 160, 50), material = FOIL, trim = rgb(255, 128, 28), trimMaterial = NEON, reel = rgb(255, 226, 130), reelMaterial = NEON, gem = rgb(255, 240, 180) })
+end
+
 local function makePart(piece): Part
 	local p = Instance.new("Part")
 	p.Size = piece.size
@@ -209,7 +256,7 @@ function WeaponModels.tool(stats): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = stats.name
 	tool.CanBeDropped = false
-	tool.ToolTip = stats.name .. (if stats.level > 0 then " +" .. stats.level else "") .. ", " .. stats.dmg .. " damage"
+	tool.ToolTip = stats.name .. (if stats.level > 0 then " +" .. stats.level else "") .. ", " .. stats.powerText
 	tool:SetAttribute("Weapon", stats.kind)
 	tool:SetAttribute("Cooldown", stats.cooldown)
 	local handle = Instance.new("Part")
@@ -228,6 +275,12 @@ function WeaponModels.tool(stats): Tool
 		weld.Part0, weld.Part1 = handle, p
 		weld.Parent = p
 		p.Parent = tool
+	end
+	if stats.kind == "rod" then
+		local tip = Instance.new("Attachment")
+		tip.Name = "Tip"
+		tip.Position = WeaponModels.ROD_TIP
+		tip.Parent = handle
 	end
 	if stats.tier >= 4 then
 		local light = Instance.new("PointLight")

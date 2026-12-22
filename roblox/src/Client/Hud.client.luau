@@ -11,6 +11,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local PlantModels = require(Shared:WaitForChild("PlantModels"))
+local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 pcall(function()
 	-- our own health bar replaces the stock one
@@ -52,7 +53,7 @@ local BODY_HEAVY = Ui.BODY_HEAVY
 local rgb = Ui.rgb
 
 local function describe(plantId: string, variantIndex: number?)
-	local plant = GameData.plantById[plantId]
+	local plant = GameData.itemById[plantId] -- or a fish
 	local tier = GameData.TIERS[plant.tier]
 	local variant = variantIndex and GameData.VARIANTS[variantIndex]
 	return plant, tier, variant
@@ -61,8 +62,18 @@ end
 -- a small 3D picture of a plant
 local function portrait(parent: Instance, plantId: string, variant, size: UDim2, position: UDim2)
 	local view = make("ViewportFrame", { Size = size, Position = position, BackgroundTransparency = 1, Ambient = rgb(170, 170, 170), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -2, -1) }, parent)
-	local model = PlantModels.build(plantId, variant, 1)
-	model:PivotTo(CFrame.new())
+	local model: Model
+	local turn = 0
+	if GameData.plantById[plantId] then
+		model = PlantModels.build(plantId, variant, 1)
+		model:PivotTo(CFrame.new())
+	else
+		-- an animal or a fish: seen from the front quarter
+		local rig = AnimalModels.build(plantId)
+		AnimalModels.pose(rig, CFrame.new())
+		model = rig.model
+		turn = -1.5
+	end
 	model.Parent = view
 	local cf, extent = model:GetBoundingBox()
 	local reach = math.max(extent.X, extent.Y, extent.Z)
@@ -70,7 +81,7 @@ local function portrait(parent: Instance, plantId: string, variant, size: UDim2,
 	view.CurrentCamera = camera
 	local centre = cf.Position
 	local function aim(angle: number)
-		local eye = centre + Vector3.new(math.cos(angle), 0.42, math.sin(angle)).Unit * reach * 1.75
+		local eye = centre + Vector3.new(math.cos(angle + turn), 0.42, math.sin(angle + turn)).Unit * reach * 1.75
 		camera.CFrame = CFrame.lookAt(eye, centre)
 	end
 	aim(0.9)
@@ -337,7 +348,8 @@ local STEPS = {
 	{ text = "Buy Luck once. Luck makes rare plants and variants turn up more often.", done = function(s) return s.luck >= 1 or s.rebirth >= 1 end },
 	{ text = "Beat an animal: walk out of the meadow, click to swing, then " .. use .. " to carry it to the pen behind your camp.", done = function(s) return s.pen >= 1 or s.rebirth >= 1 end },
 	{ text = "Open Supplies and drop a Field Crate. A better sword beats bigger animals; an axe fells trees for coins.", done = function(s) return next(s.weapons.sword) ~= nil or next(s.weapons.axe) ~= nil or s.rebirth >= 1 end },
-	{ text = "Open the Index to see every plant on the island.", done = function(s) return s.indexSeen end },
+	{ text = "Fish: stand by any water with your rod out and click to cast. When the float goes under, click again.", done = function(s) return next(s.foundFish) ~= nil or s.rebirth >= 1 end },
+	{ text = "Open the Index to see every plant, animal and fish on the island.", done = function(s) return s.indexSeen end },
 	{ text = "Expand your camp to 9 beds.", done = function(s) return s.bedCount >= 9 end },
 	{ text = "Save up and Rebirth: coins and Luck start over, your camp earns x1.5 for good.", done = function(s) return s.rebirth >= 1 end },
 }
@@ -433,104 +445,156 @@ local closeButton = chunky(bookHead, UDim2.fromOffset(92, 44), UDim2.new(1, -108
 closeButton.holder.ZIndex = 12
 closeButton.button.ZIndex = 12
 label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, closeButton.button)
-local grid = make("Frame", { Size = UDim2.new(1, -32, 0, 484), Position = UDim2.fromOffset(16, 86), BackgroundTransparency = 1, ZIndex = 11 }, book)
-make("UIGridLayout", { CellSize = UDim2.fromOffset(134, 116), CellPadding = UDim2.fromOffset(7, 6), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 6 }, grid)
-local detail = label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.new(0, 20, 1, -58), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "Point at a plant to read about it.", ZIndex = 12 }, book)
+local detail = label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.new(0, 20, 1, -58), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "Point at a picture to read about it.", ZIndex = 12 }, book)
 
-local cells = {}
 local lastState = nil
-local function describeCell(plant)
-	local tier = GameData.TIERS[plant.tier]
-	local found = lastState and lastState.found[plant.id]
-	local odds = "1 in " .. commas(GameData.oneIn(plant.id, nil))
-	local tierText = '<font color="' .. hex(onPaper(tier.color)) .. '">' .. tier.name .. "</font>"
-	if not found then
-		detail.Text = "Not found yet.  " .. tierText .. " plant, " .. odds .. " each time a plant grows."
-		return
+-- three pages. `have`: which map in the server's state says what has been found
+local PAGES = {
+	{ name = "Plants", list = GameData.PLANTS, have = "found" },
+	{ name = "Animals", list = GameData.ANIMALS, have = "foundAnimals" },
+	{ name = "Fish", list = GameData.FISH, have = "foundFish" },
+}
+local pageAt = 1
+for i, page in PAGES do
+	page.grid = make("Frame", { Size = UDim2.new(1, -32, 0, 484), Position = UDim2.fromOffset(16, 86), BackgroundTransparency = 1, ZIndex = 11, Visible = false }, book)
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(134, 116), CellPadding = UDim2.fromOffset(7, 6), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 6 }, page.grid)
+	page.tab = chunky(bookHead, UDim2.fromOffset(104, 34), UDim2.fromOffset(206 + (i - 1) * 112, 8), IDLE, IDLE_LIP)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), Text = page.name, TextXAlignment = Enum.TextXAlignment.Center }, page.tab.button)
+	for _, d in { page.tab.holder, page.tab.button } do
+		d.ZIndex = 12
 	end
-	local names = {}
-	local mine = lastState.foundVariants[plant.id] or {}
-	for _, variant in GameData.VARIANTS do
-		if mine[variant.id] then
-			table.insert(names, variant.name .. " x" .. variant.mult)
+	for _, d in page.tab.button:GetChildren() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 13
 		end
 	end
-	detail.Text = "<b>" .. plant.name .. "</b>  " .. tierText .. "  " .. odds .. "  earns " .. commas(plant.value) .. " coins every " .. GameData.TICK_SECONDS .. " s when planted.\nVariants found: " .. (if #names > 0 then table.concat(names, ", ") else "none yet") .. "."
+	page.cells = nil -- drawn the first time the page is opened
 end
-local function buildIndex()
-	for i, plant in GameData.PLANTS do
-		local tier = GameData.TIERS[plant.tier]
-		local cell = make("TextButton", { BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = i, ZIndex = 12 }, grid)
+
+local function describeCell(page, thing)
+	local tier = GameData.TIERS[thing.tier]
+	local found = lastState and lastState[page.have][thing.id]
+	local tierText = '<font color="' .. hex(onPaper(tier.color)) .. '">' .. tier.name .. "</font>"
+	if page.name == "Plants" then
+		local odds = "1 in " .. commas(GameData.oneIn(thing.id, nil))
+		if not found then
+			detail.Text = "Not found yet.  " .. tierText .. " plant, " .. odds .. " each time a plant grows."
+			return
+		end
+		local names = {}
+		local mine = lastState.foundVariants[thing.id] or {}
+		for _, variant in GameData.VARIANTS do
+			if mine[variant.id] then
+				table.insert(names, variant.name .. " x" .. variant.mult)
+			end
+		end
+		detail.Text = "<b>" .. thing.name .. "</b>  " .. tierText .. "  " .. odds .. "  earns " .. commas(thing.value) .. " coins every " .. GameData.TICK_SECONDS .. " s when planted.\nVariants found: " .. (if #names > 0 then table.concat(names, ", ") else "none yet") .. "."
+	elseif page.name == "Animals" then
+		local share = string.format("%.1f", GameData.ANIMAL_ODDS[thing.tier] * 100) .. "% of animals are " .. tier.name
+		if not found then
+			detail.Text = "Not beaten yet.  " .. tierText .. " animal. " .. share .. "."
+			return
+		end
+		local mood = if thing.mood == "flee" then "Runs from you." elseif thing.mood == "calm" then "Leaves you alone until you hit it." else "Attacks on sight."
+		detail.Text = "<b>" .. thing.name .. "</b>  " .. tierText .. "  " .. commas(thing.hp) .. " health" .. (if thing.dmg > 0 then ", hits for " .. thing.dmg else "") .. ".  Earns " .. commas(thing.value) .. " coins every " .. GameData.TICK_SECONDS .. " s in your pen.\n" .. mood .. " " .. share .. "."
+	else
+		local odds = "1 in " .. commas(GameData.oneIn(thing.id, nil))
+		detail.Text = if found then "<b>" .. thing.name .. "</b>  " .. tierText .. "  " .. odds .. "  earns " .. commas(thing.value) .. " coins every " .. GameData.TICK_SECONDS .. " s in a tank on one of your beds." else "Not caught yet.  " .. tierText .. " fish, " .. odds .. " of the fish in the water."
+	end
+end
+local function buildPage(page)
+	page.cells = {}
+	for i, thing in page.list do
+		local tier = GameData.TIERS[thing.tier]
+		local cell = make("TextButton", { BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = i, ZIndex = 12 }, page.grid)
 		corner(cell, 8)
 		local edge = stroke(cell, PAPER_EDGE, 2)
-		local view = portrait(cell, plant.id, nil, UDim2.fromOffset(74, 74), UDim2.new(0.5, -37, 0, 2))
+		local plants = page.name == "Plants"
+		local view = portrait(cell, thing.id, nil, if plants then UDim2.fromOffset(74, 74) else UDim2.fromOffset(112, 82), if plants then UDim2.new(0.5, -37, 0, 2) else UDim2.new(0.5, -56, 0, 2))
 		view.ZIndex = 13
-		local name = label({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, 76), TextSize = 13, Text = "", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 }, cell)
-		local pips = make("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 98), BackgroundTransparency = 1, ZIndex = 13 }, cell)
-		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, pips)
+		local name = label({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, if plants then 76 else 88), TextSize = 13, Text = "", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 }, cell)
 		local dots = {}
-		for _, variant in GameData.VARIANTS do
-			local dot = make("Frame", { Size = UDim2.fromOffset(9, 9), BackgroundColor3 = PAPER_EDGE, BorderSizePixel = 0, ZIndex = 13 }, pips)
-			corner(dot, 9)
-			dots[variant.id] = dot
+		if plants then
+			local pips = make("Frame", { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 98), BackgroundTransparency = 1, ZIndex = 13 }, cell)
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, pips)
+			for _, variant in GameData.VARIANTS do
+				local dot = make("Frame", { Size = UDim2.fromOffset(9, 9), BackgroundColor3 = PAPER_EDGE, BorderSizePixel = 0, ZIndex = 13 }, pips)
+				corner(dot, 9)
+				dots[variant.id] = dot
+			end
 		end
 		cell.MouseEnter:Connect(function()
 			edge.Color = LEATHER
-			describeCell(plant)
+			describeCell(page, thing)
 		end)
 		cell.MouseLeave:Connect(function()
-			edge.Color = if lastState and lastState.found[plant.id] then onPaper(tier.color) else PAPER_EDGE
+			edge.Color = if lastState and lastState[page.have][thing.id] then onPaper(tier.color) else PAPER_EDGE
 		end)
 		cell.MouseButton1Click:Connect(function()
-			describeCell(plant)
+			describeCell(page, thing)
 		end)
-		cells[plant.id] = { cell = cell, view = view, name = name, dots = dots, edge = edge, tier = tier }
+		page.cells[thing.id] = { cell = cell, view = view, name = name, dots = dots, edge = edge, tier = tier }
 	end
 end
 local function refreshIndex(state)
-	local count = GameData.foundCount(state.found)
-	local nextTitle = nil
-	for _, t in GameData.TITLES do
-		if t.at > count then
-			nextTitle = t
-			break
-		end
+	local page = PAGES[pageAt]
+	for i, other in PAGES do
+		other.grid.Visible = i == pageAt
+		other.tab.button.BackgroundColor3 = if i == pageAt then LEAF else IDLE
+		other.tab.holder.BackgroundColor3 = if i == pageAt then LEAF_LIP else IDLE_LIP
 	end
-	bookSub.Text = count .. " of " .. #GameData.PLANTS .. " plants found.  Title: " .. GameData.titleFor(count) .. (if nextTitle then "  (" .. nextTitle.name .. " at " .. nextTitle.at .. ")" else "") .. "   Whole tiers: " .. state.tierSets .. " of " .. #GameData.TIERS .. ", camp income +" .. math.round(state.tierSets * GameData.TIER_SET_INCOME * 100) .. "%"
-	for _, plant in GameData.PLANTS do
-		local c = cells[plant.id]
-		if c then
-			local found = state.found[plant.id] == true
-			c.view.ImageColor3 = if found then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
-			c.view.ImageTransparency = if found then 0 else 0.6
-			c.name.Text = if found then plant.name else "Not found"
-			c.name.TextColor3 = if found then INK else INK_SOFT
-			c.cell.BackgroundColor3 = if found then PAPER else PAPER_DARK
-			c.edge.Color = if found then onPaper(c.tier.color) else PAPER_EDGE
-			local mine = state.foundVariants[plant.id] or {}
-			for _, variant in GameData.VARIANTS do
-				c.dots[variant.id].BackgroundColor3 = if mine[variant.id] then onPaper(variant.color) else PAPER_EDGE
+	if page.name == "Plants" then
+		local count = GameData.foundCount(state.found)
+		local nextTitle = nil
+		for _, t in GameData.TITLES do
+			if t.at > count then
+				nextTitle = t
+				break
 			end
+		end
+		bookSub.Text = count .. " of " .. #GameData.PLANTS .. " plants found.  Title: " .. GameData.titleFor(count) .. (if nextTitle then "  (" .. nextTitle.name .. " at " .. nextTitle.at .. ")" else "") .. "   Whole tiers: " .. state.tierSets .. " of " .. #GameData.TIERS .. ", camp income +" .. math.round(state.tierSets * GameData.TIER_SET_INCOME * 100) .. "%"
+	elseif page.name == "Animals" then
+		bookSub.Text = GameData.countOf(state.foundAnimals) .. " of " .. #GameData.ANIMALS .. " animals beaten.  " .. commas(state.kills) .. " in all."
+	else
+		bookSub.Text = GameData.countOf(state.foundFish) .. " of " .. #GameData.FISH .. " fish caught."
+	end
+	if not page.cells then
+		buildPage(page)
+	end
+	for _, thing in page.list do
+		local c = page.cells[thing.id]
+		local found = state[page.have][thing.id] == true
+		c.view.ImageColor3 = if found then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
+		c.view.ImageTransparency = if found then 0 else 0.6
+		c.name.Text = if found then thing.name else "Not found"
+		c.name.TextColor3 = if found then INK else INK_SOFT
+		c.cell.BackgroundColor3 = if found then PAPER else PAPER_DARK
+		c.edge.Color = if found then onPaper(c.tier.color) else PAPER_EDGE
+		local mine = state.foundVariants[thing.id] or {}
+		for id, dot in c.dots do
+			dot.BackgroundColor3 = if mine[id] then onPaper(GameData.VARIANTS[GameData.variantIndex[id]].color) else PAPER_EDGE
 		end
 	end
 end
-local indexBuilt = false
+for i, page in PAGES do
+	page.tab.button.MouseButton1Click:Connect(function()
+		pageAt = i
+		detail.Text = "Point at a picture to read about it."
+		if lastState then
+			refreshIndex(lastState)
+		end
+	end)
+end
 local function setIndex(open: boolean)
 	if open then
 		Ui.panel:Fire("index")
 	end
-	if open and not indexBuilt then
-		indexBuilt = true
-		buildIndex()
-	end
 	shade.Visible = open
 	book.Visible = open
-	if open then
-		if lastState then
-			refreshIndex(lastState)
-			if not lastState.indexSeen then
-				ActionRemote:FireServer("SeenIndex")
-			end
+	if open and lastState then
+		refreshIndex(lastState)
+		if not lastState.indexSeen then
+			ActionRemote:FireServer("SeenIndex")
 		end
 	end
 end

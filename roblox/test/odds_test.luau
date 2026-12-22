@@ -155,7 +155,7 @@ do
 	for _, kind in GD.WEAPON_KINDS do
 		for t = 0, 4 do
 			local top, nxt = GD.weaponStats(kind, t, GD.SHARPEN_MAX), GD.weaponStats(kind, t + 1, 0)
-			assert(nxt.dmg > top.dmg, kind .. " tier " .. t + 1 .. " is no better than a sharpened " .. t)
+			assert(nxt.power > top.power, kind .. " tier " .. t + 1 .. " is no better than a sharpened " .. t)
 		end
 	end
 	local owned = {}
@@ -167,4 +167,23 @@ do
 	local t, lv = GD.bestWeapon(owned)
 	assert(t == 3 and lv == 0)
 	print("weapons: crate odds match 400,000 rolls each, tiers and sharpening ok")
+end
+
+-- fish
+do
+	local GD = require("../src/Shared/GameData")
+	local sum = 0
+	for _, o in GD.FISH_ODDS do sum += o end
+	assert(math.abs(sum - 1) < 1e-9 and #GD.FISH == 10, "fish odds sum " .. sum)
+	-- the rule for the whole game: nothing in a tier earns the same as anything else in it, and income stays in the tier's order
+	for t = 1, 8 do
+		local seen = {}
+		for _, list in { GD.plantsByTier[t], GD.animalsByTier[t], GD.fishByTier[t] } do
+			assert(#list > 0, "nothing of a kind in tier " .. t)
+			for _, x in list do assert(not seen[x.value], x.id .. " earns the same as another in its tier") seen[x.value] = true end
+		end
+	end
+	assert(GD.oneIn("arowana") == 13 and GD.oneIn("leviathan") == 10000 and GD.itemValue({ p = "arowana" }) == 62)
+	assert(GD.weaponStats("rod", 1, 0).powerText == "13% bite chance a second", GD.weaponStats("rod", 1, 0).powerText)
+	print("fish: 10 species, odds and values ok")
 end

@@ -46,17 +46,17 @@ local head = make("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = U
 corner(head, 12)
 make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, head)
 label({ Size = UDim2.fromOffset(300, 36), Position = UDim2.fromOffset(22, 8), Font = Ui.TITLE_FONT, TextSize = 30, TextColor3 = Ui.PAPER, Text = "Supplies" }, head)
-label({ Size = UDim2.fromOffset(560, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "A plane drops one crate at a time. Each holds one weapon." }, head)
+label({ Size = UDim2.fromOffset(560, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "Pick swords, axes or rods, then a crate. A plane drops it with one inside." }, head)
 local close = chunky(head, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), Ui.STAMP, rgb(130, 36, 26))
 label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = CENTRE }, close.button)
 
 local tabs = {}
 for i, k in GameData.WEAPON_KINDS do
-	local tab = chunky(panel, UDim2.fromOffset(130, 48), UDim2.fromOffset(18 + (i - 1) * 140, 86), Ui.IDLE, Ui.IDLE_LIP)
+	local tab = chunky(panel, UDim2.fromOffset(112, 48), UDim2.fromOffset(18 + (i - 1) * 120, 86), Ui.IDLE, Ui.IDLE_LIP)
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = Color3.new(1, 1, 1), Text = GameData.WEAPONS[k].label .. "s", TextXAlignment = CENTRE }, tab.button)
 	tabs[k] = tab
 end
-local using = label({ Size = UDim2.fromOffset(560, 48), Position = UDim2.fromOffset(312, 84), TextSize = 16, TextWrapped = true, Text = "" }, panel)
+local using = label({ Size = UDim2.fromOffset(496, 48), Position = UDim2.fromOffset(386, 84), TextSize = 16, TextWrapped = true, Text = "" }, panel)
 
 -- five weapon cards
 local rack = make("Frame", { Size = UDim2.fromOffset(864, 168), Position = UDim2.fromOffset(18, 146), BackgroundTransparency = 1 }, panel)
@@ -101,7 +101,7 @@ for i, crate in GameData.CRATES do
 	label({ Size = UDim2.new(1, -54, 1, 0), Position = UDim2.fromOffset(54, 0), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = commas(crate.price) }, buy.button)
 	crateCards[i] = buy
 end
-label({ Size = UDim2.new(1, -40, 0, 34), Position = UDim2.new(0, 20, 1, -46), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "Luck does not change these chances. A weapon you already own sharpens it: +5% damage, up to 10 times. After that you get 25% of the crate's price back." }, panel)
+local rules = label({ Size = UDim2.new(1, -40, 0, 34), Position = UDim2.new(0, 20, 1, -46), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, panel)
 
 local function refresh()
 	if not state then
@@ -110,7 +110,8 @@ local function refresh()
 	local owned = state.weapons[kind]
 	local best, bestLevel = GameData.bestWeapon(owned)
 	local now = GameData.weaponStats(kind, best, bestLevel)
-	using.Text = "In your hands: <b>" .. now.name .. (if bestLevel > 0 then " +" .. bestLevel else "") .. "</b>, " .. commas(now.dmg) .. " damage" .. (if kind == "axe" then ", " .. commas(now.chop) .. " to trees, wood sells for x" .. now.yield else "") .. ". You always carry your best."
+	using.Text = "In your hands: <b>" .. now.name .. (if bestLevel > 0 then " +" .. bestLevel else "") .. "</b>, " .. now.powerText .. (if kind == "axe" then ", " .. commas(now.chop) .. " to trees, wood sells for x" .. now.yield else "") .. ". You always carry your best."
+	rules.Text = "Luck does not change these chances. One you already own sharpens it: +" .. math.round(GameData.sharpenStep(kind) * 100) .. "% " .. (if kind == "rod" then "bite chance" else "damage") .. ", up to " .. GameData.SHARPEN_MAX .. " times. After that you get " .. math.round(GameData.CRATE_REFUND * 100) .. "% of the crate's price back."
 	for k, tab in tabs do
 		tab.button.BackgroundColor3 = if k == kind then Ui.LEATHER else Ui.IDLE
 		tab.holder.BackgroundColor3 = if k == kind then Ui.LEATHER_DARK else Ui.IDLE_LIP
@@ -126,7 +127,7 @@ local function refresh()
 		end
 		c.name.Text = stats.name
 		c.name.TextColor3 = if level then color else Ui.INK_SOFT
-		c.line.Text = commas(stats.dmg) .. " damage"
+		c.line.Text = if kind == "rod" then string.format("%.1f", stats.bite * 100):gsub("%.0$", "") .. "% bite chance" else stats.powerText
 		c.note.Text = if not level then "Not owned" elseif level == 0 then "Owned" else "Sharpened " .. level .. " of " .. GameData.SHARPEN_MAX
 		c.card.BackgroundColor3 = if level then rgb(250, 242, 220) else Ui.PAPER_DARK
 		c.edge.Color = if tier == best then Ui.LEAF_LIP elseif level then color else Ui.PAPER_EDGE
@@ -324,9 +325,9 @@ local function playDrop(info)
 	label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 50), TextSize = 16, Text = tier.name .. "  " .. percent(info.odds) .. " in a " .. crate.name, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, ZIndex = 35 }, card)
 	local result
 	if info.result == "new" then
-		result = if info.after > info.before then "New. Your damage goes from <b>" .. commas(info.before) .. "</b> to <b>" .. commas(info.after) .. "</b>." else "New for your rack. The one in your hands is stronger."
+		result = if info.better then "New. From <b>" .. info.before .. "</b> to <b>" .. info.after .. "</b>." else "New for your rack. The one in your hands is stronger."
 	elseif info.result == "sharper" then
-		result = "You own it already, so it is sharpened: <b>" .. info.level .. " of " .. GameData.SHARPEN_MAX .. "</b>, +" .. math.round(info.level * GameData.SHARPEN_STEP * 100) .. "% damage."
+		result = "You own it already, so it is sharpened: <b>" .. info.level .. " of " .. GameData.SHARPEN_MAX .. "</b>, +" .. math.round(info.level * GameData.sharpenStep(info.weapon) * 100) .. "% " .. (if info.weapon == "rod" then "bite chance." else "damage.")
 	else
 		result = "It cannot get any sharper. You get <b>" .. commas(info.refund) .. "</b> coins back."
 	end

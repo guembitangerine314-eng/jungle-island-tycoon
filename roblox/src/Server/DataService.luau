@@ -46,9 +46,11 @@ local function newProfile()
 		pen = {}, -- ["1".."6"] = animal id
 		foundAnimals = {}, -- [animal id] = true
 		kills = 0,
-		weapons = { sword = {}, axe = {} }, -- [kind][tier as text] = times sharpened
+		weapons = { sword = {}, axe = {}, rod = {} }, -- [kind][tier as text] = times sharpened
 		cratesOpened = 0,
 		treesFelled = 0,
+		foundFish = {}, -- [fish id] = true
+		fishCaught = 0,
 		indexSeen = false,
 		dailyDay = 0, -- the last visit reward taken (1..7)
 		dailyLast = 0, -- the UTC day number it was taken on

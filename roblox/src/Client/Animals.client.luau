@@ -86,7 +86,7 @@ local function addBody(part: Instance)
 	if not part:IsA("BasePart") or bodies[part] then
 		return
 	end
-	local spec = GameData.animalById[part:GetAttribute("Species")]
+	local spec = GameData.creatureById[part:GetAttribute("Species")]
 	if not spec then
 		return
 	end
@@ -172,6 +172,10 @@ local function movesOf(body, state: string, t: number, speed: number)
 				nod, side = -0.42, 0
 			end
 			moves[name] = CFrame.Angles(nod, side, 0)
+		elseif j.kind == "fin" then
+			moves[name] = CFrame.Angles(0, math.sin(t * (4 + speed * 0.8) + body.seed) * 0.34, 0)
+		elseif j.kind == "paddle" then
+			moves[name] = CFrame.Angles(0, 0, math.sin(t * 2.6 + body.seed) * 0.32 * j.amp)
 		elseif j.kind == "seg" then
 			moves[name] = CFrame.new(math.sin(t * (1.5 + speed * 0.5) - j.phase) * j.amp, 0, 0)
 		end
@@ -195,9 +199,9 @@ local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: num
 	local state = part:GetAttribute("State")
 	local _, targetYaw = part.CFrame:ToOrientation()
 
-	if state == "pen" then
-		-- stroll around the slot: a slow loop unique to each animal
-		local room = math.max(0.6, 6 - body.spec.r * 0.55)
+	if state == "pen" or state == "swim" then
+		-- stroll around the spot: a slow loop unique to each animal (fish get more room)
+		local room = if state == "swim" then 6.5 else math.max(0.6, 6 - body.spec.r * 0.55)
 		local w = t * (body.spec.walk / 14) + body.seed
 		local offset = Vector3.new(math.sin(w) * room, 0, math.sin(w * 0.63 + body.seed) * room)
 		local goal = ground + offset
@@ -208,6 +212,11 @@ local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: num
 			local want = math.atan2(-moved.X, -moved.Z)
 			local diff = (want - body.yaw + math.pi) % (2 * math.pi) - math.pi
 			body.yaw += diff * math.min(1, dt * 3)
+		end
+		if state == "swim" and moved.Magnitude > 1.5 then
+			-- it was just let off a hook or has only now come into view: glide back, do not jump
+			goal = last:Lerp(goal, 1 - math.exp(-dt * 1.5))
+			speed = math.min(speed, 8)
 		end
 		body.pos = goal
 		body.walk += speed * dt * 1.6
@@ -248,6 +257,33 @@ local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: num
 		base *= CFrame.new(0, body.spec.r * 0.12 * k, -(body.spec.range or 3) * 0.75 * k) * CFrame.Angles(math.rad(-8) * k, 0, 0)
 	end
 	AnimalModels.pose(body.rig, base, movesOf(body, state, t, body.speed), batchParts, batchFrames)
+end
+
+----------------------------------------------------------------------------------------------------
+-- fishing floats: they ride the water, twitch when a fish noses them and go under on a bite
+----------------------------------------------------------------------------------------------------
+local floatFolder = workspace:WaitForChild("Floats")
+local floatHome = {} -- [float] = where the server put it
+floatFolder.ChildRemoved:Connect(function(float)
+	floatHome[float] = nil
+end)
+local function updateFloats(t: number)
+	for _, float in floatFolder:GetChildren() do
+		if float:IsA("BasePart") then
+			local home = floatHome[float]
+			if not home then
+				home = float.Position
+				floatHome[float] = home
+			end
+			local y = math.sin(t * 2.2 + home.X) * 0.1
+			if float:GetAttribute("Bite") then
+				y = -0.95 + math.sin(t * 24) * 0.16
+			elseif float:GetAttribute("Nibble") then
+				y -= math.max(0, math.sin(t * 9)) * 0.28
+			end
+			float.CFrame = CFrame.new(home + Vector3.new(0, y, 0)) * CFrame.Angles(math.sin(t * 1.7) * 0.16, 0, math.cos(t * 1.4) * 0.16)
+		end
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -328,6 +364,7 @@ RunService.RenderStepped:Connect(function(dt)
 		updateBody(part :: BasePart, body, eye, dt, t)
 	end
 	updateCarried(t)
+	updateFloats(t)
 	if #batchParts > 0 then
 		workspace:BulkMoveTo(batchParts, batchFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
@@ -360,7 +397,55 @@ local function fell(info)
 	end)
 end
 
+-- "Click!" over the float, with a bar that runs out
+local function showBite(info)
+	local anchor = Instance.new("Attachment")
+	anchor.WorldPosition = info.at + Vector3.new(0, 2.6, 0)
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Bite"
+	gui.Adornee = anchor
+	gui.Size = UDim2.fromOffset(170, 66)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = anchor
+	local word = textLabel(gui, UDim2.new(1, 0, 0, 44), UDim2.new(), 38, Color3.fromRGB(255, 214, 80))
+	word.Text = if game:GetService("UserInputService").TouchEnabled then "Tap!" else "Click!"
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromOffset(130, 12)
+	back.Position = UDim2.new(0.5, -65, 0, 48)
+	back.BackgroundColor3 = OUTLINE
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.new(1, -4, 1, -4)
+	bar.Position = UDim2.fromOffset(2, 2)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 214, 80)
+	bar.BorderSizePixel = 0
+	bar.Parent = back
+	TweenService:Create(bar, TweenInfo.new(info.window, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 1, -4) }):Play()
+	local ends = os.clock() + info.window
+	while os.clock() < ends do
+		-- gone as soon as the line is in
+		local mine = false
+		for _, float in floatFolder:GetChildren() do
+			if float:GetAttribute("Owner") == player.UserId then
+				mine = true
+			end
+		end
+		if not mine then
+			break
+		end
+		task.wait(0.05)
+	end
+	anchor:Destroy()
+end
+
 NotifyRemote.OnClientEvent:Connect(function(info)
+	if info.kind == "bite" then
+		showBite(info)
+		return
+	end
 	if info.kind == "felled" then
 		fell(info)
 	end

@@ -11,6 +11,8 @@ local Odds = require(Shared:WaitForChild("Odds"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnimalService = require(script.Parent:WaitForChild("AnimalService"))
 local TreeService = require(script.Parent:WaitForChild("TreeService"))
+local FishingService = require(script.Parent:WaitForChild("FishingService"))
+local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 
 local rng = Random.new()
@@ -151,6 +153,8 @@ local function sendState(player: Player)
 		penSlots = GameData.PEN_SLOTS,
 		kills = data.kills,
 		weapons = data.weapons,
+		foundAnimals = data.foundAnimals,
+		foundFish = data.foundFish,
 		carrying = carrying[player],
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
 	})
@@ -250,11 +254,11 @@ local function renderBed(plot, index: number)
 	if not item then
 		return
 	end
-	local plant = GameData.plantById[item.p]
+	local plant = GameData.itemById[item.p]
 	if not plant then
 		return
 	end
-	local display = buildPlant(plant, item.v, 1.15)
+	local display = if GameData.fishById[item.p] then AnimalModels.tank(item.p) else buildPlant(plant, item.v, 1.15)
 	display.Name = "Display"
 	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2, 0)))
 	local tier = GameData.TIERS[plant.tier]
@@ -563,7 +567,7 @@ local function useBed(player: Player, plot, index: number)
 		toast(player, "This bed is locked. Expand your camp to use it.", "bad")
 		return
 	elseif #data.bag == 0 then
-		toast(player, "Your bag is empty. Pick a plant out in the jungle first.")
+		toast(player, "Your bag is empty. Pick a plant or catch a fish first.")
 		return
 	else
 		local best, bestValue = 1, -1
@@ -806,11 +810,15 @@ local function giveWeapons(player: Player, hold: string?)
 		end
 	end
 	local data = DataService.get(player)
-	for _, kind in GameData.WEAPON_KINDS do
+	for _, kind in GameData.WEAPON_KINDS do -- sword, axe, rod: the order they sit in the tool bar
 		local tier, level = GameData.bestWeapon(data and data.weapons[kind])
 		local stats = GameData.weaponStats(kind, tier, level)
 		local tool = WeaponModels.tool(stats)
 		tool.Activated:Connect(function()
+			if kind == "rod" then
+				FishingService.use(player, tool, stats)
+				return
+			end
 			local root = AnimalService.swing(player, stats)
 			if root then
 				TreeService.chop(player, root, stats)
@@ -867,12 +875,12 @@ function actions.OpenCrate(player, data, kind, crateIndex)
 		data.coins += refund
 	end
 	local after = GameData.weaponStats(kind, GameData.bestWeapon(data.weapons[kind]))
-	if after.dmg ~= before.dmg or after.tier ~= before.tier then
+	if after.power ~= before.power or after.tier ~= before.tier then
 		giveWeapons(player)
 	end
 	NotifyRemote:FireClient(player, {
 		kind = "crate", weapon = kind, crate = crateIndex, tier = tier, result = what, level = level, refund = refund,
-		odds = crate.odds[tier], before = before.dmg, after = after.dmg,
+		odds = crate.odds[tier], before = before.powerText, after = after.powerText, better = after.power > before.power,
 	})
 	if tier >= 4 then
 		for _, other in Players:GetPlayers() do
@@ -882,6 +890,45 @@ function actions.OpenCrate(player, data, kind, crateIndex)
 		end
 	end
 end
+
+FishingService.start(HUB, {
+	canCast = function(player: Player): boolean
+		local data = DataService.get(player)
+		if not data then
+			return false
+		end
+		if #data.bag >= GameData.BAG_MAX then
+			toast(player, "Your bag is full. Put something on a bed first.", "bad")
+			return false
+		end
+		return true
+	end,
+	caught = function(player: Player, spec, _at: Vector3)
+		local data = DataService.get(player)
+		if not data then
+			return
+		end
+		table.insert(data.bag, { p = spec.id })
+		data.fishCaught += 1
+		local new = not data.foundFish[spec.id]
+		data.foundFish[spec.id] = true
+		local oneIn = GameData.oneIn(spec.id)
+		data.bestOneIn = math.max(data.bestOneIn, oneIn)
+		NotifyRemote:FireClient(player, { kind = "find", plant = spec.id, oneIn = oneIn, newSpecies = new, newVariant = false })
+		if oneIn >= 100 then
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					NotifyRemote:FireClient(other, { kind = "feed", who = player.DisplayName, plant = spec.id, oneIn = oneIn })
+				end
+			end
+		end
+		sendState(player)
+	end,
+	say = toast,
+	bite = function(player: Player, at: Vector3, window: number)
+		NotifyRemote:FireClient(player, { kind = "bite", at = at, window = window })
+	end,
+})
 
 TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: Instance, t, weapon, felled: boolean)
 	NotifyRemote:FireClient(player, { kind = "hit", at = t.pos + Vector3.new(0, 5, 0), dmg = weapon.chop, wood = true })
@@ -1014,6 +1061,7 @@ Players.PlayerRemoving:Connect(function(player)
 	homeAt[player] = nil
 	lastHurtBy[player] = nil
 	AnimalService.forget(player)
+	FishingService.forget(player)
 	freePlot(player)
 	DataService.release(player)
 end)
@@ -1087,6 +1135,9 @@ if RunService:IsStudio() then
 		if change.weapons then
 			data.weapons = change.weapons
 			giveWeapons(player)
+		end
+		if change.fishing then
+			return tostring(FishingService.debug(player, change.fishing))
 		end
 		if change.nearTree then
 			local _, pos = TreeService.near(player.Character.HumanoidRootPart.Position)

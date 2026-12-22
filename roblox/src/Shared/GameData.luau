@@ -102,7 +102,7 @@ end
 
 -- what one planted item earns per tick, before rebirth and passes
 function GameData.itemValue(item): number
-	local plant = GameData.plantById[item.p]
+	local plant = GameData.itemById[item.p] -- a plant or a fish
 	return if plant then plant.value * GameData.variantMult(item.v) else 0
 end
 
@@ -262,7 +262,7 @@ GameData.WEAPON_TIERS = {
 	{ name = "Obsidian", color = rgb(150, 96, 240) },
 	{ name = "Primal", color = rgb(255, 146, 40) },
 }
-GameData.WEAPON_KINDS = { "sword", "axe" }
+GameData.WEAPON_KINDS = { "sword", "axe", "rod" }
 GameData.WEAPONS = {
 	sword = {
 		label = "Sword",
@@ -285,9 +285,21 @@ GameData.WEAPONS = {
 		{ name = "Obsidian Splitter", dmg = 250, chop = 260, range = 8, yield = 40 },
 		{ name = "Primal Worldaxe", dmg = 620, chop = 600, range = 9, yield = 120 },
 	},
+	-- bite: the chance each second that a fish near the float goes for it. A rod never changes which fish live in the water.
+	rod = {
+		label = "Rod",
+		cooldown = 0.5,
+		sharpen = 0.02,
+		[0] = { name = "Cane Rod", bite = 0.1 },
+		{ name = "Bronze Rod", bite = 0.13 },
+		{ name = "Steel Rod", bite = 0.17 },
+		{ name = "Jade Rod", bite = 0.22 },
+		{ name = "Obsidian Rod", bite = 0.28 },
+		{ name = "Primal Rod", bite = 0.36 },
+	},
 }
 GameData.SHARPEN_MAX = 10 -- a weapon you already own sharpens the one you have
-GameData.SHARPEN_STEP = 0.05 -- +5% damage each time
+GameData.SHARPEN_STEP = 0.05 -- +5% damage each time (rods: see their own `sharpen`)
 GameData.CRATE_REFUND = 0.25 -- of the price, once it cannot get any sharper
 
 -- Bought with coins only, and coins are never sold. Luck does not change these odds.
@@ -308,14 +320,28 @@ function GameData.bestWeapon(owned): (number, number)
 	return 0, 0
 end
 
+function GameData.sharpenStep(kind: string): number
+	return GameData.WEAPONS[kind].sharpen or GameData.SHARPEN_STEP
+end
+
 function GameData.weaponStats(kind: string, tier: number, level: number)
 	local def = GameData.WEAPONS[kind]
 	local w = def[tier]
-	local mult = 1 + GameData.SHARPEN_STEP * level
-	return {
-		kind = kind, tier = tier, level = level, name = w.name, cooldown = def.cooldown, range = w.range,
-		dmg = math.round(w.dmg * mult), chop = math.round(w.chop * mult), yield = w.yield or 0,
+	local mult = 1 + GameData.sharpenStep(kind) * level
+	local stats = {
+		kind = kind, tier = tier, level = level, name = w.name, cooldown = def.cooldown, range = w.range or 0,
+		dmg = math.round((w.dmg or 0) * mult), chop = math.round((w.chop or 0) * mult), yield = w.yield or 0,
+		bite = (w.bite or 0) * mult,
 	}
+	-- one number to compare two weapons of a kind by, and how it is written
+	if kind == "rod" then
+		stats.power = stats.bite
+		stats.powerText = string.format("%.1f", stats.bite * 100):gsub("%.0$", "") .. "% bite chance a second"
+	else
+		stats.power = stats.dmg
+		stats.powerText = GameData.commas(stats.dmg) .. " damage"
+	end
+	return stats
 end
 
 -- what a won weapon does to the collection: "new", "sharper" (with the new level) or "refund"
@@ -330,6 +356,49 @@ function GameData.grantWeapon(owned, tier: number): (string, number)
 		return "sharper", level + 1
 	end
 	return "refund", level
+end
+
+----------------------------------------------------------------------------------------------------
+-- fish
+----------------------------------------------------------------------------------------------------
+GameData.FISH_IN_WATER = 120
+GameData.FISH_ODDS = { 0.62, 0.26, 0.08, 0.03, 0.0075, 0.002, 0.0004, 0.0001 } -- same for everyone, whatever the rod
+GameData.FISH_NOTICE = 32 -- studs from the float at which a fish can go for it
+GameData.CAST_RANGE = 26
+GameData.BITE_WINDOW = 1.5 -- seconds to pull once the float goes under
+GameData.FISH = {
+	{ id = "climbingperch", name = "Climbing Perch", tier = 1, value = 8, r = 1, walk = 3 },
+	{ id = "snakehead", name = "Striped Snakehead", tier = 1, value = 9, r = 1.3, walk = 3 },
+	{ id = "gourami", name = "Giant Gourami", tier = 2, value = 22, r = 1.4, walk = 2.5 },
+	{ id = "featherback", name = "Clown Featherback", tier = 2, value = 25, r = 1.6, walk = 3 },
+	{ id = "arowana", name = "Asian Arowana", tier = 3, value = 62, r = 1.8, walk = 3.5 },
+	{ id = "stingray", name = "Giant Freshwater Stingray", tier = 4, value = 170, r = 2.4, walk = 2.5 },
+	{ id = "mekongcatfish", name = "Mekong Giant Catfish", tier = 5, value = 460, r = 2.8, walk = 2.5 },
+	{ id = "coelacanth", name = "Coelacanth", tier = 6, value = 1400, r = 2.4, walk = 2.5 },
+	{ id = "dunkleosteus", name = "Dunkleosteus", tier = 7, value = 5000, r = 3.4, walk = 3.5 },
+	{ id = "leviathan", name = "Moonlit Leviathan", tier = 8, value = 20000, r = 3.6, walk = 4 },
+}
+GameData.fishById = {}
+GameData.fishByTier = {}
+for tierIndex in GameData.TIERS do
+	GameData.fishByTier[tierIndex] = {}
+end
+for _, fish in GameData.FISH do
+	GameData.fishById[fish.id] = fish
+	table.insert(GameData.fishByTier[fish.tier], fish)
+end
+-- things that can sit in the bag or on a bed, and things that move about the island
+GameData.itemById = {}
+GameData.creatureById = {}
+for _, plant in GameData.PLANTS do
+	GameData.itemById[plant.id] = plant
+end
+for _, fish in GameData.FISH do
+	GameData.itemById[fish.id] = fish
+	GameData.creatureById[fish.id] = fish
+end
+for _, animal in GameData.ANIMALS do
+	GameData.creatureById[animal.id] = animal
 end
 
 -- trees an axe can fell: health and what the wood sells for (times the axe's yield and the camp's income bonus)
@@ -397,6 +466,10 @@ end
 
 -- "1 in N" shown to players: tier odds times variant odds, both at luck x1
 function GameData.oneIn(plantId: string, variantIndex: number?): number
+	local fish = GameData.fishById[plantId]
+	if fish then
+		return math.round(1 / GameData.FISH_ODDS[fish.tier])
+	end
 	local plant = GameData.plantById[plantId]
 	local n = 1 / GameData.TIERS[plant.tier].odds
 	local variant = variantIndex and GameData.VARIANTS[variantIndex]
