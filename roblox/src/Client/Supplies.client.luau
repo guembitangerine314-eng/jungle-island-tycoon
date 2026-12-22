@@ -201,14 +201,21 @@ local function playDrop(info)
 	local tier = TIERS[info.tier]
 	local crate = GameData.CRATES[info.crate]
 	stage.Visible = true
-	tween(stage, 0.25, { BackgroundTransparency = 0.18 })
+	panel.Visible = false
+	tween(stage, 0.25, { BackgroundTransparency = 0.12 })
 
 	local rays = make("Frame", { Size = UDim2.fromOffset(1700, 1700), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 31, Visible = false }, stage)
 	for i = 0, 8 do
 		make("Frame", { Size = UDim2.new(1, 0, 0, 54), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 20, BackgroundColor3 = tier.color, BackgroundTransparency = 0.8, BorderSizePixel = 0, ZIndex = 31 }, rays)
 	end
-	local view = make("ViewportFrame", { Size = UDim2.fromOffset(760, 640), Position = UDim2.fromScale(0.5, 0.42), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 32, Ambient = rgb(160, 160, 160), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -1.6, -1) }, stage)
-	local camera = make("Camera", { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 4.6, 17), Vector3.new(0, 3, 0)) }, view)
+	local view = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 32, Ambient = rgb(160, 160, 160), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -1.6, -1) }, stage)
+	local camera = make("Camera", { FieldOfView = 40 }, view)
+	-- 0: far enough back to see the whole parachute; 1: close on the crate, which sits above the result card
+	local function frame(k: number)
+		k = k * k * (3 - 2 * k)
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 7, 36):Lerp(Vector3.new(0, 4.4, 22), k), Vector3.new(0, 7, 0):Lerp(Vector3.new(0, 1.9, 0), k))
+	end
+	frame(0)
 	view.CurrentCamera = camera
 
 	-- six panels, so it can come apart; each remembers where it sits and which way it flies
@@ -275,6 +282,7 @@ local function playDrop(info)
 	-- 1. down it comes, swinging
 	phase(1.05, function(k, t)
 		local y = 11 * (1 - k) ^ 1.5
+		frame(math.max(0, k * 2 - 1) * 0.35)
 		local base = CFrame.new(0, y, 0) * CFrame.Angles(0, 0.5 + k * 0.4, math.sin(t * 5) * 0.12 * (1 - k))
 		put(base, 0)
 		glow.CFrame = base * CFrame.new(0, 2, 0)
@@ -285,6 +293,7 @@ local function playDrop(info)
 	-- 2. the canopy drifts off; light in the weapon's colour leaks out, stronger with every jolt
 	local rest = CFrame.Angles(0, 0.9, 0)
 	phase(0.95, function(k, t)
+		frame(0.35 + 0.65 * math.min(1, k * 1.6))
 		local jolt = math.max(0, math.sin(t * 20)) * k
 		local base = CFrame.new(0, jolt * 0.35, 0) * rest * CFrame.Angles(0, 0, math.sin(t * 34) * 0.07 * k)
 		put(base, 0.045 * k)
@@ -299,6 +308,7 @@ local function playDrop(info)
 		c.part:Destroy()
 	end
 	-- 3. it bursts and the weapon rises
+	frame(1)
 	weapon.Parent = view
 	rays.Visible = true
 	stage.BackgroundColor3 = tier.color:Lerp(rgb(20, 26, 22), 0.72)
@@ -322,7 +332,7 @@ local function playDrop(info)
 	tween(grow, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	local name = GameData.WEAPONS[info.weapon][info.tier].name
 	label({ Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 10), Font = Ui.TITLE_FONT, TextSize = 34, TextColor3 = onPaper(tier.color), Text = name, TextXAlignment = CENTRE, ZIndex = 35 }, card)
-	label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 50), TextSize = 16, Text = tier.name .. "  " .. percent(info.odds) .. " in a " .. crate.name, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, ZIndex = 35 }, card)
+	label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 50), TextSize = 16, Text = tier.name .. "  " .. percent(info.odds) .. " in " .. GameData.withArticle(crate.name), TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, ZIndex = 35 }, card)
 	local result
 	if info.result == "new" then
 		result = if info.better then "New. From <b>" .. info.before .. "</b> to <b>" .. info.after .. "</b>." else "New for your rack. The one in your hands is stronger."
@@ -379,6 +389,7 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		stage.Visible = false
 	end
 	showing = false
+	panel.Visible = shade.Visible -- back to the shop, unless it was closed meanwhile
 	refresh()
 	if ok and choice == "again" then
 		waitingSince = 0
@@ -388,7 +399,7 @@ end)
 
 StateRemote.OnClientEvent:Connect(function(s)
 	state = s
-	if panel.Visible then
+	if panel.Visible and not showing then
 		refresh()
 	end
 end)

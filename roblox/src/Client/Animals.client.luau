@@ -141,6 +141,12 @@ local function draw(part: BasePart, body)
 	body.rig = rig
 	body.tag = tag(part, body.spec, rig.height)
 	local state = part:GetAttribute("State")
+	local surface = part:GetAttribute("Surface")
+	if surface then
+		-- the name floats above the water and only shows up close, or a busy pool is all names
+		body.tag.gui.StudsOffsetWorldSpace = Vector3.new(0, surface - part.Position.Y + 2.4, 0)
+		body.tag.gui.MaxDistance = 38
+	end
 	if state == "pen" then
 		body.tag.line.Text = part:GetAttribute("Earns") or ""
 	elseif state == "dead" then
@@ -198,6 +204,10 @@ local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: num
 	end
 	local state = part:GetAttribute("State")
 	local _, targetYaw = part.CFrame:ToOrientation()
+	local surface = part:GetAttribute("Surface")
+	if surface then
+		ground = Vector3.new(ground.X, surface - body.rig.height * 0.93, ground.Z)
+	end
 
 	if state == "pen" or state == "swim" then
 		-- stroll around the spot: a slow loop unique to each animal (fish get more room)

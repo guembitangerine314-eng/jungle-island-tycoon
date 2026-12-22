@@ -68,6 +68,7 @@ local function addFish(spec, x: number, z: number): any
 	part.CastShadow = false
 	part:SetAttribute("Species", spec.id)
 	part:SetAttribute("State", "swim")
+	part:SetAttribute("Surface", water) -- devices draw the fish with its back fin at the surface
 	-- just under the surface, so it can be seen, but never in the mud
 	local record = { part = part, spec = spec, pos = Vector3.new(x, math.max(floor + 0.3, water - 1.5 - spec.r * 0.5), z), busy = false, shyUntil = 0 }
 	placeFish(record, rng:NextNumber(0, 6.28))
