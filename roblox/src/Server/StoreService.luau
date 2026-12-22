@@ -1,0 +1,201 @@
+-- Everything bought with Robux is checked and handed out here.
+-- Products: Roblox sends a receipt, possibly more than once and possibly days later. The purchase id is written into the player's
+-- save together with what was bought, and Roblox is told "granted" only after that save has gone through.
+-- Passes: ownership is asked from Roblox when a player joins and after a purchase. The client's word is never taken for it.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+
+local StoreService = {}
+local RECEIPTS_KEPT = 200
+local restricted = {} -- [Player] = true: paid odds are not allowed for them. Unknown counts as restricted.
+local hooks
+
+local byProduct, byPass = {}, {}
+for _, item in GameData.STORE do
+	if item.id > 0 then
+		(if item.kind == "product" then byProduct else byPass)[item.id] = item
+	end
+end
+
+function StoreService.isRestricted(player: Player): boolean
+	return restricted[player] ~= false
+end
+
+local function giveStarter(data)
+	if data.passes.starter and not data.starterGiven then
+		data.starterGiven = true
+		data.rushes += GameData.STARTER.rushes
+	end
+end
+
+-- hands over one product. Never waits: it runs between reading a receipt and saving it.
+local function grant(player: Player, data, item)
+	if item.key == "pen" then
+		if data.penBought < GameData.PEN_BUY_MAX then
+			data.penBought += 1
+			hooks.say(player, "Your pen has room for " .. GameData.penSlots(data.passes, data.penBought) .. " animals now.", "good")
+		else
+			-- two purchases crossed at the limit: nobody pays for nothing
+			data.rushes += 3
+			hooks.say(player, "Your pen cannot get any bigger, so you get 3 Coin Rushes instead.", "good")
+		end
+	elseif item.key == "luck" then
+		hooks.serverLuck(player)
+	else
+		error("no way to grant " .. item.key)
+	end
+end
+
+local function handle(userId: number, item, purchaseId: string): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(userId)
+	local data = player and DataService.get(player)
+	if not player or not data or not item then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- they left, or are still loading: Roblox asks again
+	end
+	if not table.find(data.receipts, purchaseId) then
+		local ok, err = pcall(grant, player, data, item)
+		if not ok then
+			warn("[StoreService] " .. item.key .. ": " .. tostring(err))
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		table.insert(data.receipts, purchaseId)
+		while #data.receipts > RECEIPTS_KEPT do
+			table.remove(data.receipts, 1)
+		end
+		hooks.changed(player, data)
+	end
+	if not DataService.save(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- it is in their hands but not on disk: asked again, not paid out again
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+local function passOwned(player: Player, data, item)
+	if data.passes[item.key] then
+		return
+	end
+	data.passes[item.key] = true
+	giveStarter(data)
+	hooks.say(player, item.name .. " is yours. Thank you for supporting the island.", "good")
+	hooks.changed(player, data)
+	DataService.save(player)
+end
+
+local function owns(player: Player, item, tries: number): boolean?
+	for i = 1, tries do
+		local ok, result = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.id)
+		end)
+		if ok then
+			return result
+		end
+		task.wait(i)
+	end
+	return nil -- Roblox did not answer: keep what the save says
+end
+
+function StoreService.load(player: Player, data)
+	local ok, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	restricted[player] = not ok or policy.ArePaidRandomItemsRestricted == true
+	for _, item in GameData.STORE do
+		if item.kind == "pass" and item.id > 0 then
+			local has = owns(player, item, 3)
+			if has ~= nil then
+				data.passes[item.key] = if has then true else nil
+			end
+		end
+	end
+	giveStarter(data)
+	if player.Parent and DataService.get(player) == data then
+		hooks.changed(player, data)
+	end
+end
+
+function StoreService.forget(player: Player)
+	restricted[player] = nil
+end
+
+-- the free Coin Rush VIPs get on each day they play
+function StoreService.daily(player: Player, data)
+	local today = math.floor(os.time() / 86400)
+	if data.passes.vip and data.vipDay ~= today then
+		data.vipDay = today
+		data.rushes += 1
+		hooks.say(player, "VIP: here is today's free Coin Rush. Start it from the Store.", "good")
+	end
+end
+
+function StoreService.buy(player: Player, data, key)
+	local item = type(key) == "string" and GameData.storeByKey[key]
+	if not item then
+		return
+	end
+	if item.kind == "pass" and data.passes[key] then
+		return
+	end
+	if key == "pen" and data.penBought >= GameData.PEN_BUY_MAX then
+		hooks.say(player, "Your pen is as big as it gets.")
+		return
+	end
+	if item.random and StoreService.isRestricted(player) then
+		hooks.say(player, "This item is not available for your account or region.", "bad")
+		return
+	end
+	if item.id == 0 then
+		if RunService:IsStudio() then
+			-- nothing is charged: a made-up purchase that goes the same way as a real one
+			if item.kind == "pass" then
+				passOwned(player, data, item)
+			else
+				handle(player.UserId, item, "studio-" .. game:GetService("HttpService"):GenerateGUID(false))
+			end
+		else
+			hooks.say(player, item.name .. " is not on sale yet.")
+		end
+		return
+	end
+	if item.kind == "pass" then
+		MarketplaceService:PromptGamePassPurchase(player, item.id)
+	else
+		MarketplaceService:PromptProductPurchase(player, item.id)
+	end
+end
+
+function StoreService.start(callbacks)
+	hooks = callbacks
+	MarketplaceService.ProcessReceipt = function(receipt)
+		return handle(receipt.PlayerId, byProduct[receipt.ProductId], tostring(receipt.PurchaseId))
+	end
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local item = byPass[passId]
+		local data = DataService.get(player)
+		if not purchased or not item or not data then
+			return
+		end
+		-- this event can be faked by a cheating client, so ask Roblox itself. It can take a few seconds to know.
+		for _ = 1, 10 do
+			if owns(player, item, 1) then
+				if DataService.get(player) == data then
+					passOwned(player, data, item)
+				end
+				return
+			end
+			task.wait(2)
+		end
+		hooks.say(player, "Roblox is still confirming your purchase. If " .. item.name .. " is not here in a minute, join again.")
+	end)
+end
+
+-- Studio only: the same purchase id twice, a full pen, a player who is gone
+function StoreService.debugReceipt(player: Player, key: string, purchaseId: string): string
+	return handle(if key == "gone" then 1 else player.UserId, GameData.storeByKey[if key == "gone" then "pen" else key], purchaseId).Name
+end
+
+return StoreService

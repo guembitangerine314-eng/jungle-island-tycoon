@@ -15,6 +15,7 @@ local FishingService = require(script.Parent:WaitForChild("FishingService"))
 local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local BoardService = require(script.Parent:WaitForChild("BoardService"))
+local StoreService = require(script.Parent:WaitForChild("StoreService"))
 
 local rng = Random.new()
 
@@ -43,8 +44,16 @@ local currentEvent = nil -- the jungle event running now (an entry of GameData.E
 ----------------------------------------------------------------------------------------------------
 -- numbers
 ----------------------------------------------------------------------------------------------------
+local serverLuckEnds = 0 -- os.time() when the bought Luck x2 runs out; everyone on the server has it
+
 local function luckOf(data): number
 	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth) * (currentEvent and currentEvent.luck or 1)
+		* (if os.time() < serverLuckEnds then GameData.SERVER_LUCK_MULT else 1)
+end
+
+-- everything that multiplies a bed or a pen slot, day in day out
+local function campMult(data): number
+	return GameData.incomeMult(data.rebirth, data.found) * GameData.passMult(data.passes)
 end
 
 -- what the camp earns per tick on an ordinary day. Rewards and offline pay are worked out from this one.
@@ -54,12 +63,12 @@ local function baseIncomeOf(data): number
 		sum += GameData.itemValue(item)
 	end
 	sum += GameData.penValue(data.pen)
-	return math.round(sum * GameData.incomeMult(data.rebirth, data.found))
+	return math.round(sum * campMult(data))
 end
 
 -- what it earns right now, event included
 local function incomeOf(data): number
-	return baseIncomeOf(data) * (currentEvent and currentEvent.income or 1)
+	return baseIncomeOf(data) * (currentEvent and currentEvent.income or 1) * (if data.rushLeft > 0 then GameData.RUSH_MULT else 1)
 end
 
 local function bedsUsed(data): number
@@ -99,7 +108,8 @@ local function showTitle(player: Player)
 		label.Parent = gui
 		gui.Parent = head
 	end
-	gui.Text.Text = title
+	gui.Text.RichText = true
+	gui.Text.Text = (if data.passes.vip then '<font color="#ff9a3c">VIP</font>  ' else "") .. title
 end
 
 local carrying = {} -- [Player] = animal id held overhead
@@ -162,12 +172,20 @@ local function sendState(player: Player)
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
 		pen = GameData.countOf(data.pen),
-		penSlots = GameData.PEN_SLOTS,
+		penSlots = GameData.penSlots(data.passes, data.penBought),
 		kills = data.kills,
 		weapons = data.weapons,
 		foundAnimals = data.foundAnimals,
 		foundFish = data.foundFish,
 		carrying = carrying[player],
+		passes = data.passes,
+		penBought = data.penBought,
+		rushes = data.rushes,
+		rushLeft = data.rushLeft,
+		autoOff = data.autoOff,
+		restricted = StoreService.isRestricted(player),
+		playSeconds = data.playSeconds,
+		offers = data.offers,
 		likes = data.likes,
 		liked = if data.likedDay == today() then data.liked else {},
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
@@ -285,7 +303,7 @@ local function renderBed(plot, index: number)
 	display.Name = "Display"
 	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2, 0)))
 	local tier = GameData.TIERS[plant.tier]
-	local earns = math.round(GameData.itemValue(item) * GameData.incomeMult(data.rebirth, data.found))
+	local earns = math.round(GameData.itemValue(item) * campMult(data))
 	billboard(display.PrimaryPart, {
 		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
 		{ text = "+" .. GameData.commas(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
@@ -304,7 +322,7 @@ local function renderPen(plot)
 	if not data or not pen then
 		return
 	end
-	local mult = GameData.incomeMult(data.rebirth, data.found)
+	local mult = campMult(data)
 	for key, id in data.pen do
 		local spec, slot = GameData.animalById[id], pen:FindFirstChild("Slot" .. key)
 		if spec and slot then
@@ -313,11 +331,43 @@ local function renderPen(plot)
 	end
 end
 
+-- the Starter Pack's banner, across the path from the camp's sign
+local function renderBanner(plot)
+	local old = plot.model:FindFirstChild("Banner")
+	if old then
+		old:Destroy()
+	end
+	local data = plot.owner and DataService.get(plot.owner)
+	if not data or not data.passes.starter then
+		return
+	end
+	local m = Instance.new("Model")
+	m.Name = "Banner"
+	local base = plot.model:GetPivot() * CFrame.new(15, -4.5, -37)
+	local WOOD, BRASS = Color3.fromRGB(104, 70, 42), Color3.fromRGB(246, 190, 56)
+	part({ Size = Vector3.new(0.8, 17, 0.8), CFrame = base * CFrame.new(0, 8.5, 0), Color = WOOD, Material = Enum.Material.Wood, CastShadow = true, Parent = m })
+	part({ Size = Vector3.new(6.4, 0.5, 0.5), CFrame = base * CFrame.new(-2.6, 15.6, 0), Color = WOOD, Material = Enum.Material.Wood, Parent = m })
+	part({ Size = Vector3.new(5, 8.6, 0.16), CFrame = base * CFrame.new(-2.9, 11.1, 0), Color = Color3.fromRGB(176, 48, 38), Material = Enum.Material.Fabric, CastShadow = true, Parent = m })
+	for _, x in { -5.2, -0.6 } do
+		part({ Size = Vector3.new(0.4, 8.6, 0.2), CFrame = base * CFrame.new(x, 11.1, 0), Color = BRASS, Material = Enum.Material.Fabric, Parent = m })
+	end
+	for _, turn in { 45, 90, 135, 180 } do -- a compass star
+		part({ Size = Vector3.new(0.45, if turn % 90 == 0 then 3.6 else 2.2, 0.3), CFrame = base * CFrame.new(-2.9, 11.4, 0) * CFrame.Angles(0, 0, math.rad(turn)), Color = BRASS, Material = Enum.Material.SmoothPlastic, Parent = m })
+	end
+	part({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = base * CFrame.new(0, 17.4, 0), Color = BRASS, Material = Enum.Material.Metal, Parent = m })
+	local lamp = part({ Size = Vector3.new(0.9, 1.2, 0.9), CFrame = base * CFrame.new(0.9, 6, 0), Color = Color3.fromRGB(255, 214, 130), Material = Enum.Material.Neon, Parent = m })
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 200, 120), 18, 1.2
+	light.Parent = lamp
+	m.Parent = plot.model
+end
+
 local function renderPlot(plot)
 	for index in plot.bedParts do
 		renderBed(plot, index)
 	end
 	renderPen(plot)
+	renderBanner(plot)
 end
 
 local function moveToCamp(player: Player)
@@ -400,8 +450,8 @@ local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vec
 		if ok then
 			for _, plot in plots do
 				local c = plotCenter(plot)
-				local penCentre = (plot.model:GetPivot() * CFrame.new(0, 0, 41)).Position
-				if (Vector3.new(x, c.Y, z) - c).Magnitude < 36 or (Vector3.new(x, penCentre.Y, z) - penCentre).Magnitude < 33 then
+				local penCentre = (plot.model:GetPivot() * CFrame.new(0, 0, 49)).Position
+				if (Vector3.new(x, c.Y, z) - c).Magnitude < 36 or (Vector3.new(x, penCentre.Y, z) - penCentre).Magnitude < 43 then
 					ok = false
 					break
 				end
@@ -642,7 +692,7 @@ local function usePen(player: Player, plot)
 		toast(player, "You are not carrying an animal. Beat one out in the jungle, then carry it here.")
 		return
 	end
-	local slot, replaced = GameData.penSlotFor(data.pen, GameData.PEN_SLOTS, id)
+	local slot, replaced = GameData.penSlotFor(data.pen, GameData.penSlots(data.passes, data.penBought), id)
 	if not slot then
 		toast(player, "Your pen is full of animals that earn more than this one.", "bad")
 		return
@@ -786,6 +836,28 @@ function actions.Visit(player, _data, userId)
 	character:PivotTo(CFrame.lookAt(at.Position, plot.model:GetPivot().Position * Vector3.new(1, 0, 1) + Vector3.new(0, at.Position.Y, 0)))
 end
 
+-- a Coin Rush: camp income x2 for 15 minutes of play. Starting another adds its time.
+function actions.UseRush(player, data)
+	if data.rushes <= 0 then
+		return
+	end
+	data.rushes -= 1
+	data.rushLeft += GameData.RUSH_SECONDS
+	toast(player, "Coin Rush: your camp earns x" .. GameData.RUSH_MULT .. " for " .. math.ceil(data.rushLeft / 60) .. " minutes.", "good")
+end
+
+function actions.ToggleAuto(_player, data)
+	data.autoOff = not data.autoOff
+end
+
+function actions.OfferSeen(_player, data)
+	data.offers += 1
+end
+
+function actions.Buy(player, data, key)
+	StoreService.buy(player, data, key)
+end
+
 function actions.LikeCamp(player, _data, userId)
 	local owner = type(userId) == "number" and Players:GetPlayerByUserId(userId)
 	if owner then
@@ -896,11 +968,12 @@ local function grantOffline(player: Player, data)
 		return
 	end
 	local gone = os.time() - data.seen
-	local counted = math.min(GameData.OFFLINE_CAP_SECONDS, gone)
+	local cap = if data.passes.offline then GameData.OFFLINE_CAP_PASS else GameData.OFFLINE_CAP_SECONDS
+	local counted = math.min(cap, gone)
 	local earned = math.floor(counted / GameData.TICK_SECONDS * baseIncomeOf(data) * GameData.OFFLINE_RATE)
 	if gone >= 60 and earned > 0 then
 		data.coins += earned
-		NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, capped = gone > counted })
+		NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, capped = gone > counted, hours = cap / 3600 })
 	end
 end
 
@@ -1104,6 +1177,26 @@ AnimalService.start(HUB, world, {
 	end,
 })
 
+StoreService.start({
+	-- a pass was bought, or turned out to be owned
+	changed = function(player: Player, data)
+		showTitle(player)
+		if plotOf[player] then
+			renderPlot(plotOf[player])
+		end
+		sendState(player)
+	end,
+	serverLuck = function(player: Player)
+		serverLuckEnds = math.max(serverLuckEnds, os.time()) + GameData.SERVER_LUCK_SECONDS
+		ReplicatedStorage:SetAttribute("ServerLuckEnds", serverLuckEnds)
+		NotifyRemote:FireAllClients({ kind = "serverLuck", who = player.DisplayName, minutes = math.ceil((serverLuckEnds - os.time()) / 60) })
+		for other in DataService.all() do
+			sendState(other)
+		end
+	end,
+	say = toast,
+})
+
 local function onPlayerAdded(player: Player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -1152,6 +1245,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	grantOffline(player, data)
+	task.spawn(StoreService.load, player, data)
 	if data.gathers == 0 then
 		-- ten seconds to the first gather: a plant on the path right in front of the camp
 		local plot = plotOf[player]
@@ -1174,6 +1268,7 @@ Players.PlayerRemoving:Connect(function(player)
 	homeAt[player] = nil
 	lastHurtBy[player] = nil
 	AnimalService.forget(player)
+	StoreService.forget(player)
 	FishingService.forget(player)
 	freePlot(player)
 	DataService.release(player)
@@ -1269,6 +1364,34 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------------------------------------------
+-- Auto Gather: picks what its owner walks past, one plant at a time, by the same rules as picking by hand
+----------------------------------------------------------------------------------------------------
+task.spawn(function()
+	while true do
+		task.wait(0.4)
+		for player, data in DataService.all() do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if data.passes.auto and not data.autoOff and root and humanoid and humanoid.Health > 0 and #data.bag < GameData.BAG_MAX then
+				local best, bestAt = nil, GameData.AUTO_RANGE
+				for _, model in plantsFolder:GetChildren() do
+					local ownerId = model:GetAttribute("OwnerId")
+					if not ownerId or ownerId == player.UserId then
+						local d = (model:GetPivot().Position - root.Position).Magnitude
+						if d < bestAt then
+							best, bestAt = model, d
+						end
+					end
+				end
+				if best then
+					gather(player, best)
+				end
+			end
+		end
+	end
+end)
+
+----------------------------------------------------------------------------------------------------
 -- lava burns
 ----------------------------------------------------------------------------------------------------
 task.spawn(function()
@@ -1308,6 +1431,8 @@ task.spawn(function()
 			if plotOf[player] then
 				data.coins += incomeOf(data)
 				data.playSeconds += GameData.TICK_SECONDS
+				data.rushLeft = math.max(0, data.rushLeft - GameData.TICK_SECONDS)
+				StoreService.daily(player, data)
 				sendState(player)
 			end
 		end
@@ -1364,6 +1489,12 @@ if RunService:IsStudio() then
 		end
 		if change.act then -- press a button for them: { "LikeCamp", userId }
 			actions[change.act[1]](player, data, change.act[2], change.act[3])
+		end
+		for key, value in change.set or {} do -- any field of the save
+			data[key] = value
+		end
+		if change.receipt then
+			return StoreService.debugReceipt(player, change.receipt.key, change.receipt.purchase)
 		end
 		if change.boards then
 			BoardService.refresh()

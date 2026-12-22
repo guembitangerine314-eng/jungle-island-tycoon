@@ -280,6 +280,52 @@ function GameData.likeCoins(incomePerTick: number): number
 	return math.max(GameData.LIKE_FLOOR, math.floor(incomePerTick * GameData.LIKE_MINUTES * 60 / GameData.TICK_SECONDS))
 end
 
+----------------------------------------------------------------------------------------------------
+-- the Store: what Robux buys. Coins are never sold: crates are random and cost coins, so selling coins would sell the crates.
+-- `id` is the pass or product number from the Creator Dashboard; 0 = not on sale yet. Prices are never written here:
+-- the game reads them from Roblox. `plan` is only the price to type in when the item is created.
+----------------------------------------------------------------------------------------------------
+GameData.RUSH_MULT = 2 -- a Coin Rush doubles camp income
+GameData.RUSH_SECONDS = 900
+GameData.SERVER_LUCK_MULT = 2
+GameData.SERVER_LUCK_SECONDS = 900
+GameData.DOUBLE_MULT = 2
+GameData.VIP_MULT = 1.2
+GameData.AUTO_RANGE = 12 -- studs
+GameData.OFFLINE_CAP_PASS = 24 * 3600
+GameData.PEN_BUY_MAX = 5
+GameData.STARTER = { pen = 1, rushes = 3 }
+GameData.STORE = {
+	{ key = "starter", kind = "pass", id = 0, plan = 189, name = "Starter Pack",
+		text = "1 more pen slot, 3 Coin Rushes and an expedition banner for your camp. One per player." },
+	{ key = "double", kind = "pass", id = 0, plan = 299, name = "Double Income",
+		text = "Your camp earns x2 for good, online and offline." },
+	{ key = "auto", kind = "pass", id = 0, plan = 299, name = "Auto Gather",
+		text = "Picks every plant within 12 studs of you as you walk. Turn it on and off here." },
+	{ key = "vip", kind = "pass", id = 0, plan = 299, name = "VIP",
+		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head." },
+	{ key = "offline", kind = "pass", id = 0, plan = 199, name = "Night Shift",
+		text = "While you are away your camp earns for up to 24 hours instead of 12." },
+	{ key = "pen", kind = "product", id = 0, plan = 99, name = "Pen Slot",
+		text = "Room for 1 more animal in your pen, for good. You can buy up to 5." },
+	{ key = "luck", kind = "product", id = 0, plan = 249, name = "Server Luck", random = true, -- changes odds: full odds shown, hidden where restricted
+		text = "Luck x2 for everyone on this server for 15 minutes. Buying again adds 15 minutes." },
+}
+GameData.storeByKey = {}
+for _, item in GameData.STORE do
+	GameData.storeByKey[item.key] = item
+end
+GameData.OFFER_AFTER_SECONDS = 300 -- no purchase card before this much play, ever
+GameData.OFFER_MAX = 3 -- times the Starter Pack card is shown to one player, at most once a visit
+
+-- what passes multiply camp income by
+function GameData.passMult(passes): number
+	return (if passes.double then GameData.DOUBLE_MULT else 1) * (if passes.vip then GameData.VIP_MULT else 1)
+end
+function GameData.penSlots(passes, bought: number): number
+	return GameData.PEN_SLOTS + bought + (if passes.starter then GameData.STARTER.pen else 0)
+end
+
 GameData.LAVA_DAMAGE = 20 -- every half second in the crater
 
 ----------------------------------------------------------------------------------------------------

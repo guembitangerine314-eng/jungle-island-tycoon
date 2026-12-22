@@ -218,4 +218,23 @@ do
 	assert(GD.weaponStats("rod", 1, 0).powerText == "6.5% bite chance a second", GD.weaponStats("rod", 1, 0).powerText)
 	print("fish: 10 species, odds and values ok")
 end
+-- the Store: every number in the words is the number in the code
+do
+	local GD = GameData
+	local t = {}
+	for _, item in GD.STORE do t[item.key] = item.text assert(item.kind == "pass" or item.kind == "product") end
+	local function has(key, text) check("Store text: " .. key .. " says " .. text, t[key]:find(text, 1, true) ~= nil) end
+	has("starter", GD.STARTER.pen .. " more pen slot") has("starter", GD.STARTER.rushes .. " Coin Rushes")
+	has("double", "x" .. GD.DOUBLE_MULT) has("vip", "x" .. GD.VIP_MULT) has("auto", GD.AUTO_RANGE .. " studs")
+	has("offline", GD.OFFLINE_CAP_PASS / 3600 .. " hours instead of " .. GD.OFFLINE_CAP_SECONDS / 3600)
+	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("luck", GD.SERVER_LUCK_SECONDS / 60 .. " minutes")
+	check("passes multiply: both is x2.4, none is x1", near(GD.passMult({ double = true, vip = true }), 2.4) and GD.passMult({}) == 1)
+	check("pen slots: 6 to 12", GD.penSlots({}, 0) == 6 and GD.penSlots({ starter = true }, GD.PEN_BUY_MAX) == 12)
+	for _, l in { 1, 1.7, 3.3 } do
+		for _, e in { false, GD.eventById.monsoon, GD.eventById.comet_night } do
+			local a, b = Odds.variant(V, l * 2, e or nil), Odds.tier(T, l * 2, e or nil)
+			assert(near(sum(a), 1) and near(sum(b), 1))
+		end
+	end
+end
 print(if fails == 0 then "ALL PASSED, to the end" else fails .. " FAILED")

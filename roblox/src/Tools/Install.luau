@@ -19,9 +19,9 @@ local places = {
 local report = {}
 for _, item in {
 	{ "Shared", "GameData" }, { "Shared", "Odds" }, { "Shared", "PlantModels" }, { "Shared", "AnimalModels" }, { "Shared", "WeaponModels" }, { "Shared", "UiKit" },
-	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "BoardService" }, { "Server", "GameServer", "server", "Script" },
+	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "BoardService" }, { "Server", "StoreService" }, { "Server", "GameServer", "server", "Script" },
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
-	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" },
+	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" }, { "Client", "Store", "client", "LocalScript" },
 } do
 	local where, name, suffix, class = item[1], item[2], item[3], item[4] or "ModuleScript"
 	local source = HttpService:GetAsync(root .. "src/" .. where .. "/" .. name .. (if suffix then "." .. suffix else "") .. ".luau")

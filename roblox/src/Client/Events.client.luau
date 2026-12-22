@@ -23,6 +23,41 @@ local title = label({ Font = Ui.TITLE_FONT, Text = "" }, plate)
 local clock = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plate)
 local about = label({ TextSize = 15, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, plate)
 local layout = nil
+-- what else is running: bought Server Luck, a Coin Rush
+local chips = {}
+local function chip(name: string, color: Color3)
+	local c = paper({ Visible = false }, root)
+	local edge = make("Frame", { Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = color, BorderSizePixel = 0 }, c)
+	corner(edge, 12)
+	local word = label({ TextSize = 13, Text = name }, c)
+	local time = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, c)
+	local this = { card = c, word = word, time = time, ends = 0 }
+	table.insert(chips, this)
+	return this
+end
+local luckChip = chip("Server Luck x" .. GameData.SERVER_LUCK_MULT, Ui.LEAF)
+local rushChip = chip("Coin Rush x" .. GameData.RUSH_MULT, Ui.BRASS)
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("State").OnClientEvent:Connect(function(state)
+	rushChip.ends = workspace:GetServerTimeNow() + state.rushLeft
+end)
+local function drawChips(now: number)
+	luckChip.ends = ReplicatedStorage:GetAttribute("ServerLuckEnds") or 0
+	local n = 0
+	for _, c in chips do
+		local left = math.ceil(c.ends - now)
+		c.card.Visible = left > 0
+		if left > 0 then
+			local small = layout.compact
+			c.card.Size = if small then UDim2.fromOffset(194, 28) else UDim2.fromOffset(172, 34)
+			c.card.AnchorPoint = Vector2.new(if small then 0 else 1, 0)
+			c.card.Position = if small then UDim2.fromOffset(12, 252 + n * 34) else UDim2.new(1, -326, 0, 14 + n * 42)
+			c.word.Size, c.word.Position = UDim2.new(1, -20, 1, 0), UDim2.fromOffset(14, 0)
+			c.time.Size, c.time.Position, c.time.TextSize = UDim2.new(1, -12, 1, 0), UDim2.new(), if small then 15 else 17
+			c.time.Text = string.format("%d:%02d", left // 60, left % 60)
+			n += 1
+		end
+	end
+end
 local function current()
 	return GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
 end
@@ -44,6 +79,7 @@ end)
 local function tick()
 	local event = current()
 	local now = workspace:GetServerTimeNow()
+	drawChips(now)
 	local shown = event or GameData.eventById[ReplicatedStorage:GetAttribute("NextEvent") or ""]
 	local at = ReplicatedStorage:GetAttribute(if event then "EventEnds" else "NextEventAt")
 	if not shown or not at then

@@ -1,9 +1,9 @@
 -- Run in Edit mode after BuildCamps. Adds an animal pen on the ground behind every camp deck. Safe to run again.
--- Six slots (3 x 2) inside a log fence, open in the middle of the side that faces the deck.
+-- Twelve slots (4 x 3; everyone starts with six) inside a log fence, open in the middle of the side that faces the deck.
 local plots = workspace:WaitForChild("World"):WaitForChild("Plots")
 local WOOD, WOOD_DARK = Color3.fromRGB(150, 104, 62), Color3.fromRGB(104, 70, 42)
 local DECK_TOP = 5
-local FRONT, BACK, HALF = 24, 58, 26 -- in the deck's own space: +Z is behind the camp
+local FRONT, BACK, HALF = 24, 74, 34 -- in the deck's own space: +Z is behind the camp
 
 local count = 0
 for _, plot in plots:GetChildren() do
@@ -49,10 +49,10 @@ for _, plot in plots:GetChildren() do
 	floor.CanQuery = false
 	-- the gate post carries the prompt
 	part("Gate", Vector3.new(1.4, 5.4, 1.4), CFrame.new(6, 2.7, FRONT), WOOD_DARK, Enum.Material.Wood, true)
-	for row = 0, 1 do
-		for column = 0, 2 do
+	for row = 0, 2 do
+		for column = 0, 3 do
 			count += 1
-			local slot = part("Slot" .. (row * 3 + column + 1), Vector3.new(1, 0.2, 1), CFrame.new(-17 + column * 17, 0.1, FRONT + 9.5 + row * 16), WOOD, Enum.Material.Wood, false)
+			local slot = part("Slot" .. (row * 4 + column + 1), Vector3.new(1, 0.2, 1), CFrame.new(-25.5 + column * 17, 0.1, FRONT + 9 + row * 16), WOOD, Enum.Material.Wood, false)
 			slot.Transparency = 1
 			slot.CanQuery = false
 		end

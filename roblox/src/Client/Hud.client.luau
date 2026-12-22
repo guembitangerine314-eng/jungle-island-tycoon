@@ -144,8 +144,13 @@ label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColo
 campsButton.button.MouseButton1Click:Connect(function()
 	Ui.panel:Fire("camps")
 end)
-local homeButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 368), LEATHER, LEATHER_DARK)
-local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Return to Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
+local storeButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 368), Ui.SKY, Ui.SKY_LIP)
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Store", TextXAlignment = Enum.TextXAlignment.Center }, storeButton.button)
+storeButton.button.MouseButton1Click:Connect(function()
+	Ui.panel:Fire("store")
+end)
+local homeButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 368), LEATHER, LEATHER_DARK)
+local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "To Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
 homeButton.button.MouseButton1Click:Connect(function()
 	ActionRemote:FireServer("GoHome")
 end)
@@ -710,7 +715,7 @@ indexButton.button.MouseButton1Click:Connect(function()
 	dailyPanel.Visible = false -- one panel at a time
 end)
 Ui.panel.Event:Connect(function(name: string)
-	if name == "supplies" or name == "camps" then
+	if name == "supplies" or name == "camps" or name == "store" then
 		setIndex(false)
 		dailyPanel.Visible = false
 	end
@@ -769,13 +774,15 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	elseif info.kind == "crateFeed" then
 		local w = GameData.WEAPONS[info.weapon][info.tier]
 		feedText(info.who .. ' pulled <font color="' .. hex(onPaper(GameData.WEAPON_TIERS[info.tier].color)) .. '">' .. w.name .. "</font> from a crate")
+	elseif info.kind == "serverLuck" then
+		toast(info.who .. " gave everyone here Luck x" .. GameData.SERVER_LUCK_MULT .. " for " .. info.minutes .. " minutes.", "good", 6)
 	elseif info.kind == "hurt" then
 		showHurt(info.dmg)
 	elseif info.kind == "died" then
 		toast((if info.by == "lava" then "The lava got you." elseif info.by then (GameData.withArticle(info.by):gsub("^a", "A")) .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else " You keep your coins and your bag."), "bad", 6)
 	elseif info.kind == "offline" then
 		local hours, minutes = math.floor(info.seconds / 3600), math.floor(info.seconds % 3600 / 60)
-		toast("While you were away (" .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min) your camp earned " .. commas(info.coins) .. " coins." .. (if info.capped then " That is the 12 hour limit." else ""), "good", 7)
+		toast("While you were away (" .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min) your camp earned " .. commas(info.coins) .. " coins." .. (if info.capped then " That is the " .. info.hours .. " hour limit." else ""), "good", 7)
 	elseif info.kind == "rebirth" then
 		toast("Rebirth " .. info.rebirth .. ". Your camp now earns x" .. string.format("%.1f", 1 + GameData.REBIRTH_INCOME * info.rebirth) .. " for good.", "good", 6)
 	end
@@ -801,10 +808,10 @@ task.spawn(function()
 		end
 	end)
 end)
-local small = { suppliesButton, indexButton, dailyButton, campsButton }
+local small = { suppliesButton, indexButton, dailyButton, campsButton, storeButton, homeButton }
 Ui.onLayout(function(m)
 	local c = m.compact
-	stack.Position = if c then UDim2.fromOffset(12, 74) else UDim2.new(0, 16, 0.5, -196)
+	stack.Position = if c then UDim2.fromOffset(12, 74) else UDim2.new(0, 16, 0.5, -184)
 	stack.Size = if c then UDim2.new(1, -24, 0, 190) else UDim2.fromOffset(230, 422)
 	for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 		local b = buttons[action]
@@ -821,9 +828,7 @@ Ui.onLayout(function(m)
 		b.holder.Size = if c then UDim2.fromOffset(94, 52) else UDim2.fromOffset(111, 52)
 		b.holder.Position = if c then UDim2.fromOffset(column * 100, row * 58) else UDim2.fromOffset(column * 119, 248 + row * 60)
 	end
-	homeButton.holder.Size = if c then UDim2.fromOffset(194, 46) else UDim2.fromOffset(230, 52)
-	homeButton.holder.Position = if c then UDim2.fromOffset(0, 116) else UDim2.fromOffset(0, 368)
-	homeLabel.TextSize = if c then 17 else 20
+	homeLabel.TextSize = if c then 16 else 19
 
 	plate.Size = if c then UDim2.fromOffset(212, 56) else UDim2.fromOffset(300, 78)
 	plate.Position = UDim2.new(0.5, 0, 0, if c then 8 else 14)
@@ -898,7 +903,7 @@ end)
 task.spawn(function()
 	while true do
 		local wait = math.ceil(homeReadyAt - os.clock())
-		homeLabel.Text = if wait > 0 then string.format("Return in %d:%02d", math.floor(wait / 60), wait % 60) else "Return to Camp"
+		homeLabel.Text = if wait > 0 then string.format("Camp %d:%02d", math.floor(wait / 60), wait % 60) else "To Camp"
 		homeButton.button.BackgroundColor3 = if wait > 0 then IDLE else LEATHER
 		homeButton.holder.BackgroundColor3 = if wait > 0 then IDLE_LIP else LEATHER_DARK
 		task.wait(0.5)

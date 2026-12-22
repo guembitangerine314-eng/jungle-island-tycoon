@@ -14,6 +14,7 @@ local LOCK_SECONDS = 600
 local AUTOSAVE_SECONDS = 120
 
 local profiles = {} -- [Player] = data
+local leaving = {} -- [Player] = true once their last save has begun
 local memoryOnly = false -- Studio without API access: play works, nothing is kept
 local store = nil
 do
@@ -42,7 +43,15 @@ local function newProfile()
 		bestOneIn = 0,
 		seen = 0, -- os.time() of the last save, for offline income
 		playSeconds = 0,
-		receipts = {}, -- purchase ids already granted (week 5)
+		receipts = {}, -- the last purchase ids already granted, so a repeated receipt never pays twice
+		passes = {}, -- [store key] = true: passes owned, as Roblox last told us
+		starterGiven = false,
+		penBought = 0,
+		rushes = 0, -- Coin Rushes in hand
+		rushLeft = 0, -- seconds left on the running one
+		vipDay = 0, -- the UTC day of the last free VIP Coin Rush
+		autoOff = false,
+		offers = 0, -- times the Starter Pack card has been shown
 		pen = {}, -- ["1".."6"] = animal id
 		foundAnimals = {}, -- [animal id] = true
 		kills = 0,
@@ -133,7 +142,7 @@ end
 -- release = true when the player is leaving: the lock is dropped so another server can load them at once.
 function DataService.save(player: Player, release: boolean?): boolean
 	local data = profiles[player]
-	if not data then
+	if not data or (leaving[player] and not release) then
 		return false
 	end
 	data.seen = os.time()
@@ -141,9 +150,11 @@ function DataService.save(player: Player, release: boolean?): boolean
 		return true
 	end
 	local userId = player.UserId
+	local written = false
 	local ok, err = pcall(function()
 		store:UpdateAsync("User_" .. userId, function(old)
-			if lockedElsewhere(old) then
+			written = not lockedElsewhere(old)
+			if not written then
 				return nil -- another server owns this save now; never write over it
 			end
 			data.lock = if release then nil else { job = game.JobId, t = os.time() }
@@ -153,12 +164,14 @@ function DataService.save(player: Player, release: boolean?): boolean
 	if not ok then
 		warn("[DataService] save failed for " .. userId .. ": " .. tostring(err))
 	end
-	return ok
+	return ok and written
 end
 
 function DataService.release(player: Player)
+	leaving[player] = true
 	DataService.save(player, true)
 	profiles[player] = nil
+	leaving[player] = nil
 end
 
 task.spawn(function()
