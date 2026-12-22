@@ -70,3 +70,21 @@ do
 	end
 	print("commas: " .. #cases .. " cases ok")
 end
+
+-- index titles and tier sets
+do
+	local GD = require("../src/Shared/GameData")
+	assert(GD.titleFor(0) == "Newcomer" and GD.titleFor(2) == "Newcomer" and GD.titleFor(3) == "Forager" and GD.titleFor(24) == "Legend of the Island")
+	local found = {}
+	assert(GD.tierSets(found) == 0 and GD.incomeMult(0, found) == 1)
+	found.coconut, found.wild_banana = true, true
+	assert(GD.tierSets(found) == 0 and GD.foundCount(found) == 2)
+	found.fiddlehead = true
+	assert(GD.tierSets(found) == 1)
+	assert(math.abs(GD.incomeMult(2, found) - 2 * 1.05) < 1e-9)
+	for _, p in GD.PLANTS do found[p.id] = true end
+	assert(GD.tierSets(found) == 8 and GD.foundCount(found) == 24)
+	found.not_a_plant = true
+	assert(GD.foundCount(found) == 24)
+	print("index: titles, sets and income multiplier ok")
+end

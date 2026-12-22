@@ -119,6 +119,62 @@ function GameData.luckCost(level: number): number
 	return roundTo2(GameData.LUCK_COST_BASE * GameData.LUCK_COST_GROWTH ^ level)
 end
 
+-- Index: finding every plant of a tier adds to camp income for good; the number of species found gives a title
+GameData.TIER_SET_INCOME = 0.05 -- +5% per completed tier
+GameData.TITLES = {
+	{ at = 0, name = "Newcomer" },
+	{ at = 3, name = "Forager" },
+	{ at = 6, name = "Trailblazer" },
+	{ at = 10, name = "Botanist" },
+	{ at = 14, name = "Naturalist" },
+	{ at = 18, name = "Jungle Sage" },
+	{ at = 22, name = "Keeper of the Island" },
+	{ at = 24, name = "Legend of the Island" },
+}
+
+function GameData.foundCount(found): number
+	local n = 0
+	for _, plant in GameData.PLANTS do
+		if found[plant.id] then
+			n += 1
+		end
+	end
+	return n
+end
+
+function GameData.titleFor(count: number): string
+	local title = GameData.TITLES[1].name
+	for _, t in GameData.TITLES do
+		if count >= t.at then
+			title = t.name
+		end
+	end
+	return title
+end
+
+-- how many tiers have every plant found
+function GameData.tierSets(found): number
+	local sets = 0
+	for tierIndex in GameData.TIERS do
+		local all = true
+		for _, plant in GameData.plantsByTier[tierIndex] do
+			if not found[plant.id] then
+				all = false
+				break
+			end
+		end
+		if all then
+			sets += 1
+		end
+	end
+	return sets
+end
+
+-- everything that multiplies what a planted item earns
+function GameData.incomeMult(rebirth: number, found): number
+	return (1 + GameData.REBIRTH_INCOME * rebirth) * (1 + GameData.TIER_SET_INCOME * GameData.tierSets(found))
+end
+
 -- 1234567 -> "1,234,567". Used by both the server messages and the HUD so numbers read the same everywhere.
 function GameData.commas(n: number): string
 	local digits = string.format("%.0f", math.floor(n))

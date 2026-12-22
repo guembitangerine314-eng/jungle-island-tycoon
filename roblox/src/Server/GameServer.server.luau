@@ -46,7 +46,7 @@ local function incomeOf(data): number
 	for _, item in data.beds do
 		sum += GameData.itemValue(item)
 	end
-	return math.round(sum * (1 + GameData.REBIRTH_INCOME * data.rebirth))
+	return math.round(sum * GameData.incomeMult(data.rebirth, data.found))
 end
 
 local function bedsUsed(data): number
@@ -55,6 +55,38 @@ local function bedsUsed(data): number
 		n += 1
 	end
 	return n
+end
+
+-- the Index title a player has earned, shown over their head for everyone
+local function showTitle(player: Player)
+	local data = DataService.get(player)
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not data or not head then
+		return
+	end
+	local title = GameData.titleFor(GameData.foundCount(data.found))
+	player:SetAttribute("Title", title)
+	local gui = head:FindFirstChild("TitleTag")
+	if not gui then
+		gui = Instance.new("BillboardGui")
+		gui.Name = "TitleTag"
+		gui.Size = UDim2.fromOffset(240, 22)
+		gui.StudsOffset = Vector3.new(0, 2.5, 0)
+		gui.MaxDistance = 60
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextSize = 16
+		label.TextColor3 = Color3.fromRGB(255, 214, 110)
+		label.TextStrokeTransparency = 0
+		label.TextStrokeColor3 = Color3.fromRGB(40, 28, 12)
+		label.Parent = gui
+		gui.Parent = head
+	end
+	gui.Text.Text = title
 end
 
 local function sendState(player: Player)
@@ -82,6 +114,12 @@ local function sendState(player: Player)
 		rebirth = data.rebirth,
 		rebirthCost = if data.rebirth < GameData.REBIRTH_MAX then GameData.rebirthCost(data.rebirth) else nil,
 		saving = not DataService.isMemoryOnly(),
+		gathers = data.gathers,
+		found = data.found,
+		foundVariants = data.foundVariants,
+		bestOneIn = data.bestOneIn,
+		tierSets = GameData.tierSets(data.found),
+		indexSeen = data.indexSeen == true,
 	})
 end
 
@@ -187,7 +225,7 @@ local function renderBed(plot, index: number)
 	display.Name = "Display"
 	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2, 0)))
 	local tier = GameData.TIERS[plant.tier]
-	local earns = math.round(GameData.itemValue(item) * (1 + GameData.REBIRTH_INCOME * data.rebirth))
+	local earns = math.round(GameData.itemValue(item) * GameData.incomeMult(data.rebirth, data.found))
 	billboard(display.PrimaryPart, {
 		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
 		{ text = "+" .. GameData.commas(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
@@ -386,6 +424,28 @@ function gather(player: Player, model: Model)
 	end
 	local oneIn = GameData.oneIn(plant.id, variantIndex)
 	data.bestOneIn = math.max(data.bestOneIn, oneIn)
+	if newSpecies then
+		local count = GameData.foundCount(data.found)
+		if GameData.titleFor(count) ~= GameData.titleFor(count - 1) then
+			toast(player, "New title: " .. GameData.titleFor(count) .. ". Everyone can see it over your head.", "good")
+		end
+		showTitle(player)
+		-- the last plant of a tier: the camp earns more from now on
+		local whole = true
+		for _, other in GameData.plantsByTier[plant.tier] do
+			if not data.found[other.id] then
+				whole = false
+				break
+			end
+		end
+		if whole then
+			toast(player, "All " .. GameData.TIERS[plant.tier].name .. " plants found. Your camp earns +" .. math.round(GameData.TIER_SET_INCOME * 100) .. "% more for good.", "good")
+			local plot = plotOf[player]
+			if plot then
+				renderPlot(plot)
+			end
+		end
+	end
 
 	local find = { kind = "find", plant = plant.id, variant = variantIndex, oneIn = oneIn, newSpecies = newSpecies, newVariant = newVariant }
 	NotifyRemote:FireClient(player, find)
@@ -480,6 +540,10 @@ end
 ----------------------------------------------------------------------------------------------------
 local lastAction = {} -- [Player] = os.clock()
 local actions = {}
+
+function actions.SeenIndex(_player, data)
+	data.indexSeen = true
+end
 
 function actions.BuyLuck(player, data)
 	if data.luck >= GameData.LUCK_MAX then
@@ -581,8 +645,12 @@ local function onPlayerAdded(player: Player)
 	rebirths.Parent = stats
 	stats.Parent = player
 
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character)
 		task.defer(moveToCamp, player)
+		task.spawn(function()
+			character:WaitForChild("Head", 10)
+			showTitle(player)
+		end)
 	end)
 
 	local data = DataService.load(player)
@@ -596,6 +664,7 @@ local function onPlayerAdded(player: Player)
 		DataService.release(player)
 		return
 	end
+	showTitle(player)
 	if not takePlot(player) then
 		DataService.release(player)
 		player:Kick("This server is full. Please join again.")
