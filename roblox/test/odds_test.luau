@@ -53,7 +53,7 @@ end
 check("tier rolls match the table", sample(Odds.tier(T, 1.5, ember), 400000) < 4.5)
 check("variant rolls match the table", sample(Odds.variant(V, 1.5, { id = "monsoon" }), 400000) < 4.5)
 
-check("costs: first rebirth 40,000, second 140,000", GameData.rebirthCost(0) == 40000 and GameData.rebirthCost(1) == 140000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
+check("costs: first rebirth 60,000, second 200,000", GameData.rebirthCost(0) == 60000 and GameData.rebirthCost(1) == 200000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
 check("Gilded Coconut is 1 in " .. GameData.oneIn("coconut", GameData.variantIndex.gilded), GameData.oneIn("coconut", GameData.variantIndex.gilded) == 215)
 local seen = {}
 local dup = false
@@ -135,4 +135,36 @@ do
 	assert(GD.penSlotFor(pen, 2, "capybara") == nil)
 	assert(GD.penValue(pen) == 85 + 860)
 	print("animals: 20 species, odds, values and pen rules ok")
+end
+
+-- weapons and crates
+do
+	local GD = require("../src/Shared/GameData")
+	local Odds = require("../src/Shared/Odds")
+	for _, c in GD.CRATES do
+		local sum = 0
+		for _, o in c.odds do sum += o end
+		assert(#c.odds == 5 and math.abs(sum - 1) < 1e-9, c.id .. " odds sum " .. sum)
+		local n, got = 400000, { 0, 0, 0, 0, 0 }
+		for _ = 1, n do got[Odds.pick(c.odds, math.random())] += 1 end
+		for t = 1, 5 do
+			local sd = math.sqrt(math.max(c.odds[t] * (1 - c.odds[t]), 1e-9) / n)
+			assert(math.abs(got[t] / n - c.odds[t]) < 5 * sd + 1e-5, c.id .. " tier " .. t .. " came " .. got[t] / n)
+		end
+	end
+	for _, kind in GD.WEAPON_KINDS do
+		for t = 0, 4 do
+			local top, nxt = GD.weaponStats(kind, t, GD.SHARPEN_MAX), GD.weaponStats(kind, t + 1, 0)
+			assert(nxt.dmg > top.dmg, kind .. " tier " .. t + 1 .. " is no better than a sharpened " .. t)
+		end
+	end
+	local owned = {}
+	assert(GD.bestWeapon(owned) == 0 and GD.bestWeapon(nil) == 0)
+	assert(GD.grantWeapon(owned, 1) == "new")
+	for i = 1, GD.SHARPEN_MAX do local what, lv = GD.grantWeapon(owned, 1) assert(what == "sharper" and lv == i) end
+	assert(GD.grantWeapon(owned, 1) == "refund" and owned["1"] == 10)
+	GD.grantWeapon(owned, 3)
+	local t, lv = GD.bestWeapon(owned)
+	assert(t == 3 and lv == 0)
+	print("weapons: crate odds match 400,000 rolls each, tiers and sharpening ok")
 end

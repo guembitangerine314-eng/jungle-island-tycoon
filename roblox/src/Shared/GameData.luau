@@ -21,9 +21,9 @@ GameData.LUCK_COST_BASE = 400
 GameData.LUCK_COST_GROWTH = 1.12
 
 -- Rebirth: give up coins and luck levels, keep the camp, earn more for good.
--- Paced by simulation (2,000 runs, one gather every 30 s): first rebirth at about 20 minutes, the 6th at about 5 hours.
+-- Paced by test/economy_sim.luau (plants, animals and crates): first rebirth at a median 16 minutes of steady play, the 5th at 1.5 hours.
 GameData.REBIRTH_MAX = 18
-GameData.REBIRTH_BASE = 40000
+GameData.REBIRTH_BASE = 60000
 GameData.REBIRTH_GROWTH = 3.4
 GameData.REBIRTH_INCOME = 0.5 -- +50% income per rebirth
 GameData.REBIRTH_LUCK = 0.08 -- +8% luck per rebirth
@@ -251,8 +251,99 @@ for _, animal in GameData.ANIMALS do
 	table.insert(GameData.animalsByTier[animal.tier], animal)
 end
 
--- what everyone starts with; the weapon shop comes next
-GameData.STARTER_WEAPON = { name = "Machete", dmg = 14, range = 7, cooldown = 0.55 }
+----------------------------------------------------------------------------------------------------
+-- weapons and supply crates
+----------------------------------------------------------------------------------------------------
+-- Tier 0 is what everyone starts with. A higher tier always beats a lower one, even a fully sharpened one.
+GameData.WEAPON_TIERS = {
+	{ name = "Bronze", color = rgb(214, 140, 74) },
+	{ name = "Steel", color = rgb(168, 190, 208) },
+	{ name = "Jade", color = rgb(56, 200, 134) },
+	{ name = "Obsidian", color = rgb(150, 96, 240) },
+	{ name = "Primal", color = rgb(255, 146, 40) },
+}
+GameData.WEAPON_KINDS = { "sword", "axe" }
+GameData.WEAPONS = {
+	sword = {
+		label = "Sword",
+		cooldown = 0.55,
+		[0] = { name = "Machete", dmg = 14, chop = 0, range = 7 },
+		{ name = "Bronze Cutlass", dmg = 26, chop = 0, range = 7 },
+		{ name = "Steel Saber", dmg = 60, chop = 0, range = 7.5 },
+		{ name = "Jade Greatblade", dmg = 150, chop = 0, range = 8 },
+		{ name = "Obsidian Fang", dmg = 380, chop = 0, range = 8.5 },
+		{ name = "Primal Sunblade", dmg = 950, chop = 0, range = 9.5 },
+	},
+	-- axes hit animals for less, but only an axe fells trees; `yield` multiplies what the wood sells for
+	axe = {
+		label = "Axe",
+		cooldown = 0.7,
+		[0] = { name = "Hatchet", dmg = 9, chop = 14, range = 6.5, yield = 1 },
+		{ name = "Bronze Axe", dmg = 17, chop = 28, range = 6.5, yield = 2 },
+		{ name = "Steel Broadaxe", dmg = 40, chop = 60, range = 7, yield = 5 },
+		{ name = "Jade Crescent", dmg = 98, chop = 130, range = 7.5, yield = 14 },
+		{ name = "Obsidian Splitter", dmg = 250, chop = 260, range = 8, yield = 40 },
+		{ name = "Primal Worldaxe", dmg = 620, chop = 600, range = 9, yield = 120 },
+	},
+}
+GameData.SHARPEN_MAX = 10 -- a weapon you already own sharpens the one you have
+GameData.SHARPEN_STEP = 0.05 -- +5% damage each time
+GameData.CRATE_REFUND = 0.25 -- of the price, once it cannot get any sharper
+
+-- Bought with coins only, and coins are never sold. Luck does not change these odds.
+GameData.CRATES = {
+	{ id = "field", name = "Field Crate", price = 1500, odds = { 0.78, 0.195, 0.0229, 0.002, 0.0001 } },
+	{ id = "expedition", name = "Expedition Crate", price = 60000, odds = { 0.45, 0.42, 0.115, 0.014, 0.001 } },
+	{ id = "lost", name = "Lost Crate", price = 5000000, odds = { 0, 0.4, 0.48, 0.11, 0.01 } },
+}
+
+-- `owned`: [tier as text] = how many times it has been sharpened. Returns the best weapon's tier and sharpening.
+function GameData.bestWeapon(owned): (number, number)
+	for tier = #GameData.WEAPON_TIERS, 1, -1 do
+		local level = owned and owned[tostring(tier)]
+		if level then
+			return tier, level
+		end
+	end
+	return 0, 0
+end
+
+function GameData.weaponStats(kind: string, tier: number, level: number)
+	local def = GameData.WEAPONS[kind]
+	local w = def[tier]
+	local mult = 1 + GameData.SHARPEN_STEP * level
+	return {
+		kind = kind, tier = tier, level = level, name = w.name, cooldown = def.cooldown, range = w.range,
+		dmg = math.round(w.dmg * mult), chop = math.round(w.chop * mult), yield = w.yield or 0,
+	}
+end
+
+-- what a won weapon does to the collection: "new", "sharper" (with the new level) or "refund"
+function GameData.grantWeapon(owned, tier: number): (string, number)
+	local key = tostring(tier)
+	local level = owned[key]
+	if not level then
+		owned[key] = 0
+		return "new", 0
+	elseif level < GameData.SHARPEN_MAX then
+		owned[key] = level + 1
+		return "sharper", level + 1
+	end
+	return "refund", level
+end
+
+-- trees an axe can fell: health and what the wood sells for (times the axe's yield and the camp's income bonus)
+GameData.TREES = {
+	CanopyTree = { hp = 60, coins = 14 },
+	EmergentTree = { hp = 150, coins = 40 },
+	UnderstoryTree = { hp = 28, coins = 6 },
+	Palm = { hp = 36, coins = 9 },
+	Bamboo = { hp = 28, coins = 7 },
+	Acacia = { hp = 44, coins = 11 },
+	Mangrove = { hp = 40, coins = 10 },
+	Pine = { hp = 44, coins = 11 },
+}
+GameData.TREE_REGROW_SECONDS = { 70, 130 }
 
 function GameData.withArticle(name: string): string
 	return (if name:match("^[AEIOUaeiou]") then "an " else "a ") .. name

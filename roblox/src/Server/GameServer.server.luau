@@ -10,6 +10,8 @@ local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Odds = require(Shared:WaitForChild("Odds"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnimalService = require(script.Parent:WaitForChild("AnimalService"))
+local TreeService = require(script.Parent:WaitForChild("TreeService"))
+local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 
 local rng = Random.new()
 
@@ -148,6 +150,7 @@ local function sendState(player: Player)
 		pen = GameData.countOf(data.pen),
 		penSlots = GameData.PEN_SLOTS,
 		kills = data.kills,
+		weapons = data.weapons,
 		carrying = carrying[player],
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
 	})
@@ -744,7 +747,7 @@ function actions.Rebirth(player, data)
 	NotifyRemote:FireClient(player, { kind = "rebirth", rebirth = data.rebirth })
 end
 
-ActionRemote.OnServerEvent:Connect(function(player, name)
+ActionRemote.OnServerEvent:Connect(function(player, name, a, b)
 	local data = DataService.get(player)
 	local handler = type(name) == "string" and actions[name]
 	if not data or not handler then
@@ -755,7 +758,7 @@ ActionRemote.OnServerEvent:Connect(function(player, name)
 		return
 	end
 	lastAction[player] = now
-	handler(player, data)
+	handler(player, data, a, b)
 	sendState(player)
 end)
 
@@ -784,41 +787,40 @@ local function grantOffline(player: Player, data)
 	end
 end
 
--- a wooden grip and a broad steel blade, made from parts
-local function buildWeapon(weapon): Tool
-	local tool = Instance.new("Tool")
-	tool.Name = weapon.name
-	tool.CanBeDropped = false
-	tool.ToolTip = weapon.dmg .. " damage"
-	tool:SetAttribute("Weapon", weapon.name)
-	tool:SetAttribute("Cooldown", weapon.cooldown)
-	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.Color = color
-		p.Material = material
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Massless = true
-		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p.CFrame = offset
-		return p
+-- the best sword and axe this player owns, as tools. `hold`: which one to have in hand
+local function giveWeapons(player: Player, hold: string?)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not character or not humanoid or humanoid.Health <= 0 or not backpack then
+		return
 	end
-	local handle = piece("Handle", Vector3.new(0.28, 1.1, 0.34), CFrame.new(), Color3.fromRGB(98, 62, 36), Enum.Material.Wood)
-	handle.Parent = tool
-	for _, extra in {
-		piece("Guard", Vector3.new(0.34, 0.18, 0.7), CFrame.new(0, 0.62, 0), Color3.fromRGB(70, 64, 60), Enum.Material.Metal),
-		piece("Blade", Vector3.new(0.12, 2.7, 0.5), CFrame.new(0, 2.0, -0.04), Color3.fromRGB(188, 194, 200), Enum.Material.Metal),
-		piece("Tip", Vector3.new(0.12, 0.62, 0.62), CFrame.new(0, 3.3, -0.1) * CFrame.Angles(math.rad(24), 0, 0), Color3.fromRGB(188, 194, 200), Enum.Material.Metal),
-	} do
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = handle, extra
-		weld.Parent = extra
-		extra.Parent = tool
+	for _, place in { character, backpack } do
+		for _, tool in place:GetChildren() do
+			if tool:IsA("Tool") and tool:GetAttribute("Weapon") then
+				if place == character then
+					hold = hold or tool:GetAttribute("Weapon")
+				end
+				tool:Destroy()
+			end
+		end
 	end
-	return tool
+	local data = DataService.get(player)
+	for _, kind in GameData.WEAPON_KINDS do
+		local tier, level = GameData.bestWeapon(data and data.weapons[kind])
+		local stats = GameData.weaponStats(kind, tier, level)
+		local tool = WeaponModels.tool(stats)
+		tool.Activated:Connect(function()
+			local root = AnimalService.swing(player, stats)
+			if root then
+				TreeService.chop(player, root, stats)
+			end
+		end)
+		tool.Parent = backpack
+		if kind == (hold or "sword") then
+			humanoid:EquipTool(tool)
+		end
+	end
 end
 
 local lastHurtBy = {} -- [Player] = animal name
@@ -829,13 +831,7 @@ local function outfit(player: Player, character: Model)
 	if not humanoid or not backpack then
 		return
 	end
-	local weapon = GameData.STARTER_WEAPON
-	local tool = buildWeapon(weapon)
-	tool.Activated:Connect(function()
-		AnimalService.swing(player, weapon)
-	end)
-	tool.Parent = backpack
-	humanoid:EquipTool(tool)
+	giveWeapons(player, "sword")
 	humanoid.Died:Once(function()
 		local id = carrying[player]
 		local root = character:FindFirstChild("HumanoidRootPart")
@@ -849,6 +845,60 @@ local function outfit(player: Player, character: Model)
 		sendState(player)
 	end)
 end
+
+-- One supply crate. Everything is decided and saved here; the falling crate on screen only shows it.
+function actions.OpenCrate(player, data, kind, crateIndex)
+	local crate = type(crateIndex) == "number" and GameData.CRATES[crateIndex]
+	if not crate or type(kind) ~= "string" or not table.find(GameData.WEAPON_KINDS, kind) then
+		return
+	end
+	if data.coins < crate.price then
+		toast(player, "You need " .. GameData.commas(math.ceil(crate.price - data.coins)) .. " more coins.", "bad")
+		return
+	end
+	data.coins -= crate.price
+	data.cratesOpened += 1
+	local before = GameData.weaponStats(kind, GameData.bestWeapon(data.weapons[kind]))
+	local tier = Odds.pick(crate.odds, rng:NextNumber())
+	local what, level = GameData.grantWeapon(data.weapons[kind], tier)
+	local refund = 0
+	if what == "refund" then
+		refund = math.floor(crate.price * GameData.CRATE_REFUND)
+		data.coins += refund
+	end
+	local after = GameData.weaponStats(kind, GameData.bestWeapon(data.weapons[kind]))
+	if after.dmg ~= before.dmg or after.tier ~= before.tier then
+		giveWeapons(player)
+	end
+	NotifyRemote:FireClient(player, {
+		kind = "crate", weapon = kind, crate = crateIndex, tier = tier, result = what, level = level, refund = refund,
+		odds = crate.odds[tier], before = before.dmg, after = after.dmg,
+	})
+	if tier >= 4 then
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				NotifyRemote:FireClient(other, { kind = "crateFeed", who = player.DisplayName, weapon = kind, tier = tier })
+			end
+		end
+	end
+end
+
+TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: Instance, t, weapon, felled: boolean)
+	NotifyRemote:FireClient(player, { kind = "hit", at = t.pos + Vector3.new(0, 5, 0), dmg = weapon.chop, wood = true })
+	if not felled then
+		return
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local coins = math.round(t.spec.coins * weapon.yield * GameData.incomeMult(data.rebirth, data.found))
+	data.coins += coins
+	data.treesFelled += 1
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	NotifyRemote:FireAllClients({ kind = "felled", tree = tree, from = root and root.Position or t.pos, by = player.UserId, coins = coins })
+	sendState(player)
+end)
 
 AnimalService.start(HUB, world, {
 	hurt = function(player: Player, spec)
@@ -930,6 +980,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	showTitle(player)
+	giveWeapons(player) -- the character may have arrived before the save did
 	if not takePlot(player) then
 		DataService.release(player)
 		player:Kick("This server is full. Please join again.")
@@ -1032,6 +1083,14 @@ if RunService:IsStudio() then
 			if plotOf[player] then
 				renderPen(plotOf[player])
 			end
+		end
+		if change.weapons then
+			data.weapons = change.weapons
+			giveWeapons(player)
+		end
+		if change.nearTree then
+			local _, pos = TreeService.near(player.Character.HumanoidRootPart.Position)
+			return tostring(pos)
 		end
 		if change.animalCount then
 			return tostring(AnimalService.count())

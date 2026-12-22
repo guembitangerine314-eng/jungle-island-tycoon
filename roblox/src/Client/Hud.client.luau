@@ -21,100 +21,35 @@ local StateRemote, NotifyRemote, ActionRemote = Remotes:WaitForChild("State"), R
 local player = Players.LocalPlayer
 local commas = GameData.commas
 
-local rgb = Color3.fromRGB
-local PAPER, PAPER_DARK, PAPER_EDGE = rgb(244, 232, 201), rgb(228, 211, 170), rgb(201, 180, 134)
-local INK, INK_SOFT = rgb(46, 34, 24), rgb(112, 92, 68)
-local LEATHER, LEATHER_DARK = rgb(118, 76, 42), rgb(78, 48, 26)
-local LEAF, LEAF_LIP = rgb(64, 160, 70), rgb(36, 104, 46)
-local IDLE, IDLE_LIP = rgb(176, 160, 132), rgb(128, 112, 88)
-local BRASS, BRASS_DARK = rgb(246, 190, 56), rgb(176, 120, 22)
-local STAMP = rgb(196, 62, 44)
-local TITLE_FONT = Enum.Font.FredokaOne
-local BODY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Bold)
-local BODY_HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.ExtraBold)
-
-----------------------------------------------------------------------------------------------------
--- small builders
-----------------------------------------------------------------------------------------------------
-local function make(class: string, props, parent: Instance?)
-	local inst = Instance.new(class)
-	for key, value in props do
-		(inst :: any)[key] = value
-	end
-	inst.Parent = parent
-	return inst
-end
-local function corner(parent: Instance, radius: number)
-	return make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
-end
-local function stroke(parent: Instance, color: Color3, thickness: number)
-	return make("UIStroke", { Color = color, Thickness = thickness, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
-end
-local function tween(inst: Instance, seconds: number, props, style: Enum.EasingStyle?, direction: Enum.EasingDirection?)
-	local t = TweenService:Create(inst, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out), props)
-	t:Play()
-	return t
-end
-local function hex(c: Color3): string
-	return string.format("#%02x%02x%02x", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
-end
--- tier colours are picked for the 3D world; on paper they need to be darker to read
-local function onPaper(c: Color3): Color3
-	local h, s, v = c:ToHSV()
-	return Color3.fromHSV(h, math.max(s, 0.55), math.min(v, 0.62))
-end
-local function label(props, parent: Instance?)
-	local base = { BackgroundTransparency = 1, TextColor3 = INK, FontFace = BODY, TextSize = 16, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }
-	for key, value in props do
-		base[key] = value
-	end
-	return make("TextLabel", base, parent)
-end
-local function paper(props, parent: Instance?)
-	local base = { BackgroundColor3 = PAPER, BorderSizePixel = 0 }
-	for key, value in props do
-		base[key] = value
-	end
-	local f = make("Frame", base, parent)
-	corner(f, 12)
-	stroke(f, LEATHER, 3)
-	return f
-end
--- a drawn coin: brass disc with a darker ring
-local function coin(parent: Instance, size: number, position: UDim2, anchor: Vector2?)
-	local c = make("Frame", { Size = UDim2.fromOffset(size, size), Position = position, AnchorPoint = anchor or Vector2.zero, BackgroundColor3 = BRASS, BorderSizePixel = 0 }, parent)
-	corner(c, size)
-	stroke(c, BRASS_DARK, math.max(2, size / 9))
-	local inner = make("Frame", { Size = UDim2.fromScale(0.46, 0.46), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = rgb(255, 222, 120), BorderSizePixel = 0 }, c)
-	corner(inner, size)
-	return c
-end
--- a button that sits on a darker lip and sinks when pressed
-local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Color3, lip: Color3)
-	local holder = make("Frame", { Size = size, Position = position, BackgroundColor3 = lip, BorderSizePixel = 0 }, parent)
-	corner(holder, 12)
-	local button = make("TextButton", { Size = UDim2.new(1, 0, 1, -5), BackgroundColor3 = face, BorderSizePixel = 0, AutoButtonColor = false, Text = "" }, holder)
-	corner(button, 12)
-	local shine = make("Frame", { Size = UDim2.new(1, -16, 0, 3), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, button)
-	corner(shine, 3)
-	local down = false
-	local function settle()
-		tween(button, 0.07, { Position = UDim2.fromOffset(0, if down then 4 else 0) })
-	end
-	button.MouseButton1Down:Connect(function()
-		down = true
-		settle()
-	end)
-	button.MouseButton1Up:Connect(function()
-		down = false
-		settle()
-	end)
-	button.MouseLeave:Connect(function()
-		down = false
-		settle()
-	end)
-	return { holder = holder, button = button }
-end
+local Ui = require(Shared:WaitForChild("UiKit"))
+local make = Ui.make
+local corner = Ui.corner
+local stroke = Ui.stroke
+local tween = Ui.tween
+local hex = Ui.hex
+local onPaper = Ui.onPaper
+local label = Ui.label
+local paper = Ui.paper
+local coin = Ui.coin
+local chunky = Ui.chunky
+local PAPER = Ui.PAPER
+local PAPER_DARK = Ui.PAPER_DARK
+local PAPER_EDGE = Ui.PAPER_EDGE
+local INK = Ui.INK
+local INK_SOFT = Ui.INK_SOFT
+local LEATHER = Ui.LEATHER
+local LEATHER_DARK = Ui.LEATHER_DARK
+local LEAF = Ui.LEAF
+local LEAF_LIP = Ui.LEAF_LIP
+local IDLE = Ui.IDLE
+local IDLE_LIP = Ui.IDLE_LIP
+local BRASS = Ui.BRASS
+local BRASS_DARK = Ui.BRASS_DARK
+local STAMP = Ui.STAMP
+local TITLE_FONT = Ui.TITLE_FONT
+local BODY = Ui.BODY
+local BODY_HEAVY = Ui.BODY_HEAVY
+local rgb = Ui.rgb
 
 local function describe(plantId: string, variantIndex: number?)
 	local plant = GameData.plantById[plantId]
@@ -142,21 +77,7 @@ local function portrait(parent: Instance, plantId: string, variant, size: UDim2,
 	return view, aim
 end
 
-----------------------------------------------------------------------------------------------------
--- root, scaled so the layout holds on small screens
-----------------------------------------------------------------------------------------------------
-local gui = make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 }, player:WaitForChild("PlayerGui"))
-local root = make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
-local uiScale = make("UIScale", {}, root)
-local function fit()
-	local camera = workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	local s = math.clamp(math.min(view.Y / 820, view.X / 1280), 0.55, 1.15)
-	uiScale.Scale = s
-	root.Size = UDim2.fromScale(1 / s, 1 / s)
-end
-fit()
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+local gui, root = Ui.screen("Hud", 5)
 
 ----------------------------------------------------------------------------------------------------
 -- coins
@@ -170,7 +91,7 @@ local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fr
 -- camp buttons
 ----------------------------------------------------------------------------------------------------
 local buttons = {}
-local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 422), Position = UDim2.new(0, 16, 0.5, -196) }, root)
+local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 362), Position = UDim2.new(0, 16, 0.5, -166) }, root)
 for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 	local b = chunky(stack, UDim2.fromOffset(230, 70), UDim2.fromOffset(0, (i - 1) * 80), IDLE, IDLE_LIP)
 	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
@@ -181,17 +102,22 @@ for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 	end)
 	buttons[action] = { holder = b.holder, button = b.button, title = title, sub = sub, dot = dot }
 end
-local indexButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 248), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Field Index", TextXAlignment = Enum.TextXAlignment.Center }, indexButton.button)
-local dailyButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 308), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Daily Rewards", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
+local indexButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 248), LEATHER, LEATHER_DARK)
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Index", TextXAlignment = Enum.TextXAlignment.Center }, indexButton.button)
+local dailyButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 308), LEATHER, LEATHER_DARK)
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Daily", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
 -- a red dot on the button while today's reward is waiting
 local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -4, 0, -6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = STAMP, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, dailyButton.holder)
 corner(dailyDot, 18)
 stroke(dailyDot, PAPER, 2)
 
-local homeButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 368), LEATHER, LEATHER_DARK)
-local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Return to Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
+local suppliesButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 248), BRASS, BRASS_DARK)
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = INK, Text = "Supplies", TextXAlignment = Enum.TextXAlignment.Center }, suppliesButton.button)
+suppliesButton.button.MouseButton1Click:Connect(function()
+	Ui.panel:Fire("supplies")
+end)
+local homeButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 308), LEATHER, LEATHER_DARK)
+local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "To Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
 homeButton.button.MouseButton1Click:Connect(function()
 	ActionRemote:FireServer("GoHome")
 end)
@@ -260,18 +186,21 @@ end
 local feed = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(380, 160), Position = UDim2.new(1, -14, 0, 64), AnchorPoint = Vector2.new(1, 0) }, root)
 make("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, feed)
 local feedOrder = 0
-local function feedLine(who: string, plantId: string, variantIndex: number?, oneIn: number)
-	local plant, tier, variant = describe(plantId, variantIndex)
+local function feedText(text: string)
 	feedOrder += 1
 	local card = make("Frame", { BackgroundColor3 = PAPER, BackgroundTransparency = 0.08, BorderSizePixel = 0, AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = feedOrder }, feed)
 	corner(card, 8)
 	stroke(card, PAPER_EDGE, 2)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, card)
-	local name = (if variant then variant.name .. " " else "") .. plant.name
-	label({ AutomaticSize = Enum.AutomaticSize.XY, TextSize = 15, Text = who .. ' found <font color="' .. hex(onPaper(tier.color)) .. '">' .. name .. "</font>  1 in " .. commas(oneIn) }, card)
+	label({ AutomaticSize = Enum.AutomaticSize.XY, TextSize = 15, Text = text }, card)
 	task.delay(9, function()
 		card:Destroy()
 	end)
+end
+local function feedLine(who: string, plantId: string, variantIndex: number?, oneIn: number)
+	local plant, tier, variant = describe(plantId, variantIndex)
+	local name = (if variant then variant.name .. " " else "") .. plant.name
+	feedText(who .. ' found <font color="' .. hex(onPaper(tier.color)) .. '">' .. name .. "</font>  1 in " .. commas(oneIn))
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -407,7 +336,8 @@ local STEPS = {
 	{ text = "Fill four beds. Every planted bed pays coins every 5 seconds.", done = function(s) return s.beds >= 4 or s.rebirth >= 1 end, target = "camp" },
 	{ text = "Buy Luck once. Luck makes rare plants and variants turn up more often.", done = function(s) return s.luck >= 1 or s.rebirth >= 1 end },
 	{ text = "Beat an animal: walk out of the meadow, click to swing, then " .. use .. " to carry it to the pen behind your camp.", done = function(s) return s.pen >= 1 or s.rebirth >= 1 end },
-	{ text = "Open the Field Index to see every plant on the island.", done = function(s) return s.indexSeen end },
+	{ text = "Open Supplies and drop a Field Crate. A better sword beats bigger animals; an axe fells trees for coins.", done = function(s) return next(s.weapons.sword) ~= nil or next(s.weapons.axe) ~= nil or s.rebirth >= 1 end },
+	{ text = "Open the Index to see every plant on the island.", done = function(s) return s.indexSeen end },
 	{ text = "Expand your camp to 9 beds.", done = function(s) return s.bedCount >= 9 end },
 	{ text = "Save up and Rebirth: coins and Luck start over, your camp earns x1.5 for good.", done = function(s) return s.rebirth >= 1 end },
 }
@@ -586,6 +516,9 @@ local function refreshIndex(state)
 end
 local indexBuilt = false
 local function setIndex(open: boolean)
+	if open then
+		Ui.panel:Fire("index")
+	end
 	if open and not indexBuilt then
 		indexBuilt = true
 		buildIndex()
@@ -671,6 +604,7 @@ end
 local function setDaily(open: boolean)
 	if open then
 		setIndex(false)
+		Ui.panel:Fire("daily")
 	end
 	shade.Visible = open
 	dailyPanel.Visible = open
@@ -689,6 +623,12 @@ shade.MouseButton1Click:Connect(function()
 end)
 indexButton.button.MouseButton1Click:Connect(function()
 	dailyPanel.Visible = false -- one panel at a time
+end)
+Ui.panel.Event:Connect(function(name: string)
+	if name == "supplies" then
+		setIndex(false)
+		dailyPanel.Visible = false
+	end
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -741,6 +681,9 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		showFind(info)
 	elseif info.kind == "feed" then
 		feedLine(info.who, info.plant, info.variant, info.oneIn)
+	elseif info.kind == "crateFeed" then
+		local w = GameData.WEAPONS[info.weapon][info.tier]
+		feedText(info.who .. ' pulled <font color="' .. hex(onPaper(GameData.WEAPON_TIERS[info.tier].color)) .. '">' .. w.name .. "</font> from a crate")
 	elseif info.kind == "hurt" then
 		showHurt(info.dmg)
 	elseif info.kind == "died" then
@@ -792,7 +735,7 @@ end)
 task.spawn(function()
 	while true do
 		local wait = math.ceil(homeReadyAt - os.clock())
-		homeLabel.Text = if wait > 0 then string.format("Camp in %d:%02d", math.floor(wait / 60), wait % 60) else "Return to Camp"
+		homeLabel.Text = if wait > 0 then string.format("Camp %d:%02d", math.floor(wait / 60), wait % 60) else "To Camp"
 		homeButton.button.BackgroundColor3 = if wait > 0 then IDLE else LEATHER
 		homeButton.holder.BackgroundColor3 = if wait > 0 then IDLE_LIP else LEATHER_DARK
 		task.wait(0.5)

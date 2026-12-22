@@ -367,14 +367,15 @@ local function die(record)
 end
 
 -- one swing of a weapon. Everything is measured from where the server sees the player.
-function AnimalService.swing(player: Player, weapon)
+-- Returns the player's root part if the swing was allowed (nil if it came too soon) and how many animals it hit.
+function AnimalService.swing(player: Player, weapon): (BasePart?, number)
 	local now = os.clock()
 	if now - (lastSwing[player] or 0) < weapon.cooldown * 0.9 then
-		return
+		return nil, 0
 	end
 	local root = living(player)
 	if not root then
-		return
+		return nil, 0
 	end
 	lastSwing[player] = now
 	local look = flat(root.CFrame.LookVector)
@@ -410,6 +411,7 @@ function AnimalService.swing(player: Player, weapon)
 			end
 		end
 	end
+	return root, #hitList
 end
 
 ----------------------------------------------------------------------------------------------------
