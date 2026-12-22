@@ -19,8 +19,8 @@ for name, color in colors do
 end
 terrain.Decoration = true -- grass blades on Grass
 terrain.WaterColor = Color3.fromRGB(38, 142, 160)
-terrain.WaterTransparency = 0.55
-terrain.WaterReflectance = 0.25
+terrain.WaterTransparency = 0.82 -- clear enough to see the fish
+terrain.WaterReflectance = 0.08
 terrain.WaterWaveSize = 0.12
 terrain.WaterWaveSpeed = 8
 

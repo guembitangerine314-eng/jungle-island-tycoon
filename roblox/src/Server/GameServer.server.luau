@@ -876,7 +876,7 @@ function actions.OpenCrate(player, data, kind, crateIndex)
 	end
 	local after = GameData.weaponStats(kind, GameData.bestWeapon(data.weapons[kind]))
 	if after.power ~= before.power or after.tier ~= before.tier then
-		giveWeapons(player)
+		task.delay(2.2, giveWeapons, player) -- once the crate has burst open on screen, not before
 	end
 	NotifyRemote:FireClient(player, {
 		kind = "crate", weapon = kind, crate = crateIndex, tier = tier, result = what, level = level, refund = refund,
