@@ -175,6 +175,34 @@ function GameData.incomeMult(rebirth: number, found): number
 	return (1 + GameData.REBIRTH_INCOME * rebirth) * (1 + GameData.TIER_SET_INCOME * GameData.tierSets(found))
 end
 
+-- Seven-day visit rewards. A day is a UTC day. Miss a day and the run starts again at day 1.
+-- Coin days pay that many minutes of the camp's own income (never less than `floor`), so they stay worth claiming.
+GameData.DAILY = {
+	{ minutes = 10, floor = 300 },
+	{ minutes = 20, floor = 600 },
+	{ tier = 2, variant = "dewy" },
+	{ minutes = 30, floor = 1500 },
+	{ tier = 3, variant = "gilded" },
+	{ minutes = 60, floor = 4000 },
+	{ tier = 4, variant = "gilded" },
+}
+
+-- which day's reward is up, and whether it can be taken now
+function GameData.dailyNext(lastDay: number, lastClaim: number, today: number): (number, boolean)
+	if lastClaim >= today then
+		return math.max(lastDay, 1), false -- taken today (or the clock moved back): nothing to take
+	end
+	if lastClaim == today - 1 and lastDay >= 1 and lastDay < #GameData.DAILY then
+		return lastDay + 1, true
+	end
+	return 1, true
+end
+
+function GameData.dailyCoins(day: number, incomePerTick: number): number
+	local d = GameData.DAILY[day]
+	return math.max(d.floor, math.floor(incomePerTick * d.minutes * 60 / GameData.TICK_SECONDS))
+end
+
 -- 1234567 -> "1,234,567". Used by both the server messages and the HUD so numbers read the same everywhere.
 function GameData.commas(n: number): string
 	local digits = string.format("%.0f", math.floor(n))

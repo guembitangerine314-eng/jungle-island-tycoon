@@ -166,7 +166,7 @@ local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fr
 -- camp buttons
 ----------------------------------------------------------------------------------------------------
 local buttons = {}
-local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 300), Position = UDim2.new(0, 16, 0.5, -130) }, root)
+local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 362), Position = UDim2.new(0, 16, 0.5, -150) }, root)
 for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 	local b = chunky(stack, UDim2.fromOffset(230, 70), UDim2.fromOffset(0, (i - 1) * 80), IDLE, IDLE_LIP)
 	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
@@ -179,6 +179,12 @@ for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 end
 local indexButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 248), LEATHER, LEATHER_DARK)
 label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Field Index", TextXAlignment = Enum.TextXAlignment.Center }, indexButton.button)
+local dailyButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 308), LEATHER, LEATHER_DARK)
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Daily Rewards", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
+-- a red dot on the button while today's reward is waiting
+local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -4, 0, -6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = STAMP, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, dailyButton.holder)
+corner(dailyDot, 18)
+stroke(dailyDot, PAPER, 2)
 
 local bagPlate = paper({ Size = UDim2.fromOffset(330, 40), Position = UDim2.new(0.5, 0, 1, -18), AnchorPoint = Vector2.new(0.5, 1) }, root)
 local bagLabel = label({ Size = UDim2.fromScale(1, 1), TextSize = 17, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, bagPlate)
@@ -557,6 +563,83 @@ shade.MouseButton1Click:Connect(function()
 end)
 
 ----------------------------------------------------------------------------------------------------
+-- daily rewards: seven days in a row, one card each
+----------------------------------------------------------------------------------------------------
+local dailyPanel = paper({ Name = "Daily", Size = UDim2.fromOffset(900, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 11 }, root)
+local dailyHead = make("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, dailyPanel)
+corner(dailyHead, 12)
+make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, dailyHead)
+label({ Size = UDim2.fromOffset(400, 36), Position = UDim2.fromOffset(22, 8), Font = TITLE_FONT, TextSize = 30, TextColor3 = PAPER, Text = "Daily Rewards", ZIndex = 12 }, dailyHead)
+local dailySub = label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "", ZIndex = 12 }, dailyHead)
+local dailyClose = chunky(dailyHead, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center }, dailyClose.button)
+local dailyRow = make("Frame", { Size = UDim2.new(1, -32, 0, 220), Position = UDim2.fromOffset(16, 92), BackgroundTransparency = 1, ZIndex = 11 }, dailyPanel)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, dailyRow)
+local dailyCards = {}
+for i = 1, #GameData.DAILY do
+	local card = make("Frame", { Size = UDim2.fromOffset(117, 220), BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0, LayoutOrder = i }, dailyRow)
+	corner(card, 10)
+	local edge = stroke(card, PAPER_EDGE, 2)
+	label({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 8), Font = TITLE_FONT, TextSize = 20, Text = "Day " .. i, TextXAlignment = Enum.TextXAlignment.Center }, card)
+	local icon = coin(card, 44, UDim2.new(0.5, 0, 0, 44), Vector2.new(0.5, 0))
+	local leaf = make("Frame", { Size = UDim2.fromOffset(40, 46), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = LEAF, BorderSizePixel = 0, Rotation = 18, Visible = false }, card)
+	corner(leaf, 20)
+	stroke(leaf, LEAF_LIP, 3)
+	local reward = label({ Size = UDim2.new(1, -10, 0, 44), Position = UDim2.fromOffset(5, 98), FontFace = BODY_HEAVY, TextSize = 15, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, card)
+	local status = label({ Size = UDim2.new(1, -10, 0, 40), Position = UDim2.fromOffset(5, 168), TextSize = 13, TextColor3 = INK_SOFT, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, card)
+	local claim = chunky(card, UDim2.new(1, -16, 0, 46), UDim2.fromOffset(8, 164), LEAF, LEAF_LIP)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Take", TextXAlignment = Enum.TextXAlignment.Center }, claim.button)
+	claim.button.MouseButton1Click:Connect(function()
+		ActionRemote:FireServer("ClaimDaily")
+	end)
+	dailyCards[i] = { card = card, edge = edge, icon = icon, leaf = leaf, reward = reward, status = status, claim = claim.holder }
+end
+local function refreshDaily(state)
+	local daily = state.daily
+	if not daily then
+		return
+	end
+	dailyDot.Visible = daily.canClaim
+	local hours, minutes = math.floor(daily.wait / 3600), math.floor(daily.wait % 3600 / 60)
+	dailySub.Text = if daily.canClaim then "Day " .. daily.day .. " is ready. Come back every day: miss one and the run starts again at day 1."
+		else "Day " .. daily.day .. " taken. Next reward in " .. hours .. " h " .. minutes .. " min."
+	for i, c in dailyCards do
+		local r = daily.rewards[i]
+		local taken = i < daily.day or (i == daily.day and not daily.canClaim)
+		local isToday = i == daily.day and daily.canClaim
+		c.icon.Visible = r.coins ~= nil
+		c.leaf.Visible = r.coins == nil
+		c.reward.Text = if r.coins then commas(r.coins) .. " coins" else r.text
+		c.claim.Visible = isToday
+		c.status.Text = if isToday then "" elseif taken then "Taken" else "Day " .. i
+		c.status.TextColor3 = if taken then STAMP else INK_SOFT
+		c.card.BackgroundColor3 = if isToday then PAPER elseif taken then PAPER_DARK else PAPER
+		c.card.BackgroundTransparency = if taken then 0.35 else 0
+		c.edge.Color = if isToday then LEAF_LIP else PAPER_EDGE
+		c.edge.Thickness = if isToday then 4 else 2
+	end
+end
+local function setDaily(open: boolean)
+	if open then
+		setIndex(false)
+	end
+	shade.Visible = open
+	dailyPanel.Visible = open
+	if open and lastState then
+		refreshDaily(lastState)
+	end
+end
+dailyButton.button.MouseButton1Click:Connect(function()
+	setDaily(not dailyPanel.Visible)
+end)
+dailyClose.button.MouseButton1Click:Connect(function()
+	setDaily(false)
+end)
+shade.MouseButton1Click:Connect(function()
+	dailyPanel.Visible = false
+end)
+
+----------------------------------------------------------------------------------------------------
 -- the Pick / Plant prompt, drawn in the same style (the stock one shows the key in the system's keyboard language)
 ----------------------------------------------------------------------------------------------------
 ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
@@ -645,4 +728,5 @@ StateRemote.OnClientEvent:Connect(function(state)
 	if book.Visible then
 		refreshIndex(state)
 	end
+	refreshDaily(state)
 end)

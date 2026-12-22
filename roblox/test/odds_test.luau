@@ -88,3 +88,21 @@ do
 	assert(GD.foundCount(found) == 24)
 	print("index: titles, sets and income multiplier ok")
 end
+
+-- seven-day visit rewards
+do
+	local GD = require("../src/Shared/GameData")
+	local function eq(a, b, c, d, what) assert(a == c and b == d, what .. ": got " .. tostring(a) .. ", " .. tostring(b)) end
+	local d, can = GD.dailyNext(0, 0, 20000) eq(d, can, 1, true, "first ever visit")
+	d, can = GD.dailyNext(1, 20000, 20000) eq(d, can, 1, false, "same day again")
+	d, can = GD.dailyNext(1, 20000, 20001) eq(d, can, 2, true, "next day")
+	d, can = GD.dailyNext(3, 20000, 20002) eq(d, can, 1, true, "missed a day")
+	d, can = GD.dailyNext(7, 20000, 20001) eq(d, can, 1, true, "after day 7 the run starts again")
+	d, can = GD.dailyNext(7, 20000, 20000) eq(d, can, 7, false, "day 7 claimed today")
+	d, can = GD.dailyNext(2, 20005, 20001) eq(d, can, 2, false, "clock went backwards")
+	assert(GD.dailyCoins(1, 0) == 300 and GD.dailyCoins(1, 100) == 12000 and GD.dailyCoins(6, 2) == 4000 and GD.dailyCoins(6, 10) == 7200)
+	local plants = 0
+	for _, r in GD.DAILY do if r.tier then plants += 1 assert(GD.variantIndex[r.variant] and GD.plantsByTier[r.tier]) end end
+	assert(#GD.DAILY == 7 and plants == 3)
+	print("daily: 7 cases, coin amounts and plant days ok")
+end

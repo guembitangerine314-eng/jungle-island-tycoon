@@ -89,6 +89,25 @@ local function showTitle(player: Player)
 	gui.Text.Text = title
 end
 
+local function today(): number
+	return math.floor(os.time() / 86400) -- UTC day number
+end
+
+-- the seven-day visit rewards as this player sees them right now
+local function dailyState(data)
+	local day, canClaim = GameData.dailyNext(data.dailyDay or 0, data.dailyLast or 0, today())
+	local income = incomeOf(data)
+	local rewards = {}
+	for i, reward in GameData.DAILY do
+		if reward.tier then
+			rewards[i] = { text = GameData.VARIANTS[GameData.variantIndex[reward.variant]].name .. " " .. GameData.TIERS[reward.tier].name .. " plant" }
+		else
+			rewards[i] = { coins = GameData.dailyCoins(i, income) }
+		end
+	end
+	return { day = day, canClaim = canClaim, wait = 86400 - os.time() % 86400, rewards = rewards }
+end
+
 local function sendState(player: Player)
 	local data = DataService.get(player)
 	if not data then
@@ -120,6 +139,7 @@ local function sendState(player: Player)
 		bestOneIn = data.bestOneIn,
 		tierSets = GameData.tierSets(data.found),
 		indexSeen = data.indexSeen == true,
+		daily = dailyState(data),
 	})
 end
 
@@ -375,45 +395,13 @@ local function regrow(luck: number)
 	end
 end
 
-function gather(player: Player, model: Model)
-	local data = DataService.get(player)
-	if not data or model.Parent ~= plantsFolder or model:GetAttribute("Taken") then
-		return
-	end
-	local ownerId = model:GetAttribute("OwnerId")
-	if ownerId and ownerId ~= player.UserId then
-		return
-	end
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or (root.Position - model:GetPivot().Position).Magnitude > GameData.GATHER_RANGE then
-		return
-	end
-	if #data.bag >= GameData.BAG_MAX then
-		toast(player, "Your bag is full. Plant something at your camp first.", "bad")
-		return
-	end
-	local plant = GameData.plantById[model:GetAttribute("PlantId")]
-	if not plant then
-		return
-	end
-	model:SetAttribute("Taken", true)
-
-	-- the roll
-	local chances = Odds.variant(GameData.VARIANTS, luckOf(data), currentEvent)
-	local variantIndex: number? = Odds.pick(chances, rng:NextNumber()) - 1
-	if variantIndex == 0 then
-		variantIndex = nil
-	end
-	local isFirstEver = data.gathers == 0
-	if isFirstEver then
-		local floor = GameData.variantIndex[GameData.FIRST_GATHER_VARIANT]
-		if GameData.variantMult(variantIndex) < GameData.variantMult(floor) then
-			variantIndex = floor
-		end
-	end
-
+-- A plant goes into the bag: the Index, the best-find record, the find moment and the server feed.
+-- `counts`: it was picked in the jungle (rewards handed out by the game do not count as picking).
+local function collect(player: Player, data, plant, variantIndex: number?, counts: boolean)
 	table.insert(data.bag, { p = plant.id, v = variantIndex })
-	data.gathers += 1
+	if counts then
+		data.gathers += 1
+	end
 	local newSpecies = not data.found[plant.id]
 	data.found[plant.id] = true
 	local newVariant = false
@@ -458,6 +446,46 @@ function gather(player: Player, model: Model)
 			end
 		end
 	end
+end
+
+function gather(player: Player, model: Model)
+	local data = DataService.get(player)
+	if not data or model.Parent ~= plantsFolder or model:GetAttribute("Taken") then
+		return
+	end
+	local ownerId = model:GetAttribute("OwnerId")
+	if ownerId and ownerId ~= player.UserId then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - model:GetPivot().Position).Magnitude > GameData.GATHER_RANGE then
+		return
+	end
+	if #data.bag >= GameData.BAG_MAX then
+		toast(player, "Your bag is full. Plant something at your camp first.", "bad")
+		return
+	end
+	local plant = GameData.plantById[model:GetAttribute("PlantId")]
+	if not plant then
+		return
+	end
+	model:SetAttribute("Taken", true)
+
+	-- the roll
+	local chances = Odds.variant(GameData.VARIANTS, luckOf(data), currentEvent)
+	local variantIndex: number? = Odds.pick(chances, rng:NextNumber()) - 1
+	if variantIndex == 0 then
+		variantIndex = nil
+	end
+	local isFirstEver = data.gathers == 0
+	if isFirstEver then
+		local floor = GameData.variantIndex[GameData.FIRST_GATHER_VARIANT]
+		if GameData.variantMult(variantIndex) < GameData.variantMult(floor) then
+			variantIndex = floor
+		end
+	end
+
+	collect(player, data, plant, variantIndex, true)
 
 	model:Destroy()
 	if not ownerId then
@@ -545,6 +573,28 @@ local actions = {}
 
 function actions.SeenIndex(_player, data)
 	data.indexSeen = true
+end
+
+function actions.ClaimDaily(player, data)
+	local day, canClaim = GameData.dailyNext(data.dailyDay or 0, data.dailyLast or 0, today())
+	if not canClaim then
+		return
+	end
+	local reward = GameData.DAILY[day]
+	if reward.tier then
+		if #data.bag >= GameData.BAG_MAX then
+			toast(player, "Your bag is full. Plant something first, then take the reward.", "bad")
+			return
+		end
+		local choices = GameData.plantsByTier[reward.tier]
+		collect(player, data, choices[rng:NextInteger(1, #choices)], GameData.variantIndex[reward.variant], false)
+	else
+		local coins = GameData.dailyCoins(day, incomeOf(data))
+		data.coins += coins
+		toast(player, "Day " .. day .. " reward: " .. GameData.commas(coins) .. " coins.", "good")
+	end
+	data.dailyDay = day
+	data.dailyLast = today()
 end
 
 function actions.BuyLuck(player, data)
@@ -755,6 +805,11 @@ if RunService:IsStudio() then
 		end
 		if change.feed then
 			NotifyRemote:FireClient(player, { kind = "feed", who = "Tester", plant = change.feed.p, variant = change.feed.v and GameData.variantIndex[change.feed.v], oneIn = 4250 })
+		end
+		if change.daily then
+			-- e.g. { day = 2, ago = 1 }: day 2 was taken one day ago
+			data.dailyDay = change.daily.day
+			data.dailyLast = today() - change.daily.ago
 		end
 		if change.seen then
 			data.seen = change.seen

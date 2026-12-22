@@ -43,6 +43,9 @@ local function newProfile()
 		seen = 0, -- os.time() of the last save, for offline income
 		playSeconds = 0,
 		receipts = {}, -- purchase ids already granted (week 5)
+		indexSeen = false,
+		dailyDay = 0, -- the last visit reward taken (1..7)
+		dailyLast = 0, -- the UTC day number it was taken on
 	}
 end
 
