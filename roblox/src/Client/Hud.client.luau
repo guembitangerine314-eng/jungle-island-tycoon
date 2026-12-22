@@ -638,6 +638,9 @@ end)
 shade.MouseButton1Click:Connect(function()
 	dailyPanel.Visible = false
 end)
+indexButton.button.MouseButton1Click:Connect(function()
+	dailyPanel.Visible = false -- one panel at a time
+end)
 
 ----------------------------------------------------------------------------------------------------
 -- the Pick / Plant prompt, drawn in the same style (the stock one shows the key in the system's keyboard language)
