@@ -21,7 +21,7 @@ corner(band, 12)
 local caption = label({ TextColor3 = Ui.INK_SOFT, Text = "" }, plate)
 local title = label({ Font = Ui.TITLE_FONT, Text = "" }, plate)
 local clock = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plate)
-local about = label({ TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, plate)
+local about = label({ TextSize = 15, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, plate)
 local layout = nil
 local function current()
 	return GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
@@ -92,25 +92,25 @@ local BASE = {
 local LOOKS = {
 	monsoon = {
 		hour = 15.5,
-		light = { Brightness = 1.1, Ambient = rgb(84, 96, 104), OutdoorAmbient = rgb(120, 134, 144), ExposureCompensation = 0 },
+		light = { Brightness = 1.3, Ambient = rgb(92, 104, 112), OutdoorAmbient = rgb(132, 146, 156), ExposureCompensation = 0.15 },
 		air = { Density = 0.36, Color = rgb(150, 168, 176), Decay = rgb(92, 108, 118), Haze = 2.2, Glare = 0 },
 		grade = { TintColor = rgb(232, 242, 250), Saturation = -0.08 },
 	},
 	golden_hour = {
-		hour = 17.3,
-		light = { Brightness = 3, Ambient = rgb(104, 84, 62), OutdoorAmbient = rgb(156, 128, 92), ExposureCompensation = 0.1 },
-		air = { Density = 0.26, Color = rgb(246, 206, 146), Decay = rgb(214, 130, 66), Haze = 1.6, Glare = 0.5 },
-		grade = { TintColor = rgb(255, 240, 212), Saturation = 0.2 },
+		hour = 16.7,
+		light = { Brightness = 3.4, Ambient = rgb(124, 98, 66), OutdoorAmbient = rgb(184, 148, 98), ExposureCompensation = 0.2 },
+		air = { Density = 0.32, Color = rgb(255, 204, 128), Decay = rgb(214, 130, 66), Haze = 1.6, Glare = 0.5 },
+		grade = { TintColor = rgb(255, 232, 192), Saturation = 0.2 },
 	},
 	ember_night = {
 		hour = 24,
-		light = { Brightness = 1.6, Ambient = rgb(120, 78, 72), OutdoorAmbient = rgb(166, 104, 92), ExposureCompensation = 0.35 },
+		light = { Brightness = 1.6, Ambient = rgb(134, 90, 82), OutdoorAmbient = rgb(180, 118, 104), ExposureCompensation = 0.55 },
 		air = { Density = 0.3, Color = rgb(120, 40, 38), Decay = rgb(90, 24, 24), Haze = 1.8, Glare = 0 },
 		grade = { TintColor = rgb(255, 222, 206), Saturation = 0.12 },
 	},
 	comet_night = {
 		hour = 24,
-		light = { Brightness = 1.8, Ambient = rgb(84, 92, 140), OutdoorAmbient = rgb(112, 124, 186), ExposureCompensation = 0.35 },
+		light = { Brightness = 1.8, Ambient = rgb(92, 100, 150), OutdoorAmbient = rgb(122, 134, 198), ExposureCompensation = 0.5 },
 		air = { Density = 0.22, Color = rgb(48, 58, 116), Decay = rgb(30, 34, 84), Haze = 1, Glare = 0 },
 		grade = { TintColor = rgb(222, 230, 255), Saturation = 0.12 },
 	},
@@ -155,14 +155,18 @@ local embers = make("ParticleEmitter", {
 	LightEmission = 1, LightInfluence = 0, Size = NumberSequence.new(0.34, 0.12), Acceleration = Vector3.new(1.2, 0.8, 0.4),
 }, cloud)
 local rng = Random.new()
-local function comet(eye: Vector3)
-	local from = eye + Vector3.new(rng:NextNumber(-700, 700), rng:NextNumber(330, 460), rng:NextNumber(-700, 700))
-	local ball = make("Part", { Name = "Comet", Shape = Enum.PartType.Ball, Size = Vector3.one * 5, Position = from, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = Enum.Material.Neon, Color = rgb(226, 234, 255) }, workspace)
-	local a = make("Attachment", { Position = Vector3.new(0, 2.2, 0) }, ball)
-	local b = make("Attachment", { Position = Vector3.new(0, -2.2, 0) }, ball)
+local function comet(eye: Vector3, look: Vector3)
+	-- most of them where the player is looking, low enough over the trees to be in view
+	local angle = math.atan2(look.Z, look.X) + rng:NextNumber(-0.9, 0.9)
+	local far = rng:NextNumber(500, 1100)
+	local from = eye + Vector3.new(math.cos(angle) * far, far * rng:NextNumber(0.32, 0.6), math.sin(angle) * far)
+	local side = Vector3.new(-look.Z, 0, look.X).Unit * (if rng:NextInteger(0, 1) == 0 then 1 else -1)
+	local ball = make("Part", { Name = "Comet", Shape = Enum.PartType.Ball, Size = Vector3.one * 7, Position = from, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = Enum.Material.Neon, Color = rgb(226, 234, 255) }, workspace)
+	local a = make("Attachment", { Position = Vector3.new(0, 3, 0) }, ball)
+	local b = make("Attachment", { Position = Vector3.new(0, -3, 0) }, ball)
 	make("Trail", { Attachment0 = a, Attachment1 = b, Lifetime = 0.7, FaceCamera = true, LightEmission = 1, LightInfluence = 0, Color = ColorSequence.new(rgb(236, 242, 255), rgb(120, 140, 255)), Transparency = NumberSequence.new(0.1, 1), WidthScale = NumberSequence.new(1, 0) }, ball)
 	local seconds = rng:NextNumber(1.3, 2.1)
-	TweenService:Create(ball, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Position = from + Vector3.new(-420, -190, 130) }):Play()
+	TweenService:Create(ball, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Position = from + side * far * 0.55 - Vector3.new(0, far * 0.2, 0) }):Play()
 	task.delay(seconds, function()
 		ball.Transparency = 1
 		task.wait(0.8)
@@ -183,7 +187,7 @@ RunService.RenderStepped:Connect(function()
 		cloud.CFrame = CFrame.new(eye + Vector3.new(0, -9, 0))
 	elseif event.id == "comet_night" and os.clock() > nextComet then
 		nextComet = os.clock() + rng:NextNumber(0.25, 1.1)
-		comet(eye)
+		comet(eye, camera.CFrame.LookVector * Vector3.new(1, 0, 1))
 	end
 end)
 

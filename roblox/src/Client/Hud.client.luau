@@ -20,10 +20,10 @@ pcall(function()
 	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 end)
 pcall(function()
-	-- a shorter chat window, so it ends above the buttons on the left
+	-- a shorter chat window, so it ends above the buttons on the left: even see-through it swallows clicks
 	local chat = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration")
 	if chat then
-		chat.HeightScale = 0.55
+		chat.HeightScale = 0.4
 		chat.WidthScale = 0.8
 	end
 end)
@@ -784,6 +784,23 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- where everything sits. Phones: small buttons top left, upgrades top right, thumbs free at the bottom corners.
 ----------------------------------------------------------------------------------------------------
+task.spawn(function()
+	-- on phones the chat starts folded away: its icon in the top bar opens it
+	Ui.onLayout(function(m)
+		if m.compact then
+			task.spawn(function()
+				for _ = 1, 10 do
+					if pcall(function()
+						game:GetService("StarterGui"):SetCore("ChatActive", false)
+					end) then
+						break
+					end
+					task.wait(1)
+				end
+			end)
+		end
+	end)
+end)
 local small = { suppliesButton, indexButton, dailyButton, campsButton }
 Ui.onLayout(function(m)
 	local c = m.compact

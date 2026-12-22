@@ -46,6 +46,9 @@ local function onPaper(c: Color3): Color3
 end
 local function label(props, parent: Instance?)
 	local base = { BackgroundTransparency = 1, TextColor3 = INK, FontFace = BODY, TextSize = 16, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }
+	if props.Font then
+		base.FontFace = nil -- the two set the same thing, and tables have no order: whichever came last used to win
+	end
 	for key, value in props do
 		base[key] = value
 	end
