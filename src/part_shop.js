@@ -491,9 +491,9 @@ const HOME_CD=360;let homeReady=0;
 const homeBtn=document.createElement('button');homeBtn.id='btnHome';homeBtn.className='hudB';homeBtn.innerHTML=ic('home',32)+'<span>Home</span><kbd></kbd><i></i><em></em>';skBar.parentNode.insertBefore(homeBtn,skBar);
 homeBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();goHome();});
 function goHome(){if(P.dead||eqOpen||bagOpen||mapOpen||pfBusy)return;if(!BASE.built||ZP.on){toast('Build your zoo first, then you can return to it');return;}
-  if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));return;}homeReady=time+HOME_CD;
+  if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));offerTry('fast','Return home every 60 seconds instead of every 6 minutes.');return;}homeReady=time+homeCd();
   const C=0x8dffb0,W=0xffffff,x0=P.x,z0=P.z,y0=gY(x0,z0);fxRing(x0,y0+0.4,z0,1,12,0.5,C,W,1.2);skE(0.6,u=>SR(10,x0,y0,z0,5*(1-u),60,C,W,1.2,14,8,1,1-u));
   teleport(BASE.x,BASE.z+BASE.ZD+10);P.face=Math.PI;held=-1;sfx('reveal',4);skFlash('#c8ffd8',0.45,500);
   const y1=gY(P.x,P.z);fxRing(P.x,y1+0.4,P.z,12,1,0.5,C,W,1.2);fxSparks(P.x,y1+0.5,P.z,16,4,10,0.9,C,W);skE(0.8,u=>SR(10,P.x,y1,P.z,5*(1-u),60,C,W,1.2,14,8,1,1-u));toast('Welcome home','good');}
-let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/HOME_CD*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
+let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/homeCd()*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
   if(k===homeKey)return;homeKey=k;homeBtn.children[2].textContent=keyName(KB.home);homeBtn.style.setProperty('--cd',cd);homeBtn.children[4].textContent=tx;homeBtn.classList.toggle('cd',!!tx);homeBtn.classList.toggle('off',!BASE.built);}

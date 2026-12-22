@@ -27,7 +27,7 @@ const fmtN=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e
 
 /* ---------- what you carry, what stands on each bed, what you have ever found ---------- */
 const invMu={},plotMu=[],foundMu={};
-const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0,gems:0,reb:0,potT:0,rushT:0,charm:0,inv:{pot:0,rush:0},dLast:0,streak:0,pt:0,ptC:0,ptDay:0,codes:{}};
+const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0,gems:0,reb:0,potT:0,rushT:0,charm:0,inv:{pot:0,rush:0},dLast:0,streak:0,pt:0,ptC:0,ptDay:0,codes:{},pass:{},starter:0,gildOff:0,vipDay:0,played:0,offD:0,offN:0,offX:{}};
 const muCount=sp=>{const a=invMu[sp];let n=0;if(a)for(let m=1;m<MUT.length;m++)n+=a[m]|0;return n;};
 const muBest=sp=>{const a=invMu[sp];let b=0;if(a)for(let m=1;m<MUT.length;m++)if((a[m]|0)>0&&MUL(m)>MUL(b))b=m;return b;};
 function muGive(sp,m){if(!m)return;const a=invMu[sp]||(invMu[sp]=[]);a[m]=(a[m]|0)+1;}
@@ -48,10 +48,13 @@ function idxCalc(){const tot=[0,0,0,0,0,0,0,0],got=[0,0,0,0,0,0,0,0];let all=0,h
 const TITLES=[{nm:'Newcomer',f:0,luck:0},{nm:'Forager',f:0.02,luck:3},{nm:'Collector',f:0.06,luck:6},{nm:'Botanist',f:0.12,luck:10},{nm:'Naturalist',f:0.2,luck:15},
   {nm:'Explorer',f:0.32,luck:22},{nm:'Curator',f:0.48,luck:30},{nm:'Jungle Legend',f:0.68,luck:42},{nm:'Keeper of the Island',f:0.9,luck:60},{nm:'Living Index',f:1,luck:100}];
 const TIERLUCK=[2,4,6,10,15,20,30,50],TIERCOIN=[500,4000,20000,80000,300000,1200000,5000000,25000000];
-const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1)*(1+0.08*(META.reb|0))*(META.potT>0?2:1);
+const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1)*(1+0.08*(META.reb|0))*(META.potT>0?2:1)*(META.pass.luck?1.25:1);
 // tier of a plant that grows back: every tier above Common is `luck` times likelier (capped), an event can lift the top tiers further
-function tierRoll(){const L=Math.min(3,luckMul()),e=EV.cur,v=Math.random();let t=0,tail=1,prev=1;
-  for(let k=1;k<8;k++){tail-=TIERP[k-1];const b=Math.min(prev,tail*L*(e&&e.tb&&k>=e.minT?e.tb:1));if(v<b)t=k;else break;prev=b;}return t;}
+// chance of each tier: every tier above Common is multiplied by luck (at most x3), an event multiplies its own tiers again, Common gives way.
+// if that would pass 100%, the tiers the event does not lift give way next, so an event's multiplier is always the real one
+function oddsTier(L,e){L=Math.min(3,L);const p=[0];let up=0,lo=0;for(let k=1;k<8;k++){const b=e&&e.tb&&k>=e.minT;p[k]=TIERP[k]*L*(b?e.tb:1);if(b)up+=p[k];else lo+=p[k];}
+  if(up+lo>1){const f=Math.max(0,1-up)/lo;for(let k=1;k<8;k++)if(!(e&&e.tb&&k>=e.minT))p[k]*=f;lo*=f;}p[0]=Math.max(0,1-up-lo);return p;}
+function tierRoll(){const p=oddsTier(luckMul(),EV.cur);let v=Math.random();for(let k=7;k>0;k--){if(v<p[k])return k;v-=p[k];}return 0;}
 function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
   for(let m=1;m<MUT.length;m++){const M=MUT[m];let p;if(M.ev){if(!e||e.k!==M.ev)continue;p=1/M.n;}else p=(1/M.n)*(e&&e.mutK&&e.mutK[m]||1);
     if(Math.random()<Math.min(0.5,p*L)&&MUL(m)>MUL(best))best=m;}
@@ -76,7 +79,7 @@ function findShow(i,m,first,firstVar){const sp=SPECIES[i],N=oddsOf(sp.rar,m),col
   const val=sp.val*MUL(m);
   toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(first?' <i class="nw">New</i>':firstVar?' <i class="nw">New variant</i>':'')+(N>=10?'<br><small>1 in '+fmtN(N)+'</small>':''),first||firstVar||m?'good':'');
   if(N<100&&!(first&&META.g<=1))return;
-  feed(ic('star',16)+'<b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
+  feed(ic('star',16)+youTag()+' found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
   const cine=N>=1000||sp.rar>=5;bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc',col);
   document.getElementById('bfTier').innerHTML=m&&MUL(m)>=5?MUT[m].nm:RAR[sp.rar];document.getElementById('bfTier').className=m&&MUT[m].css.startsWith('var')?'r7':'';
   document.getElementById('bfName').innerHTML=nm+(m&&MUL(m)>=5?' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>':'');
@@ -134,8 +137,8 @@ function indexHead(){META.sawIdx=true;const X=idxCalc(),T=TITLES[X.ti],nx=TITLES
   return h+'</div>';}
 function varBadges(i){if(!isGath(SPECIES[i]))return'';const b=foundMu[i]|0;let h='<div class="vr">';for(let m=1;m<MUT.length;m++)h+='<i class="'+(b>>m&1?'on':'')+'" style="--c:'+(MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css)+'">'+MUT[m].nm+' ×'+MUT[m].mul+'</i>';return h+'</div>';}
 document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(!b)return;const r=+b.dataset.claim,X=idxCalc();if(META.claim[r]||X.got[r]<X.tot[r])return;
-  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found<br><small>+'+fmtN(TIERCOIN[r])+' '+COIN+' and +'+TIERLUCK[r]+'% luck forever</small>','good');feed(ic('book',16)+'<b>You</b> completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
-function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+'<b>You</b> earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
+  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found<br><small>+'+fmtN(TIERCOIN[r])+' '+COIN+' and +'+TIERLUCK[r]+'% luck forever</small>','good');feed(ic('book',16)+youTag()+' completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
+function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+youTag()+' earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
 
 /* ---------- the first minutes: one step at a time, with an arrow ---------- */
 const TUT=[
@@ -162,10 +165,10 @@ function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHo
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
-  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title,gm:META.gems,rb:META.reb,pT:Math.max(0,META.potT)|0,rT:Math.max(0,META.rushT)|0,ch:META.charm,bi:META.inv,dl:META.dLast,sk:META.streak,pt:META.pt|0,pc:META.ptC,pd:META.ptDay,cd:META.codes};}
+  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title,gm:META.gems,rb:META.reb,pT:Math.max(0,META.potT)|0,rT:Math.max(0,META.rushT)|0,ch:META.charm,bi:META.inv,dl:META.dLast,sk:META.streak,pt:META.pt|0,pc:META.ptC,pd:META.ptDay,cd:META.codes,ps:META.pass,st:META.starter,gf:META.gildOff,vd:META.vipDay,pl:META.played|0,od:META.offD,on:META.offN,ox:META.offX};}
 function metaLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');}catch(_){ }const m=d&&d.meta;
   if(!m){if(d&&d.base&&d.base.built&&(d.base.plots||[]).some(v=>v>=0)){META.tutDone=true;META.tut=TUT.length;}IDX=null;META.title=idxCalc().ti;return;}
   const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});
   for(const n in m.mu||{})if(n in at)invMu[at[n]]=(m.mu[n]||[]).map(v=>Math.max(0,v|0)).slice(0,MUT.length);for(const n in m.fm||{})if(n in at)foundMu[at[n]]=m.fm[n]|0;
   (m.pm||[]).forEach((v,i)=>{if(i<PLOT_N&&plotSp[i]>=0&&MUT[v|0])plotMu[i]=v|0;});
-  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';META.gems=Math.max(0,m.gm|0);META.reb=Math.min(18,Math.max(0,m.rb|0));META.potT=m.pT|0;META.rushT=m.rT|0;META.charm=Math.max(0,m.ch|0);META.inv={pot:(m.bi&&m.bi.pot)|0,rush:(m.bi&&m.bi.rush)|0};META.dLast=m.dl|0;META.streak=m.sk|0;META.pt=m.pt|0;META.ptC=m.pc|0;META.ptDay=m.pd|0;META.codes=m.cd||{};muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
+  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';META.gems=Math.max(0,m.gm|0);META.reb=Math.min(18,Math.max(0,m.rb|0));META.potT=m.pT|0;META.rushT=m.rT|0;META.charm=Math.max(0,m.ch|0);META.inv={pot:(m.bi&&m.bi.pot)|0,rush:(m.bi&&m.bi.rush)|0};META.dLast=m.dl|0;META.streak=m.sk|0;META.pt=m.pt|0;META.ptC=m.pc|0;META.ptDay=m.pd|0;META.codes=m.cd||{};META.pass={};for(const I of STORE)if(I.g==='pass'&&m.ps&&m.ps[I.k])META.pass[I.k]=1;META.starter=m.st|0;META.gildOff=m.gf|0;META.vipDay=m.vd|0;META.played=m.pl|0;META.offD=m.od|0;META.offN=m.on|0;META.offX=m.ox||{};muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}

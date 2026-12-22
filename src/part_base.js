@@ -10,7 +10,7 @@ const PLANT_N=12,PLOT_N=12,plotSp=new Array(PLOT_N).fill(-1),plotT=new Array(PLO
 const growth=i=>Math.min(1,(Date.now()-plotT[i])/GROW_MS);let held=-1,holdT=0,bDirty=true,incomeT=0,hShown=false,tapT=0;
 // the zoo holds only what you gather: 12 plant beds (plants and fish) and the animal pasture. No tree grove.
 for(let r=0;r<3;r++)for(let c=0;c<4;c++)BASE.plots.push({x:BASE.x-50+c*12,z:BASE.z-21+r*15,tree:false});
-const bLayer=DynLayer({wood:1900,slab:100,thatch:24,rock:700,stem:2000,box:1100,cyl:1300,sph:1500,cone:1500,card:1300,strip:600,gcard:400,glow:520,aura:1500});
+const bLayer=DynLayer({wood:1900,slab:100,thatch:24,rock:700,stem:2000,box:2200,cyl:1300,sph:1500,cone:1500,card:1300,strip:600,gcard:400,glow:520,aura:1500});
 const hLayer=DynLayer({box:60,cyl:400,sph:500,cone:300,stem:60,rock:40,card:160,strip:300,gcard:200,glow:120,aura:8});
 thatchMat.side=THREE.DoubleSide;
 
@@ -104,10 +104,11 @@ function zooK(s){const e=plantExt(s);return Math.max(1.2,Math.min(6,6.4/e.t,3.9/
 const PEXT={};function plantExt(i){if(!PEXT[i]){let r=0.3,t=0.3;SPECIES[i].draw((kind,x,y,z,sx,sy,sz)=>{r=Math.max(r,Math.hypot(x,z)+Math.max(sx,sz)*0.5);t=Math.max(t,y+sy*0.8);},0,0,0,mulberry32(5));PEXT[i]={r,t};}return PEXT[i];}
 function drawScaled(put,sp,ax,ay,az,k,seed){sp.draw((kind,x,y,z,sx,sy,sz,...r)=>put(kind,ax+(x-ax)*k,ay+(y-ay)*k,az+(z-az)*k,sx*k,sy*k,sz*k,...r),ax,ay,az,mulberry32(seed));}
 const backOut=x=>{x=x<0?0:x>1?1:x;const c=1.70158;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
+const GILD={0xe0ad6c:0xffd640,0xc48a4e:0xe8ab1c,0xe3d2a2:0xf3efe6};
 function bRebuild(){const B=BASE,p=bLayer.put,g=B.g;bLayer.begin();
   if(!B.built&&B.t<0){if(ZP.on)zooGhost(p);}
   else{const prog=B.built?9:B.t*1.25;
-    for(const a of BP.parts){let k=1;if(prog<2){k=backOut((prog-a[0])/0.2);if(k<=0.001)continue;}p(a[1],a[2],a[3],a[4],a[5]*k,a[6]*k,a[7]*k,a[8],a[9],a[10],a[11],a[12],a[13]);}
+    const gl=passOn('gild')&&!META.gildOff;for(const a of BP.parts){let k=1;if(prog<2){k=backOut((prog-a[0])/0.2);if(k<=0.001)continue;}const G=gl&&GILD[a[8]];p(G?'box':a[1],a[2],a[3],a[4],a[5]*k,a[6]*k,a[7]*k,G||a[8],a[9],a[10],a[11],G?1.12:a[12],G?undefined:a[13]);}
     if(!B.built){const q=mulberry32(11);for(let i=0;i<120;i++)p('aura',B.x+(q()-0.5)*B.ZW*2.1,g+q()*8,B.z+(q()-0.5)*B.ZD*2.1,1+q()*0.8,9+q()*10,3,i%3?0xffe9a8:0xffffff);p('aura',B.x,g+0.5,B.z,180,1,4,0xffcf5a);}
     else for(let i=0;i<PLOT_N;i++){const s=plotSp[i],pl=B.plots[i];if(s<0&&!plotOpen(i)){const y=pl.tree?g+0.8:g+1.1;if(pl.tree){p('cyl',pl.x,y,pl.z,3.5,0.25,3.5,0x4a3a2a);}else{for(let k=0;k<4;k++)p('wood',pl.x,y,pl.z-2.4+k*1.6,10,0.28,1.4,k%2?0x6a4a2c:0x5a3e24);}
         p('aura',pl.x,y+0.2,pl.z,pl.tree?7:9,1,4,0xffc83a);continue;}
@@ -231,9 +232,9 @@ function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const 
   toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':mutSpan(mu)+sp.nm+' placed · <span class="r'+sp.rar+'">+'+fmtN(sp.val*MUL(mu))+' / 5s</span>','good');eqRender();saveGame();}
 function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;muGive(s,plotMu[bi]|0);plotMu[bi]=0;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
 // while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
-function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
-  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
-function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return Math.round(sum*rebMul());}
+function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const gone=Math.max(0,(Date.now()-lastSeen)/1000),away=Math.min(offCap(),gone);if(away<30)return;const earn=Math.floor(away*incomeRate()/5/offDiv());if(earn<=0)return;if(!passOn('rest')&&gone>3600)offAway={got:earn,would:Math.floor(Math.min(86400,gone)*incomeRate()/5/2)};coins+=earn;saveGame();
+  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=offCap()?' · '+offCap()/3600+' h max':''),'good'),1500);}
+function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return Math.round(sum*rebMul()*passMul());}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
 const holdU=()=>held>=0?holdT*holdT*(3-2*holdT):ZP.on&&!P.dead?1:0;
@@ -251,7 +252,7 @@ const popsEl=document.getElementById('pops'),tv=new THREE.Vector3();
 function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate()*evInc();if(!sum)return;coins+=sum;saveGame();
   if(!show||document.hidden||Math.hypot(P.x-BASE.x,P.z-BASE.z)>200)return;sfx('coin');
   for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const pl=BASE.plots[i];tv.set(pl.x,BASE.g+5,pl.z).project(camera);if(tv.z>1||Math.abs(tv.x)>1.05||Math.abs(tv.y)>1.05)continue;
-    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(Math.round(plotVal(i)*evInc()*rebMul()));popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
+    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(Math.round(plotVal(i)*evInc()*rebMul()*passMul()));popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
 
 /* a label that floats over the plot (before building) or over the arch (after) */
 const wtag=document.getElementById('wtag');let wtagKey='';

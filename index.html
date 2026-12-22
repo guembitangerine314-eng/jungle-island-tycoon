@@ -4296,11 +4296,11 @@ const HOME_CD=360;let homeReady=0;
 const homeBtn=document.createElement('button');homeBtn.id='btnHome';homeBtn.className='hudB';homeBtn.innerHTML=ic('home',32)+'<span>Home</span><kbd></kbd><i></i><em></em>';skBar.parentNode.insertBefore(homeBtn,skBar);
 homeBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();goHome();});
 function goHome(){if(P.dead||eqOpen||bagOpen||mapOpen||pfBusy)return;if(!BASE.built||ZP.on){toast('Build your zoo first, then you can return to it');return;}
-  if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));return;}homeReady=time+HOME_CD;
+  if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));offerTry('fast','Return home every 60 seconds instead of every 6 minutes.');return;}homeReady=time+homeCd();
   const C=0x8dffb0,W=0xffffff,x0=P.x,z0=P.z,y0=gY(x0,z0);fxRing(x0,y0+0.4,z0,1,12,0.5,C,W,1.2);skE(0.6,u=>SR(10,x0,y0,z0,5*(1-u),60,C,W,1.2,14,8,1,1-u));
   teleport(BASE.x,BASE.z+BASE.ZD+10);P.face=Math.PI;held=-1;sfx('reveal',4);skFlash('#c8ffd8',0.45,500);
   const y1=gY(P.x,P.z);fxRing(P.x,y1+0.4,P.z,12,1,0.5,C,W,1.2);fxSparks(P.x,y1+0.5,P.z,16,4,10,0.9,C,W);skE(0.8,u=>SR(10,P.x,y1,P.z,5*(1-u),60,C,W,1.2,14,8,1,1-u));toast('Welcome home','good');}
-let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/HOME_CD*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
+let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/homeCd()*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
   if(k===homeKey)return;homeKey=k;homeBtn.children[2].textContent=keyName(KB.home);homeBtn.style.setProperty('--cd',cd);homeBtn.children[4].textContent=tx;homeBtn.classList.toggle('cd',!!tx);homeBtn.classList.toggle('off',!BASE.built);}
 /* =====================================================================
    the player's zoo. Built once on the cleared ground inland of the camp. Inside its walls: the plant deck
@@ -4314,7 +4314,7 @@ const PLANT_N=12,PLOT_N=12,plotSp=new Array(PLOT_N).fill(-1),plotT=new Array(PLO
 const growth=i=>Math.min(1,(Date.now()-plotT[i])/GROW_MS);let held=-1,holdT=0,bDirty=true,incomeT=0,hShown=false,tapT=0;
 // the zoo holds only what you gather: 12 plant beds (plants and fish) and the animal pasture. No tree grove.
 for(let r=0;r<3;r++)for(let c=0;c<4;c++)BASE.plots.push({x:BASE.x-50+c*12,z:BASE.z-21+r*15,tree:false});
-const bLayer=DynLayer({wood:1900,slab:100,thatch:24,rock:700,stem:2000,box:1100,cyl:1300,sph:1500,cone:1500,card:1300,strip:600,gcard:400,glow:520,aura:1500});
+const bLayer=DynLayer({wood:1900,slab:100,thatch:24,rock:700,stem:2000,box:2200,cyl:1300,sph:1500,cone:1500,card:1300,strip:600,gcard:400,glow:520,aura:1500});
 const hLayer=DynLayer({box:60,cyl:400,sph:500,cone:300,stem:60,rock:40,card:160,strip:300,gcard:200,glow:120,aura:8});
 thatchMat.side=THREE.DoubleSide;
 
@@ -4408,10 +4408,11 @@ function zooK(s){const e=plantExt(s);return Math.max(1.2,Math.min(6,6.4/e.t,3.9/
 const PEXT={};function plantExt(i){if(!PEXT[i]){let r=0.3,t=0.3;SPECIES[i].draw((kind,x,y,z,sx,sy,sz)=>{r=Math.max(r,Math.hypot(x,z)+Math.max(sx,sz)*0.5);t=Math.max(t,y+sy*0.8);},0,0,0,mulberry32(5));PEXT[i]={r,t};}return PEXT[i];}
 function drawScaled(put,sp,ax,ay,az,k,seed){sp.draw((kind,x,y,z,sx,sy,sz,...r)=>put(kind,ax+(x-ax)*k,ay+(y-ay)*k,az+(z-az)*k,sx*k,sy*k,sz*k,...r),ax,ay,az,mulberry32(seed));}
 const backOut=x=>{x=x<0?0:x>1?1:x;const c=1.70158;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
+const GILD={0xe0ad6c:0xffd640,0xc48a4e:0xe8ab1c,0xe3d2a2:0xf3efe6};
 function bRebuild(){const B=BASE,p=bLayer.put,g=B.g;bLayer.begin();
   if(!B.built&&B.t<0){if(ZP.on)zooGhost(p);}
   else{const prog=B.built?9:B.t*1.25;
-    for(const a of BP.parts){let k=1;if(prog<2){k=backOut((prog-a[0])/0.2);if(k<=0.001)continue;}p(a[1],a[2],a[3],a[4],a[5]*k,a[6]*k,a[7]*k,a[8],a[9],a[10],a[11],a[12],a[13]);}
+    const gl=passOn('gild')&&!META.gildOff;for(const a of BP.parts){let k=1;if(prog<2){k=backOut((prog-a[0])/0.2);if(k<=0.001)continue;}const G=gl&&GILD[a[8]];p(G?'box':a[1],a[2],a[3],a[4],a[5]*k,a[6]*k,a[7]*k,G||a[8],a[9],a[10],a[11],G?1.12:a[12],G?undefined:a[13]);}
     if(!B.built){const q=mulberry32(11);for(let i=0;i<120;i++)p('aura',B.x+(q()-0.5)*B.ZW*2.1,g+q()*8,B.z+(q()-0.5)*B.ZD*2.1,1+q()*0.8,9+q()*10,3,i%3?0xffe9a8:0xffffff);p('aura',B.x,g+0.5,B.z,180,1,4,0xffcf5a);}
     else for(let i=0;i<PLOT_N;i++){const s=plotSp[i],pl=B.plots[i];if(s<0&&!plotOpen(i)){const y=pl.tree?g+0.8:g+1.1;if(pl.tree){p('cyl',pl.x,y,pl.z,3.5,0.25,3.5,0x4a3a2a);}else{for(let k=0;k<4;k++)p('wood',pl.x,y,pl.z-2.4+k*1.6,10,0.28,1.4,k%2?0x6a4a2c:0x5a3e24);}
         p('aura',pl.x,y+0.2,pl.z,pl.tree?7:9,1,4,0xffc83a);continue;}
@@ -4535,9 +4536,9 @@ function placePlant(bi){if(held<0||plotSp[bi]>=0||(inv[held]|0)<=0)return;const 
   toast(sp.sapling?'Sapling planted. It takes about 3 minutes to grow.':mutSpan(mu)+sp.nm+' placed · <span class="r'+sp.rar+'">+'+fmtN(sp.val*MUL(mu))+' / 5s</span>','good');eqRender();saveGame();}
 function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;muGive(s,plotMu[bi]|0);plotMu[bi]=0;inv[s]=(inv[s]|0)+1;held=s;holdT=0;bDirty=true;sfx('lift');eqRender();saveGame();}
 // while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
-function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
-  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
-function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return Math.round(sum*rebMul());}
+function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const gone=Math.max(0,(Date.now()-lastSeen)/1000),away=Math.min(offCap(),gone);if(away<30)return;const earn=Math.floor(away*incomeRate()/5/offDiv());if(earn<=0)return;if(!passOn('rest')&&gone>3600)offAway={got:earn,would:Math.floor(Math.min(86400,gone)*incomeRate()/5/2)};coins+=earn;saveGame();
+  const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=offCap()?' · '+offCap()/3600+' h max':''),'good'),1500);}
+function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return Math.round(sum*rebMul()*passMul());}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
 const holdU=()=>held>=0?holdT*holdT*(3-2*holdT):ZP.on&&!P.dead?1:0;
@@ -4555,7 +4556,7 @@ const popsEl=document.getElementById('pops'),tv=new THREE.Vector3();
 function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate()*evInc();if(!sum)return;coins+=sum;saveGame();
   if(!show||document.hidden||Math.hypot(P.x-BASE.x,P.z-BASE.z)>200)return;sfx('coin');
   for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const pl=BASE.plots[i];tv.set(pl.x,BASE.g+5,pl.z).project(camera);if(tv.z>1||Math.abs(tv.x)>1.05||Math.abs(tv.y)>1.05)continue;
-    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(Math.round(plotVal(i)*evInc()*rebMul()));popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
+    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(Math.round(plotVal(i)*evInc()*rebMul()*passMul()));popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
 
 /* a label that floats over the plot (before building) or over the arch (after) */
 const wtag=document.getElementById('wtag');let wtagKey='';
@@ -4915,7 +4916,7 @@ const fmtN=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e
 
 /* ---------- what you carry, what stands on each bed, what you have ever found ---------- */
 const invMu={},plotMu=[],foundMu={};
-const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0,gems:0,reb:0,potT:0,rushT:0,charm:0,inv:{pot:0,rush:0},dLast:0,streak:0,pt:0,ptC:0,ptDay:0,codes:{}};
+const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0,gems:0,reb:0,potT:0,rushT:0,charm:0,inv:{pot:0,rush:0},dLast:0,streak:0,pt:0,ptC:0,ptDay:0,codes:{},pass:{},starter:0,gildOff:0,vipDay:0,played:0,offD:0,offN:0,offX:{}};
 const muCount=sp=>{const a=invMu[sp];let n=0;if(a)for(let m=1;m<MUT.length;m++)n+=a[m]|0;return n;};
 const muBest=sp=>{const a=invMu[sp];let b=0;if(a)for(let m=1;m<MUT.length;m++)if((a[m]|0)>0&&MUL(m)>MUL(b))b=m;return b;};
 function muGive(sp,m){if(!m)return;const a=invMu[sp]||(invMu[sp]=[]);a[m]=(a[m]|0)+1;}
@@ -4936,10 +4937,13 @@ function idxCalc(){const tot=[0,0,0,0,0,0,0,0],got=[0,0,0,0,0,0,0,0];let all=0,h
 const TITLES=[{nm:'Newcomer',f:0,luck:0},{nm:'Forager',f:0.02,luck:3},{nm:'Collector',f:0.06,luck:6},{nm:'Botanist',f:0.12,luck:10},{nm:'Naturalist',f:0.2,luck:15},
   {nm:'Explorer',f:0.32,luck:22},{nm:'Curator',f:0.48,luck:30},{nm:'Jungle Legend',f:0.68,luck:42},{nm:'Keeper of the Island',f:0.9,luck:60},{nm:'Living Index',f:1,luck:100}];
 const TIERLUCK=[2,4,6,10,15,20,30,50],TIERCOIN=[500,4000,20000,80000,300000,1200000,5000000,25000000];
-const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1)*(1+0.08*(META.reb|0))*(META.potT>0?2:1);
+const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1)*(1+0.08*(META.reb|0))*(META.potT>0?2:1)*(META.pass.luck?1.25:1);
 // tier of a plant that grows back: every tier above Common is `luck` times likelier (capped), an event can lift the top tiers further
-function tierRoll(){const L=Math.min(3,luckMul()),e=EV.cur,v=Math.random();let t=0,tail=1,prev=1;
-  for(let k=1;k<8;k++){tail-=TIERP[k-1];const b=Math.min(prev,tail*L*(e&&e.tb&&k>=e.minT?e.tb:1));if(v<b)t=k;else break;prev=b;}return t;}
+// chance of each tier: every tier above Common is multiplied by luck (at most x3), an event multiplies its own tiers again, Common gives way.
+// if that would pass 100%, the tiers the event does not lift give way next, so an event's multiplier is always the real one
+function oddsTier(L,e){L=Math.min(3,L);const p=[0];let up=0,lo=0;for(let k=1;k<8;k++){const b=e&&e.tb&&k>=e.minT;p[k]=TIERP[k]*L*(b?e.tb:1);if(b)up+=p[k];else lo+=p[k];}
+  if(up+lo>1){const f=Math.max(0,1-up)/lo;for(let k=1;k<8;k++)if(!(e&&e.tb&&k>=e.minT))p[k]*=f;lo*=f;}p[0]=Math.max(0,1-up-lo);return p;}
+function tierRoll(){const p=oddsTier(luckMul(),EV.cur);let v=Math.random();for(let k=7;k>0;k--){if(v<p[k])return k;v-=p[k];}return 0;}
 function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
   for(let m=1;m<MUT.length;m++){const M=MUT[m];let p;if(M.ev){if(!e||e.k!==M.ev)continue;p=1/M.n;}else p=(1/M.n)*(e&&e.mutK&&e.mutK[m]||1);
     if(Math.random()<Math.min(0.5,p*L)&&MUL(m)>MUL(best))best=m;}
@@ -4964,7 +4968,7 @@ function findShow(i,m,first,firstVar){const sp=SPECIES[i],N=oddsOf(sp.rar,m),col
   const val=sp.val*MUL(m);
   toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(first?' <i class="nw">New</i>':firstVar?' <i class="nw">New variant</i>':'')+(N>=10?'<br><small>1 in '+fmtN(N)+'</small>':''),first||firstVar||m?'good':'');
   if(N<100&&!(first&&META.g<=1))return;
-  feed(ic('star',16)+'<b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
+  feed(ic('star',16)+youTag()+' found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
   const cine=N>=1000||sp.rar>=5;bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc',col);
   document.getElementById('bfTier').innerHTML=m&&MUL(m)>=5?MUT[m].nm:RAR[sp.rar];document.getElementById('bfTier').className=m&&MUT[m].css.startsWith('var')?'r7':'';
   document.getElementById('bfName').innerHTML=nm+(m&&MUL(m)>=5?' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>':'');
@@ -5022,8 +5026,8 @@ function indexHead(){META.sawIdx=true;const X=idxCalc(),T=TITLES[X.ti],nx=TITLES
   return h+'</div>';}
 function varBadges(i){if(!isGath(SPECIES[i]))return'';const b=foundMu[i]|0;let h='<div class="vr">';for(let m=1;m<MUT.length;m++)h+='<i class="'+(b>>m&1?'on':'')+'" style="--c:'+(MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css)+'">'+MUT[m].nm+' ×'+MUT[m].mul+'</i>';return h+'</div>';}
 document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(!b)return;const r=+b.dataset.claim,X=idxCalc();if(META.claim[r]||X.got[r]<X.tot[r])return;
-  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found<br><small>+'+fmtN(TIERCOIN[r])+' '+COIN+' and +'+TIERLUCK[r]+'% luck forever</small>','good');feed(ic('book',16)+'<b>You</b> completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
-function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+'<b>You</b> earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
+  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found<br><small>+'+fmtN(TIERCOIN[r])+' '+COIN+' and +'+TIERLUCK[r]+'% luck forever</small>','good');feed(ic('book',16)+youTag()+' completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
+function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+youTag()+' earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
 
 /* ---------- the first minutes: one step at a time, with an arrow ---------- */
 const TUT=[
@@ -5050,18 +5054,18 @@ function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHo
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
-  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title,gm:META.gems,rb:META.reb,pT:Math.max(0,META.potT)|0,rT:Math.max(0,META.rushT)|0,ch:META.charm,bi:META.inv,dl:META.dLast,sk:META.streak,pt:META.pt|0,pc:META.ptC,pd:META.ptDay,cd:META.codes};}
+  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title,gm:META.gems,rb:META.reb,pT:Math.max(0,META.potT)|0,rT:Math.max(0,META.rushT)|0,ch:META.charm,bi:META.inv,dl:META.dLast,sk:META.streak,pt:META.pt|0,pc:META.ptC,pd:META.ptDay,cd:META.codes,ps:META.pass,st:META.starter,gf:META.gildOff,vd:META.vipDay,pl:META.played|0,od:META.offD,on:META.offN,ox:META.offX};}
 function metaLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');}catch(_){ }const m=d&&d.meta;
   if(!m){if(d&&d.base&&d.base.built&&(d.base.plots||[]).some(v=>v>=0)){META.tutDone=true;META.tut=TUT.length;}IDX=null;META.title=idxCalc().ti;return;}
   const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});
   for(const n in m.mu||{})if(n in at)invMu[at[n]]=(m.mu[n]||[]).map(v=>Math.max(0,v|0)).slice(0,MUT.length);for(const n in m.fm||{})if(n in at)foundMu[at[n]]=m.fm[n]|0;
   (m.pm||[]).forEach((v,i)=>{if(i<PLOT_N&&plotSp[i]>=0&&MUT[v|0])plotMu[i]=v|0;});
-  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';META.gems=Math.max(0,m.gm|0);META.reb=Math.min(18,Math.max(0,m.rb|0));META.potT=m.pT|0;META.rushT=m.rT|0;META.charm=Math.max(0,m.ch|0);META.inv={pot:(m.bi&&m.bi.pot)|0,rush:(m.bi&&m.bi.rush)|0};META.dLast=m.dl|0;META.streak=m.sk|0;META.pt=m.pt|0;META.ptC=m.pc|0;META.ptDay=m.pd|0;META.codes=m.cd||{};muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
+  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';META.gems=Math.max(0,m.gm|0);META.reb=Math.min(18,Math.max(0,m.rb|0));META.potT=m.pT|0;META.rushT=m.rT|0;META.charm=Math.max(0,m.ch|0);META.inv={pot:(m.bi&&m.bi.pot)|0,rush:(m.bi&&m.bi.rush)|0};META.dLast=m.dl|0;META.streak=m.sk|0;META.pt=m.pt|0;META.ptC=m.pc|0;META.ptDay=m.pd|0;META.codes=m.cd||{};META.pass={};for(const I of STORE)if(I.g==='pass'&&m.ps&&m.ps[I.k])META.pass[I.k]=1;META.starter=m.st|0;META.gildOff=m.gf|0;META.vipDay=m.vd|0;META.played=m.pl|0;META.offD=m.od|0;META.offN=m.on|0;META.offX=m.ox||{};muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
 
 /* =====================================================================
    REWARDS: the reasons to come back and to stay.
    daily streak, playtime ladder (the first 60 minutes of each day), rebirth, gems and boosts, codes.
-   Gems are the premium currency: earned here by playing; in the Roblox build the same store is where Robux go.
+   Gems are earned by playing and are never sold: see part_store.js for why.
    ===================================================================== */
 const GEM=ic('gem',16);
 const REB_MAX=18,rebNeed=r=>Math.round(25000*Math.pow(2.6,r)/1000)*1000,rebMul=()=>1+0.5*(META.reb|0);
@@ -5095,8 +5099,8 @@ function rwReady(){const d=dayNow(),a=[META.dLast!==d?1:0,0,0,0];for(let i=0;i<P
 let rwDotKey='';
 function rwDot(){const a=rwReady(),n=a[0]+a[1]+a[2],k=a.join();if(k===rwDotKey)return;rwDotKey=k;rwBtn.classList.toggle('dot',n>0);rwBtn.lastChild.textContent=n||'';if(rwOpen)rwRender();}
 function rwToggle(on){rwOpen=on===undefined?!rwOpen:on;rwEl.classList.toggle('open',rwOpen);if(rwOpen){if(document.pointerLockElement)document.exitPointerLock();keysClear();rwRender();sfx('ui');}}
-function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getElementById('rwBal').innerHTML=GEM+fmtN(META.gems);
-  document.getElementById('rwTabs').innerHTML=['Daily','Playtime','Rebirth','Boosts'].map((n,i)=>'<button data-t="'+i+'" aria-selected="'+(i===rwTab)+'"'+(a[i]?' class="dot"':'')+'>'+n+'</button>').join('');
+function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getElementById('rwBal').innerHTML=GEM+fmtN(META.gems);document.querySelector('#rwTop h2').textContent=rwTab===4?'Store':'Rewards';
+  document.getElementById('rwTabs').innerHTML=['Daily','Playtime','Rebirth','Boosts','Store'].map((n,i)=>'<button data-t="'+i+'" aria-selected="'+(i===rwTab)+'"'+(a[i]?' class="dot"':'')+'>'+n+'</button>').join('');
   const rIc=r=>ic(r.charm?'spark':r.pot?'clover':r.rush?'bag':r.g?'gem':'coin',38);let h='';
   if(rwTab===0){const can=META.dLast!==d,st=can&&META.dLast===d-1?META.streak:can?0:META.streak-1,pos=((st%7)+7)%7;
     h='<h3>Day '+(can?st+1:META.streak)+' of your streak</h3><p>Come back every day. Miss a day and the streak starts over.</p><div class="rwGrid">';
@@ -5111,6 +5115,7 @@ function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getE
       '<div class="rwBar"><u style="width:'+Math.min(100,coins/need*100).toFixed(1)+'%"></u><span>'+fmtN(Math.floor(coins))+' of '+fmtN(need)+'</span></div>'+
       '<ul class="rwList"><li class="lose">You give up all your coins and your Attack, Health, Defense, Speed and Luck levels.</li><li>You keep the income boost forever, even while offline, and get '+(20+10*r)+' '+GEM+'.</li></ul>'+
       '<button class="jb gold big" data-reb="1"'+(ok?'':' disabled')+'>'+(ok?'Rebirth now':'Need '+fmtN(need-Math.floor(coins))+' more coins')+'</button>');}
+  else if(rwTab===4)h=storeHtml();
   else{h='<h3>Boosts</h3><p>Earn gems from daily rewards, playtime, rebirths and codes.</p>';
     for(const B of BOOSTS){const have=B.k==='charm'?META.charm:META.inv[B.k]|0;
       h+='<div class="rwRow"><div class="tile">'+ic(B.ic,36)+'</div><div><strong>'+B.nm+(have?' <em>'+have+(B.k==='charm'?' ready':' owned')+'</em>':'')+'</strong><span>'+B.d+'</span></div><div class="btns">'+(have&&B.k!=='charm'?'<button class="jb sm" data-use="'+B.k+'">Use</button>':'')+'<button class="jb blue sm" data-buy="'+B.k+'"'+(META.gems>=B.cost?'':' disabled')+'>'+GEM+B.cost+'</button></div></div>';}}
@@ -5120,7 +5125,7 @@ function codeTry(){const inp=document.getElementById('rwCodeIn');if(!inp)return;
 function rebirth(){const r=META.reb|0;if(r>=REB_MAX||coins<rebNeed(r))return;coins=0;for(const q of STATS)SHOP.up[q.k]=0;META.reb=r+1;META.gems+=20+10*r;P.hp=Math.min(P.hp,100);eqApply();IDX=null;
   sfx('reveal',9);camShake=0.6;slowT=1.2;rwToggle(false);bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc','#ffcf5a');
   document.getElementById('bfTier').textContent='Rebirth '+META.reb;document.getElementById('bfTier').className='';document.getElementById('bfName').textContent='Zoo income ×'+rebMul().toFixed(1)+' forever';document.getElementById('bfOdds').innerHTML='<small>+8% luck and '+(20+10*r)+' gems</small>';document.getElementById('bfNew').style.display='none';
-  bigEl.classList.add('on','cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),3400);feed(ic('rebirth',16)+'<b>You</b> reached <b style="color:#ffcf5a">Rebirth '+META.reb+'</b>','#ffcf5a');saveGame();}
+  bigEl.classList.add('on','cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),3400);feed(ic('rebirth',16)+youTag()+' reached <b style="color:#ffcf5a">Rebirth '+META.reb+'</b>','#ffcf5a');saveGame();}
 rwBtn.addEventListener('click',()=>rwToggle());document.getElementById('rwX').addEventListener('click',()=>rwToggle(false));rwEl.addEventListener('pointerdown',e=>{if(e.target===rwEl)rwToggle(false);});
 rwEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
   if(D.t!==undefined){rwTab=+D.t;sfx('ui');rwRender();}
@@ -5132,10 +5137,127 @@ rwEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
   else if(D.buy){const B=BOOSTS.find(b=>b.k===D.buy);if(!B||META.gems<B.cost){sfx('no');return;}META.gems-=B.cost;if(B.k==='charm'||B.k==='totem')boostUse(B.k);else{META.inv[B.k]=(META.inv[B.k]|0)+1;toast(B.nm+' added<br><small>Press Use when you want it</small>','good');sfx('buy');}saveGame();rwRender();}});
 addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&!bagOpen&&!eqOpen&&!mapOpen)rwToggle();else if(e.code==='Escape'&&rwOpen)rwToggle(false);});
 let rwT=0,boostKey='';
-function rwTick(dt){const d=dayNow();if(META.ptDay!==d){META.ptDay=d;META.pt=0;META.ptC=0;}META.pt+=dt;if(META.potT>0)META.potT-=dt;if(META.rushT>0)META.rushT-=dt;
-  rwT-=dt;if(rwT>0)return;rwT=0.5;rwDot();const f=s=>(s/60|0)+':'+('0'+Math.floor(s%60)).slice(-2);let h='';
+function rwTick(dt){const d=dayNow();if(META.ptDay!==d){META.ptDay=d;META.pt=0;META.ptC=0;}META.pt+=dt;storeTick(dt);if(META.potT>0)META.potT-=dt;if(META.rushT>0)META.rushT-=dt;
+  rwT-=dt;if(rwT>0)return;rwT=0.5;rwDot();vipDaily();const f=s=>(s/60|0)+':'+('0'+Math.floor(s%60)).slice(-2);let h='';
   if(META.potT>0)h+='<span>'+ic('clover',16)+'Luck ×2<b>'+f(META.potT)+'</b></span>';if(META.rushT>0)h+='<span>'+ic('bag',16)+'Income ×2<b>'+f(META.rushT)+'</b></span>';if(META.charm>0)h+='<span>'+ic('spark',16)+'Golden Charm'+(META.charm>1?'<b>×'+META.charm+'</b>':'')+'</span>';if(META.reb>0)h+='<span>'+ic('rebirth',16)+'Rebirth '+META.reb+'</span>';
   if(h!==boostKey){boostKey=h;boostEl.innerHTML=h;}}
+
+/* =====================================================================
+   STORE: what Robux buys, and what it never buys.
+   Coins and gems are not sold for Robux. Coins open weapon boxes and gems buy luck, so selling either would turn all of
+   that into paid random items. Robux only buys things whose result is known before you pay.
+   Items marked rng change odds (Roblox counts luck boosts as paid random items): they show the full odds, before and after,
+   and disappear for players whose region or age does not allow them (PolicyService in the Roblox build).
+   Nothing here can be paid for: on this page only the owner can press buy, as a free test.
+   ===================================================================== */
+const STORE=[
+  {k:'starter',g:'once',nm:'Explorer Pack',ic:'gift',r:49,d:'Telescope +1 level, 3 Coin Rushes and 3 Gold Gels. One per player.'},
+  {k:'fast',g:'pass',nm:'Fast Travel',ic:'home',r:79,d:'Return home every 60 seconds instead of every 6 minutes'},
+  {k:'rest',g:'pass',nm:'Night Shift',ic:'moon',r:149,d:'While you are away the zoo earns 1/2 instead of 1/3, for up to 24 hours instead of 12'},
+  {k:'gild',g:'pass',nm:'Gilded Zoo',ic:'star',r:149,d:'Gold fence and marble paths. Looks only, switch it on and off whenever you like'},
+  {k:'luck',g:'pass',nm:'Lucky Explorer',ic:'clover',r:249,rng:1,d:'Luck ×1.25, on top of all your other luck'},
+  {k:'vip',g:'pass',nm:'VIP',ic:'medal',r:299,d:'Zoo income +20%, a free Coin Rush every day and a gold VIP tag by your name'},
+  {k:'dbl',g:'pass',nm:'Double Income',ic:'coin',r:399,d:'Zoo income ×2, online and offline'},
+  {k:'rush1',g:'use',nm:'Coin Rush',ic:'bag',r:25,d:'Zoo income ×2 for 10 minutes. Start it when you want'},
+  {k:'rush6',g:'use',nm:'6 Coin Rushes',ic:'bag',r:99,d:'An hour of double income, in 10-minute pieces'},
+  {k:'pot1',g:'use',nm:'Luck Potion',ic:'clover',r:35,rng:1,d:'Luck ×2 for 10 minutes. Start it when you want'},
+  {k:'pot6',g:'use',nm:'6 Luck Potions',ic:'clover',r:149,rng:1,d:'An hour of double luck, in 10-minute pieces'},
+  {k:'ev_golden',g:'ev',nm:'Golden Hour',ic:'sun',r:79,rng:1},{k:'ev_monsoon',g:'ev',nm:'Monsoon',ic:'rain',r:79,rng:1},
+  {k:'ev_blood',g:'ev',nm:'Blood Moon',ic:'moon',r:129,rng:1},{k:'ev_star',g:'ev',nm:'Starfall',ic:'comet',r:199,rng:1}];
+const STG=[['once','Start here'],['pass','Yours forever'],['use','Boosts'],['ev','Start an event for the whole server']];
+const passOn=k=>!!META.pass[k],passMul=()=>(passOn('dbl')?2:1)*(passOn('vip')?1.2:1);
+const homeCd=()=>passOn('fast')?60:HOME_CD,offCap=()=>passOn('rest')?86400:43200,offDiv=()=>passOn('rest')?2:3;
+const youTag=()=>'<b>You</b>'+(passOn('vip')?' <i class="vipT">VIP</i>':'');
+const canTest=()=>!!SHOP.admin;let rngBlock=false;   // rngBlock stands in for PolicyService: ArePaidRandomItemsRestricted
+const stOwned=I=>I.g==='pass'?passOn(I.k):I.k==='starter'?!!META.starter:false;
+
+/* ---------- odds: worked out from the same numbers the game rolls with ---------- */
+function oddsMut(L,e){const out=new Array(MUT.length).fill(0);let none=1;
+  for(const m of MUT.map((_,i)=>i).slice(1).sort((a,b)=>MUL(b)-MUL(a))){const M=MUT[m];if(M.ev&&(!e||e.k!==M.ev))continue;const p=Math.min(0.5,(M.ev?1/M.n:1/M.n*(e&&e.mutK&&e.mutK[m]||1))*L);out[m]=none*p;none*=1-p;}
+  out[0]=none;return out;}
+const pctF=p=>p<=0?'0%':(+(p*100).toPrecision(5))+'%';
+function oddsHtml(I){const cur=EV.cur,base=luckMul(),bare=base/(cur&&cur.luck||1);let L1=base,e1=cur,L0=base,note='';
+  if(I.k==='luck')L1=passOn('luck')?base:base*1.25;
+  else if(I.k.startsWith('pot')){L1=META.potT>0?base:base*2;if(META.potT>0)note='A potion is running now, so another one adds time, not more luck. ';}
+  else{e1=EVENTS[I.k.slice(3)];L1=bare*(e1.luck||1);L0=bare;note=e1.sure?'It also sprouts '+e1.sure+' guaranteed '+RAR[e1.minT]+' or rarer near you. ':'';}
+  const e0=I.g==='ev'?null:cur,t0=oddsTier(L0,e0),t1=oddsTier(L1,e1),m0=oddsMut(L0,e0),m1=oddsMut(L1,e1);
+  const row=(n,a,b)=>'<tr'+(b-a>1e-12?' class="ch"':'')+'><td>'+n+'</td><td>'+pctF(a)+'</td><td>'+pctF(b)+'</td></tr>';
+  let h='<div class="odTabs"><table><caption>Variant on each gather</caption><tr><th></th><th>Now</th><th>With it</th></tr>'+row('No variant',m0[0],m1[0]);for(let m=1;m<MUT.length;m++)if(m0[m]||m1[m])h+=row(MUT[m].nm,m0[m],m1[m]);
+  h+='</table><table><caption>Plant that grows back</caption><tr><th></th><th>Now</th><th>With it</th></tr>';for(let r=0;r<8;r++)h+=row(RAR[r],t0[r],t1[r]);
+  return h+'</table></div><p class="odN">'+note+'Worked out for your luck right now, ×'+(+L0.toFixed(3))+' to ×'+(+L1.toFixed(3))+'. Plant odds stop improving at ×3 luck. Rounded, so a column may not add up to exactly 100%.</p>';}
+
+/* ---------- the tab ---------- */
+let stView=null;   // null = the list, {k,odds} = one item
+const stDesc=I=>I.d||(EVENTS[I.k.slice(3)].d+', for 4 minutes');
+function storeHtml(){const list=STORE.filter(I=>!(I.rng&&rngBlock));
+  if(stView){const I=STORE.find(x=>x.k===stView);if(I&&!(I.rng&&rngBlock)){const own=stOwned(I),busy=I.g==='ev'&&EV.cur;
+    return'<div class="stOne"><div class="tile big">'+ic(I.ic,56)+'</div><h3>'+I.nm+'</h3><p>'+stDesc(I)+'</p>'+(I.rng?oddsHtml(I):'')+
+      '<div class="stBtns"><button class="jb sm" data-stback="1">Back</button>'+(own?'<button class="jb rbx" disabled>You own this</button>':busy?'<button class="jb rbx" disabled>An event is already running</button>':canTest()?'<button class="jb rbx" data-stbuy="'+I.k+'">Test for '+I.r+' Robux</button>':'<button class="jb rbx" disabled>'+I.r+' Robux on Roblox</button>')+'</div>'+
+      '<p class="stFine">'+(canTest()?'Owner test. Nothing is charged.':'This is the preview version, so nothing can be bought here.')+'</p></div>';}stView=null;}
+  let h='<p>Everything in the game can be reached by playing. These save time or change how your zoo looks. Coins and gems are never sold.</p>';
+  for(const[g,t]of STG){const L=list.filter(I=>I.g===g&&!(g==='once'&&(META.starter||SHOP.scope>=10)));if(!L.length)continue;h+='<h4 class="stH">'+t+'</h4><div class="stG">';
+    for(const I of L){const own=stOwned(I);h+='<button class="stI2'+(own?' own':'')+'" data-stv="'+I.k+'"><span class="tile">'+ic(I.ic,34)+'</span><span class="tx"><strong>'+I.nm+'</strong><span>'+stDesc(I)+'</span></span><em>'+(own?'Owned':I.r+' Robux')+'</em></button>';}
+    h+='</div>';}
+  if(rngBlock)h+='<p class="stFine">Luck items and paid events are not available in your region. You can still earn Luck Potions and see every event by playing.</p>';
+  if(passOn('gild'))h+='<div class="stBtns l"><button class="jb sm" data-stgild="1">Gilded Zoo: '+(META.gildOff?'off':'on')+'</button></div>';
+  if(canTest())h+='<div class="stDev"><b>Owner tools</b><button class="jb sm" data-strng="1">Restricted region: '+(rngBlock?'on':'off')+'</button><button class="jb sm" data-stclr="1">Remove test passes</button></div>';
+  return h;}
+function storeGrant(k){const I=STORE.find(x=>x.k===k);if(!I||stOwned(I))return false;
+  if(I.g==='pass')META.pass[k]=1;
+  else if(k==='starter'){META.starter=1;SHOP.scope=Math.min(10,(SHOP.scope|0)+1);META.inv.rush+=3;SHOP.gel[0]+=3;}
+  else if(k==='rush1'||k==='rush6')META.inv.rush+=k==='rush6'?6:1;
+  else if(k==='pot1'||k==='pot6')META.inv.pot+=k==='pot6'?6:1;
+  else if(I.g==='ev'){if(EV.cur)return false;evStart(k.slice(3));feed(ic(I.ic,16)+youTag()+' started '+I.nm+' for everyone',EV.cur.c);}
+  if(k==='gild'){META.gildOff=0;bDirty=true;}if(k==='vip')vipDaily();
+  return true;}
+function storeBuy(k){if(!canTest())return;const I=STORE.find(x=>x.k===k);if(!I||(I.rng&&rngBlock)||!storeGrant(k))return;
+  sfx('reveal',4);toast(I.nm+(I.g==='pass'?' is yours':I.g==='ev'?' started':' added')+'<br><small>'+(I.g==='use'?'Use it from Boosts':'Test purchase, nothing charged')+'</small>','good');stView=null;if(I.g==='ev')rwToggle(false);eqRender();hbKey='';saveGame();rwRender();}
+function vipDaily(){const d=dayNow();if(!passOn('vip')||META.vipDay===d)return;META.vipDay=d;META.inv.rush++;toast('VIP: today\'s free Coin Rush<br><small>Use it from Rewards, Boosts</small>','good');}
+rwEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
+  if(D.t!==undefined)stView=null;
+  else if(D.stv){stView=D.stv;sfx('ui');rwRender();rwBody.scrollTop=0;}
+  else if(D.stback){stView=null;sfx('ui');rwRender();}
+  else if(D.stbuy)storeBuy(D.stbuy);
+  else if(D.stgild){META.gildOff=META.gildOff?0:1;bDirty=true;sfx('ui');saveGame();rwRender();}
+  else if(D.strng){rngBlock=!rngBlock;sfx('ui');rwRender();}
+  else if(D.stclr){META.pass={};META.starter=0;META.gildOff=0;bDirty=true;sfx('ui');toast('Test passes removed');saveGame();rwRender();}},true);
+
+/* ---------- suggestions: a small card, only at the moment the item would have helped ----------
+   never in the first 10 minutes, at most one every 15 minutes and 2 a day, "No thanks" silences that item for a week,
+   never for luck items, never a countdown, never over the game. */
+const offEl=document.createElement('div');offEl.id='offer';document.body.appendChild(offEl);let offT=0,offLast=-1e9,offK=null;
+function offerTry(k,txt){const I=STORE.find(x=>x.k===k),d=dayNow();if(!I||I.rng||stOwned(I)||offK||!META.tutDone||META.played<600||time-offLast<900||rwOpen||bagOpen||eqOpen)return false;
+  if(META.offD!==d){META.offD=d;META.offN=0;}if(META.offN>=2||(META.offX[k]|0)>d)return false;
+  META.offN++;offLast=time;offK=k;offT=12;offEl.innerHTML='<div class="tile">'+ic(I.ic,30)+'</div><div><strong>'+I.nm+'</strong><span>'+txt+'</span></div><div class="ob"><button class="jb sm" data-o="1">See it</button><button class="no" data-o="0">No thanks</button></div>';offEl.classList.add('on');return true;}
+function offClose(){offK=null;offEl.classList.remove('on');}
+offEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!offK)return;const k=offK;offClose();if(b.dataset.o==='1'){rwTab=4;stView=k;rwToggle(true);}else{META.offX[k]=dayNow()+7;saveGame();}});
+let offAway=null;
+function storeTick(dt){META.played+=dt;if(offK){offT-=dt;if(offT<=0)offClose();}
+  if(offAway&&time>8){const a=offAway;offAway=null;offerTry('rest','Your zoo earned '+fmtN(a.got)+' coins while you were away. With this it would have been '+fmtN(a.would)+'.');}}
+(function(){const st=document.createElement('style');st.textContent=`
+.jb.rbx{color:#16240f;text-shadow:none;background:linear-gradient(180deg,#ffffff 0%,#f0ead6 50%,#dfd6ba 51%,#cfc4a2 100%);box-shadow:inset 0 2px 0 #fff,0 4px 0 #6d6448,0 7px 10px rgba(0,0,0,.35)}
+.jb.rbx[disabled]{color:#c4cec7;background:linear-gradient(180deg,#56635a,#414b45);box-shadow:inset 0 2px 0 rgba(255,255,255,.12),0 4px 0 #1f2622}
+.vipT{font:400 11px var(--toon);font-style:normal;padding:0 6px 1px;border-radius:6px;background:#ffcb34;color:#3d2500}
+.stH{margin:14px 0 8px;font:400 17px var(--toon);color:#ffd866;letter-spacing:.2px}
+.stG{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.stI2{display:grid;grid-template-columns:auto 1fr;gap:2px 11px;align-items:start;text-align:left;padding:10px 11px 11px;border-radius:14px;border:2.5px solid #0b1a0f;background:linear-gradient(180deg,#235238,#173b27);box-shadow:inset 0 2px 0 rgba(255,255,255,.12),0 4px 0 #06140c;color:#e6f2e8;cursor:pointer;transition:transform .07s,box-shadow .07s,filter .12s}
+.stI2:hover{filter:brightness(1.08)}.stI2:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.12),0 1px 0 #06140c}.stI2:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tile{display:grid;place-items:center;border-radius:13px;border:2.5px solid #0b1a0f;background:#0f2a1b}.tile .ic{margin:0}
+.stI2 .tile{width:52px;height:52px;grid-row:1/3}.stI2 strong{display:block;font:400 17px var(--toon);color:#fff;letter-spacing:.2px}.stI2 .tx>span{display:block;font:600 13px/1.35 var(--ui);color:#a9bfae}
+.stI2 em{grid-column:2;justify-self:start;margin-top:5px;padding:2px 10px 3px;border-radius:9px;border:2px solid #0b1a0f;background:#f0ead6;color:#16240f;font:400 14px var(--toon);font-style:normal}
+.stI2.own em{background:#8be36a}
+.stOne{display:flex;flex-direction:column;align-items:center;text-align:center}.stOne .tile.big{width:88px;height:88px;border-radius:20px;margin-bottom:8px}.stOne>p{max-width:46ch}
+.stBtns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:6px 0 8px}#rwTop,#rwTabs{flex:none}.stOne .stBtns{position:sticky;bottom:-18px;width:100%;margin:6px 0 0;padding:14px 0 12px;background:linear-gradient(180deg,rgba(13,41,25,0),rgba(13,41,25,.96) 30%)}.stBtns.l{justify-content:flex-start;margin-top:14px}
+#rwBody .stFine{font-size:13px;margin:6px 0 0;color:#8fa697}
+.odTabs{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;text-align:left}.odTabs table{width:100%;border-collapse:collapse;font:600 13px var(--ui);font-variant-numeric:tabular-nums;align-self:start}
+.odTabs caption{text-align:left;font:400 15px var(--toon);color:#ffd866;padding-bottom:3px}.odTabs th{font:700 12px var(--ui);color:#8fa697;text-align:right;padding:2px 4px}.odTabs td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.1);text-align:right;color:#a9bfae}.odTabs td:first-child{text-align:left;color:#e6f2e8}.odTabs .ch td:last-child{color:#a8f08a;font-weight:800}
+#rwBody .odN{margin:9px 0 4px;font-size:12.5px;max-width:64ch}
+.stDev{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:12px;border-top:2px dashed rgba(255,255,255,.14)}.stDev b{font:400 15px var(--toon);color:#8fa697}
+#offer{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(104px + env(safe-area-inset-bottom));z-index:6;display:none;grid-template-columns:auto 1fr;gap:4px 11px;align-items:center;width:min(300px,64vw);padding:10px 12px 11px;border-radius:15px;border:2.5px solid #0b1a0f;background:linear-gradient(180deg,#235238,#173b27);box-shadow:inset 0 2px 0 rgba(255,255,255,.14),0 4px 0 #06140c,0 9px 14px rgba(0,0,0,.35);color:#e6f2e8}
+#offer.on{display:grid}#offer .tile{width:46px;height:46px}#offer strong{display:block;font:400 16px var(--toon);color:#fff}#offer span{display:block;font:600 13px/1.35 var(--ui);color:#b9cdbe}
+#offer .ob{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:4px}#offer .no{border:0;background:none;color:#b9cdbe;font:700 14px var(--ui);padding:7px 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+body.bagopen #offer{opacity:0;pointer-events:none}
+@media(max-width:560px){.stG,.odTabs{grid-template-columns:1fr}#rwTabs{overflow-x:auto}#rwTabs button{flex:1 0 auto;padding-left:9px;padding-right:9px}#offer{bottom:calc(150px + env(safe-area-inset-bottom))}}`;document.head.appendChild(st);})();
 
 /* =====================================================================
    One look for everything added on top of the island: carved, chunky, outlined.
@@ -6129,7 +6251,7 @@ await texReady();
   const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
   renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
-window.__island={rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
+window.__island={STORE,storeGrant,storeBuy,oddsTier,oddsMut,offerTry,passMul,stSet:k=>{stView=k;rwRender();},setAdmin:v=>{SHOP.admin=v;},SHOP,homeLeft:()=>homeReady-time,goHome,rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
 hbInit();applyCtrlMode();loadGame();metaLoad();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
 const ld=document.getElementById('loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),600);
 setTimeout(()=>{document.getElementById('help').style.opacity='0';},10000);

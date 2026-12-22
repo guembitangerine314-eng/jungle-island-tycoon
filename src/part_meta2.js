@@ -2,7 +2,7 @@
 /* =====================================================================
    REWARDS: the reasons to come back and to stay.
    daily streak, playtime ladder (the first 60 minutes of each day), rebirth, gems and boosts, codes.
-   Gems are the premium currency: earned here by playing; in the Roblox build the same store is where Robux go.
+   Gems are earned by playing and are never sold: see part_store.js for why.
    ===================================================================== */
 const GEM=ic('gem',16);
 const REB_MAX=18,rebNeed=r=>Math.round(25000*Math.pow(2.6,r)/1000)*1000,rebMul=()=>1+0.5*(META.reb|0);
@@ -36,8 +36,8 @@ function rwReady(){const d=dayNow(),a=[META.dLast!==d?1:0,0,0,0];for(let i=0;i<P
 let rwDotKey='';
 function rwDot(){const a=rwReady(),n=a[0]+a[1]+a[2],k=a.join();if(k===rwDotKey)return;rwDotKey=k;rwBtn.classList.toggle('dot',n>0);rwBtn.lastChild.textContent=n||'';if(rwOpen)rwRender();}
 function rwToggle(on){rwOpen=on===undefined?!rwOpen:on;rwEl.classList.toggle('open',rwOpen);if(rwOpen){if(document.pointerLockElement)document.exitPointerLock();keysClear();rwRender();sfx('ui');}}
-function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getElementById('rwBal').innerHTML=GEM+fmtN(META.gems);
-  document.getElementById('rwTabs').innerHTML=['Daily','Playtime','Rebirth','Boosts'].map((n,i)=>'<button data-t="'+i+'" aria-selected="'+(i===rwTab)+'"'+(a[i]?' class="dot"':'')+'>'+n+'</button>').join('');
+function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getElementById('rwBal').innerHTML=GEM+fmtN(META.gems);document.querySelector('#rwTop h2').textContent=rwTab===4?'Store':'Rewards';
+  document.getElementById('rwTabs').innerHTML=['Daily','Playtime','Rebirth','Boosts','Store'].map((n,i)=>'<button data-t="'+i+'" aria-selected="'+(i===rwTab)+'"'+(a[i]?' class="dot"':'')+'>'+n+'</button>').join('');
   const rIc=r=>ic(r.charm?'spark':r.pot?'clover':r.rush?'bag':r.g?'gem':'coin',38);let h='';
   if(rwTab===0){const can=META.dLast!==d,st=can&&META.dLast===d-1?META.streak:can?0:META.streak-1,pos=((st%7)+7)%7;
     h='<h3>Day '+(can?st+1:META.streak)+' of your streak</h3><p>Come back every day. Miss a day and the streak starts over.</p><div class="rwGrid">';
@@ -52,6 +52,7 @@ function rwRender(){if(!rwOpen)return;const a=rwReady(),d=dayNow();document.getE
       '<div class="rwBar"><u style="width:'+Math.min(100,coins/need*100).toFixed(1)+'%"></u><span>'+fmtN(Math.floor(coins))+' of '+fmtN(need)+'</span></div>'+
       '<ul class="rwList"><li class="lose">You give up all your coins and your Attack, Health, Defense, Speed and Luck levels.</li><li>You keep the income boost forever, even while offline, and get '+(20+10*r)+' '+GEM+'.</li></ul>'+
       '<button class="jb gold big" data-reb="1"'+(ok?'':' disabled')+'>'+(ok?'Rebirth now':'Need '+fmtN(need-Math.floor(coins))+' more coins')+'</button>');}
+  else if(rwTab===4)h=storeHtml();
   else{h='<h3>Boosts</h3><p>Earn gems from daily rewards, playtime, rebirths and codes.</p>';
     for(const B of BOOSTS){const have=B.k==='charm'?META.charm:META.inv[B.k]|0;
       h+='<div class="rwRow"><div class="tile">'+ic(B.ic,36)+'</div><div><strong>'+B.nm+(have?' <em>'+have+(B.k==='charm'?' ready':' owned')+'</em>':'')+'</strong><span>'+B.d+'</span></div><div class="btns">'+(have&&B.k!=='charm'?'<button class="jb sm" data-use="'+B.k+'">Use</button>':'')+'<button class="jb blue sm" data-buy="'+B.k+'"'+(META.gems>=B.cost?'':' disabled')+'>'+GEM+B.cost+'</button></div></div>';}}
@@ -61,7 +62,7 @@ function codeTry(){const inp=document.getElementById('rwCodeIn');if(!inp)return;
 function rebirth(){const r=META.reb|0;if(r>=REB_MAX||coins<rebNeed(r))return;coins=0;for(const q of STATS)SHOP.up[q.k]=0;META.reb=r+1;META.gems+=20+10*r;P.hp=Math.min(P.hp,100);eqApply();IDX=null;
   sfx('reveal',9);camShake=0.6;slowT=1.2;rwToggle(false);bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc','#ffcf5a');
   document.getElementById('bfTier').textContent='Rebirth '+META.reb;document.getElementById('bfTier').className='';document.getElementById('bfName').textContent='Zoo income ×'+rebMul().toFixed(1)+' forever';document.getElementById('bfOdds').innerHTML='<small>+8% luck and '+(20+10*r)+' gems</small>';document.getElementById('bfNew').style.display='none';
-  bigEl.classList.add('on','cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),3400);feed(ic('rebirth',16)+'<b>You</b> reached <b style="color:#ffcf5a">Rebirth '+META.reb+'</b>','#ffcf5a');saveGame();}
+  bigEl.classList.add('on','cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),3400);feed(ic('rebirth',16)+youTag()+' reached <b style="color:#ffcf5a">Rebirth '+META.reb+'</b>','#ffcf5a');saveGame();}
 rwBtn.addEventListener('click',()=>rwToggle());document.getElementById('rwX').addEventListener('click',()=>rwToggle(false));rwEl.addEventListener('pointerdown',e=>{if(e.target===rwEl)rwToggle(false);});
 rwEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
   if(D.t!==undefined){rwTab=+D.t;sfx('ui');rwRender();}
@@ -73,7 +74,7 @@ rwEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)retur
   else if(D.buy){const B=BOOSTS.find(b=>b.k===D.buy);if(!B||META.gems<B.cost){sfx('no');return;}META.gems-=B.cost;if(B.k==='charm'||B.k==='totem')boostUse(B.k);else{META.inv[B.k]=(META.inv[B.k]|0)+1;toast(B.nm+' added<br><small>Press Use when you want it</small>','good');sfx('buy');}saveGame();rwRender();}});
 addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&!bagOpen&&!eqOpen&&!mapOpen)rwToggle();else if(e.code==='Escape'&&rwOpen)rwToggle(false);});
 let rwT=0,boostKey='';
-function rwTick(dt){const d=dayNow();if(META.ptDay!==d){META.ptDay=d;META.pt=0;META.ptC=0;}META.pt+=dt;if(META.potT>0)META.potT-=dt;if(META.rushT>0)META.rushT-=dt;
-  rwT-=dt;if(rwT>0)return;rwT=0.5;rwDot();const f=s=>(s/60|0)+':'+('0'+Math.floor(s%60)).slice(-2);let h='';
+function rwTick(dt){const d=dayNow();if(META.ptDay!==d){META.ptDay=d;META.pt=0;META.ptC=0;}META.pt+=dt;storeTick(dt);if(META.potT>0)META.potT-=dt;if(META.rushT>0)META.rushT-=dt;
+  rwT-=dt;if(rwT>0)return;rwT=0.5;rwDot();vipDaily();const f=s=>(s/60|0)+':'+('0'+Math.floor(s%60)).slice(-2);let h='';
   if(META.potT>0)h+='<span>'+ic('clover',16)+'Luck ×2<b>'+f(META.potT)+'</b></span>';if(META.rushT>0)h+='<span>'+ic('bag',16)+'Income ×2<b>'+f(META.rushT)+'</b></span>';if(META.charm>0)h+='<span>'+ic('spark',16)+'Golden Charm'+(META.charm>1?'<b>×'+META.charm+'</b>':'')+'</span>';if(META.reb>0)h+='<span>'+ic('rebirth',16)+'Rebirth '+META.reb+'</span>';
   if(h!==boostKey){boostKey=h;boostEl.innerHTML=h;}}
