@@ -7,7 +7,7 @@
    ===================================================================== */
 const KDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',dive:'KeyZ',
   attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
-const KMOUSE={attack:'Left click',act:'Right click'};
+const KMOUSE={attack:'Left click',act:'Right click',lock:'Wheel click'};
 const KNAME={fwd:'Move forward',back:'Move back',left:'Move left',right:'Move right',jump:'Jump',run:'Run',dive:'Crouch · dive in water',
   attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
 const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','lock','view','map','bag','shop'];
@@ -70,7 +70,7 @@ ctrlBody.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.dataset.g!==undefined){equipTo(+t.dataset.g);hbOpenRow=-1;ctrlRender();if(bagOpen)bagRender();return;}
   if(t.dataset.kind!==undefined){const k=t.dataset.kind;if(!bestOf(k)){sfx('no');toast('You have no '+WT[k].nm.toLowerCase()+' yet · pull one in the Shop');return;}hbPutKind(hbOpenRow,k);hbOpenRow=-1;ctrlRender();if(bagOpen)bagRender();return;}
   if(t.dataset.item!==undefined){hbAssignItems(hbOpenRow);hbOpenRow=-1;ctrlRender();return;}});
-function ctrlOpen(){kbCapture=null;hbOpenRow=-1;ctrlRender();ctrlBox.classList.add('open');sfx('ui');}
+function ctrlOpen(){META.sawKeys=true;kbCapture=null;hbOpenRow=-1;ctrlRender();ctrlBox.classList.add('open');sfx('ui');}
 function ctrlClose(){kbCapture=null;ctrlBox.classList.remove('open');}
 document.getElementById('ctrlX').addEventListener('click',ctrlClose);ctrlBox.addEventListener('click',e=>{if(e.target===ctrlBox)ctrlClose();});
 ctrlBody.addEventListener('input',e=>{if(e.target.id!=='sensR')return;LOOK.sens=+e.target.value;document.getElementById('sensV').textContent=LOOK.sens.toFixed(2)+'×';lookSave();});

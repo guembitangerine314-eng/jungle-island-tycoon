@@ -51,7 +51,8 @@ const blob2=new THREE.Mesh(new THREE.CircleGeometry(1.7,16),new THREE.MeshBasicM
 
 const P={x:SITES.spawn.x,y:0,z:SITES.spawn.z,vy:0,face:Math.PI,onGround:true,swim:false,onPlat:false,phase:0,moving:0,hp:100,inv:0,kx:0,kz:0,poison:null,dead:false,deadT:0,lastHit:-99,swing:0,swingT:0.3,air:8,drown:0,under:false};
 P.y=getHeight(P.x,P.z)+1.1;
-let camYaw=Math.atan2(SITES.spawn.dx,SITES.spawn.dz),camPitch=0.3,camDist=24,fp=false;const camT=new THREE.Vector3(P.x,P.y+4.2,P.z);
+let camYaw=Math.atan2(SITES.spawn.dx,SITES.spawn.dz),camPitch=0.3,camDist=24,fp=false;const FP_AT=10;   // closer than this counts as first person
+const camT=new THREE.Vector3(P.x,P.y+4.2,P.z);
 P.face=camYaw+Math.PI;
 
 function groundAt(x,z,y){let g=getHeight(x,z);P._plat=false;
@@ -75,9 +76,9 @@ const keys={},stick={x:0,y:0,id:null};let jumpHeld=false,runToggle=false,diveHel
 const stickZone=document.getElementById('stickZone'),stickEl=document.getElementById('stick'),knobEl=document.getElementById('knob');
 const btnView=document.getElementById('btnView');
 // zoom: pulling all the way in snaps to first person, pushing out returns to third person
-function zoomBy(f){let d=Math.max(camDist,2.4)*f;if(d<3.4)d=f<1?0:3.5;camDist=Math.min(140,d);}
+function zoomBy(f){let d=Math.max(camDist,2.4)*f;if(d<FP_AT)d=f<1?0:FP_AT+0.2;camDist=Math.min(140,d);}
 let camEff=30;
-function setFP(on){if(on)camDist=0;else if(camDist<3.4)camDist=22;}
+function setFP(on){if(on)camDist=0;else if(camDist<FP_AT)camDist=22;}
 btnView.addEventListener('click',()=>setFP(!fp));
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code===KB.jump&&!e.repeat)P.jb=0.15;const a=KACT[e.code];if(e.code==='Space'||e.code.startsWith('Arrow')||a||Object.values(KB).includes(e.code))e.preventDefault();if(e.repeat&&a!=='attack')return;
   if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);if(a==='home')goHome();
@@ -115,8 +116,11 @@ const mLocked=()=>document.pointerLockElement===view,mFree=()=>LOOK.lock&&LOOK.f
 const uiOpen=()=>mapOpen||bagOpen||eqOpen||pfBusy||rwOpen||ctrlBox.classList.contains('open');
 function mLockTry(){if(!LOOK.lock||mLocked()||uiOpen()||LOOK.free)return;try{const r=view.requestPointerLock();if(r&&r.catch)r.catch(()=>{LOOK.free=true;view.classList.add('freelook');});}catch(_){LOOK.free=true;view.classList.add('freelook');}}
 function lockToggle(){if(LOOK.lock&&!mLocked()&&!LOOK.free){mLockTry();sfx('ui');return;}   // after Esc, L locks again instead of switching off
-  LOOK.lock=!LOOK.lock;if(LOOK.lock){LOOK.free=false;mLockTry();toast('Mouse lock on · move the mouse to look · '+keyName(KB.lock)+' to turn off','good');}
+  LOOK.lock=!LOOK.lock;if(LOOK.lock){LOOK.free=false;mLockTry();toast('Mouse lock on · move the mouse to look · '+keyName(KB.lock)+' or wheel click to turn off','good');}
   else{LOOK.free=false;if(mLocked())document.exitPointerLock();view.classList.remove('freelook');toast('Mouse lock off · drag to look');}sfx('ui');}
+// pressing the wheel (middle button) switches mouse lock on and off, wherever the pointer is, as long as no menu is open
+addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==1)return;e.preventDefault();e.stopImmediatePropagation();if(!uiOpen())lockToggle();},true);
+addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();},true);addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();},true);
 document.addEventListener('pointerlockerror',()=>{if(LOOK.lock){LOOK.free=true;view.classList.add('freelook');}});
 document.addEventListener('pointerlockchange',()=>{document.body.classList.toggle('locked',mLocked());});
 document.addEventListener('mousemove',e=>{if(mLocked()){lookBy(e.movementX,e.movementY);return;}if(mFree()&&(e.movementX||e.movementY)&&Math.abs(e.movementX)<200)lookBy(e.movementX,e.movementY);});
@@ -151,7 +155,7 @@ const cutV=new THREE.Vector3(),lookV=new THREE.Vector3(),RUN_SAFE=10,FALL_SAFE=2
 function fallHurt(drop,t){const dmg=Math.round((drop-FALL_SAFE)*1.1);if(dmg<1)return;P.hp-=dmg;P.lastHit=t;camShake=Math.max(camShake,Math.min(0.8,0.2+dmg/60));sfx('hit');toast('Fall damage · −'+dmg,'bad');if(P.hp<=0)die('You fell from too high');}
 function update(dt,t){
   U.time.value=t;
-  const wasFp=fp;fp=camDist<3.4;if(fp!==wasFp){btnView.setAttribute('aria-pressed',fp);btnView.textContent=fp?'3rd':'1st';if(!fp)camPitch=Math.max(-0.25,camPitch);}
+  const wasFp=fp;fp=camDist<FP_AT;if(fp!==wasFp){btnView.setAttribute('aria-pressed',fp);btnView.textContent=fp?'3rd':'1st';if(!fp)camPitch=Math.max(-0.25,camPitch);}
   let ix=(keys[KB.right]||keys.ArrowRight||DP.r?1:0)-(keys[KB.left]||keys.ArrowLeft||DP.l?1:0)+stick.x,iy=(keys[KB.fwd]||keys.ArrowUp||DP.u?1:0)-(keys[KB.back]||keys.ArrowDown||DP.d?1:0)-stick.y;
   let len=Math.hypot(ix,iy);if(len>1){ix/=len;iy/=len;len=1;}if(P.dead)len=0;
   const dx=-Math.sin(camYaw)*iy+Math.cos(camYaw)*ix,dz=-Math.cos(camYaw)*iy-Math.sin(camYaw)*ix;
@@ -376,7 +380,7 @@ let zoomHeld=false,zoomK=1,zPrev=null;const scopeEl=document.getElementById('sco
 {const zb=document.getElementById('btnZoom');zb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();zoomHeld=true;});for(const ev of['pointerup','pointercancel','pointerleave'])zb.addEventListener(ev,()=>{zoomHeld=false;});}
 function zoomTick(dt){const on=(keys[KB.zoom]||zoomHeld)&&!P.dead,want=on?SCOPE_Z[SHOP.scope|0]:1;zoomK+=(want-zoomK)*Math.min(1,dt*10);if(Math.abs(zoomK-want)<0.004)zoomK=want;
   const f=Math.atan(TAN0/zoomK)*360/Math.PI;if(Math.abs(camera.fov-f)>0.005){camera.fov=f;camera.updateProjectionMatrix();scene.fog.density=FOG0/(1+0.13*(zoomK-1));}
-  if(on&&zPrev===null){zPrev=camDist;camDist=0;}else if(!on&&zPrev!==null){if(zPrev>=3.4)camDist=zPrev;zPrev=null;}
+  if(on&&zPrev===null){zPrev=camDist;camDist=0;}else if(!on&&zPrev!==null){if(zPrev>=FP_AT)camDist=zPrev;zPrev=null;}
   const sc=zoomK>1.2&&(SHOP.scope|0)>0;if(sc!==scopeEl._on){scopeEl._on=sc;scopeEl.classList.toggle('on',sc);}if(sc){const tx='×'+zoomK.toFixed(1);if(tx!==scopeEl._t){scopeEl._t=tx;scopeTxt.textContent=tx;}}}
 function step(dt){time+=dt;lookTick(dt);zoomTick(dt);gelTick(dt);update(dt,time);skTick(dt);cull();fpArmsUpdate();if(resDirty){resDirty=false;renderer.setPixelRatio(Math.max(0.6,resBase*resS));resize();}if(frame%3===0){sunFollow();renderer.shadowMap.needsUpdate=true;}renderer.render(scene,camera);baseTag();zooTags();if(frame%3===0)drawMini();if(frame%8===0)hud();frame++;}
 // Frame-rate guard. Dense jungle is fill-rate heavy (layers of leaves, each pixel lit and shadowed), so the render resolution
@@ -410,7 +414,7 @@ await texReady();
   const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
   renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
-window.__island={STORE,storeGrant,storeBuy,oddsTier,oddsMut,offerTry,passMul,stSet:k=>{stView=k;rwRender();},setAdmin:v=>{SHOP.admin=v;},SHOP,homeLeft:()=>homeReady-time,goHome,rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
+window.__island={LOOK,zoomBy,camD:()=>[camDist,fp],tutTick,STORE,storeGrant,storeBuy,oddsTier,oddsMut,offerTry,passMul,stSet:k=>{stView=k;rwRender();},setAdmin:v=>{SHOP.admin=v;},SHOP,homeLeft:()=>homeReady-time,goHome,rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
 hbInit();applyCtrlMode();loadGame();metaLoad();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
 const ld=document.getElementById('loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),600);
 setTimeout(()=>{document.getElementById('help').style.opacity='0';},10000);

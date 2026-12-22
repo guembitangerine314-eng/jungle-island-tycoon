@@ -159,7 +159,7 @@ body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:no
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
-<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · 1-9 hotbar · 0 pet · G shop · drag to look · L mouse lock · wheel zoom · M map · keys in Settings</div>
+<div id="help" class="chip">WASD move · Left click attack · B / T / F / P weapon skills · Y home · Right click place / gather · E backpack · Space jump · Shift run · Z crouch / dive · hold C zoom · Q drop · 1-9 hotbar · 0 pet · G shop · drag to look · L or wheel click mouse lock · wheel zoom · M map · keys in Settings</div>
 
 <style>
 /* ---------- shared sheet look: forge + backpack ---------- */
@@ -5030,27 +5030,39 @@ document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.tar
 function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+youTag()+' earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
 
 /* ---------- the first minutes: one step at a time, with an arrow ---------- */
+const isTouch=()=>document.body.classList.contains('touch');
+// how to do the main action, in the words of the device being played on
+const doIt=()=>isTouch()?'tap the green button':'right click (or press '+keyName(KB.act)+')',keyB=k=>'<kbd>'+keyName(KB[k])+'</kbd>';
+const bedsN=()=>plotSp.filter(v=>v>=0).length,homeAt=()=>BASE.built?{x:BASE.x,z:BASE.z}:null;
+const inHand='Press its number on the bar below to hold it. ';
+// el: the button to light up for this step
 const TUT=[
-  {t:'Set down your zoo',p:'Walk to open, flat ground until the outline turns green, then place it.',rw:50,ok:()=>BASE.built||ZP.owned||BASE.t>=0},
-  {t:'Gather a glowing plant',p:'Every gather is a roll: it can come out Shiny, Golden or rarer.',rw:50,ok:()=>META.g>=1,at:()=>nearG()},
-  {t:'Plant it in your zoo',p:'Carry it to an open bed and place it. It earns coins every 5 seconds.',rw:100,ok:()=>plotSp.some(v=>v>=0),at:()=>BASE.built?{x:BASE.x,z:BASE.z}:null},
-  {t:'Fill 3 beds',p:'Rarer plants and variants earn far more. Glowing beams mark the rare ones.',rw:250,ok:()=>plotSp.filter(v=>v>=0).length>=3,at:()=>held>=0&&BASE.built?{x:BASE.x,z:BASE.z}:nearG()},
-  {t:'Buy 1 Luck',p:'Open the Shop and raise Luck: better variants, rarer plants growing back.',rw:300,ok:()=>(SHOP.up.luck|0)>=1},
-  {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx},
-  {t:'Claim your daily reward',p:'Open Rewards (N) for your daily streak, playtime ladder, rebirth and boosts.',rw:200,ok:()=>META.dLast===dayNow()}];
+  {t:'Build your zoo',p:()=>'Walk to flat, open ground. When the outline turns green, '+doIt()+'.',rw:50,ok:()=>BASE.built||ZP.owned||BASE.t>=0},
+  {t:'Pick a plant',p:()=>'Follow the arrow to a plant. Stand next to it and '+doIt()+'.',rw:50,ok:()=>META.g>=1,at:()=>nearG()},
+  {t:'Plant it in your zoo',p:()=>(held<0?inHand:'')+'Go home, stand at an empty soil bed and '+doIt()+'. It then pays you coins every 5 seconds.',rw:100,ok:()=>bedsN()>0,at:homeAt},
+  {t:'Learn the hotkeys',p:()=>(mLocked()?'Click the mouse wheel to free the cursor. ':'')+(setWrap.classList.contains('open')?'Now click Keys and read the list. You can change any key there.':'Click the gear on the right, then Keys. Read the list, then close it.'),rw:150,skip:isTouch,ok:()=>META.sawKeys&&!ctrlBox.classList.contains('open'),el:()=>setWrap.classList.contains('open')?'btnHB':'btnSet'},
+  {t:()=>'Fill 3 beds ('+bedsN()+' of 3)',p:()=>held>=0?'Take this plant home and put it in an empty bed.':'Pick more plants and plant them the same way. A beam of light marks a rare one.',rw:250,ok:()=>bedsN()>=3,at:()=>held>=0&&BASE.built?homeAt():nearG()},
+  {t:'Buy 1 Luck',p:()=>{const c=statCost(STATS.find(x=>x.k==='luck'),0);return coins<c&&!eqOpen?'You need '+c+' coins. Your zoo is earning them, so keep planting.':(isTouch()?'Tap Shop':'Press '+keyB('shop')+' for the Shop')+', scroll down to Luck and buy one. Luck brings rarer plants.';},rw:300,ok:()=>(SHOP.up.luck|0)>=1,el:()=>'eqBar'},
+  {t:'Open your Index',p:()=>(isTouch()?'Tap Bag':'Press '+keyB('bag')+' for your Backpack')+', then choose Index. Every new species you find is listed there.',rw:300,ok:()=>META.sawIdx,el:()=>'btnBag'},
+  {t:'Claim your daily reward',p:()=>(isTouch()?'Tap Rewards':'Press <kbd>N</kbd> for Rewards')+' and claim Day 1. Come back tomorrow for Day 2.',rw:200,ok:()=>META.dLast===dayNow(),el:()=>'btnRw'}];
 function nearG(){let b=null,bd=1e9;for(const s of GSP){const d=(s.x-P.x)*(s.x-P.x)+(s.z-P.z)*(s.z-P.z);if(d<bd){bd=d;b=s;}}return b;}
 let tutT=0,tutKey='',tutHold=0;const tutV=new THREE.Vector3();
-function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
-  tutT-=dt;if(tutT>0)return;tutT=0.2;if(tutHold>0){tutHold-=0.2;return;}
-  const S=TUT[META.tut];if(!S){META.tutDone=true;saveGame();return;}
-  if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done');
-    const last=META.tut>=TUT.length;questEl.innerHTML='<i class="stamp">'+(last?'All done':'Done')+'</i><h5>Step '+META.tut+' of '+TUT.length+'</h5><b>'+S.t+'</b><div class="rw">+'+S.rw+' '+COIN+'</div>'+(last?'<p>Jungle events start every few minutes. Watch the bar at the top.</p>':'');
-    tutKey='';tutHold=last?5:1.4;if(last)META.tutDone=true;eqRender();saveGame();return;}
+let tutEl=null;function tutGlow(id){if(id===tutEl)return;if(tutEl)document.getElementById(tutEl).classList.remove('tutGlow');tutEl=id;if(id)document.getElementById(id).classList.add('tutGlow');}
+// the note sits in the gap between the coin counter and the Map button; where that gap is too small (phones) the sheet's own place is used
+function tutPlace(){const a=document.getElementById('coins').getBoundingClientRect(),b=document.getElementById('btnMap').getBoundingClientRect(),l=a.right+16,w=Math.min(520,b.left-18-l),wide=w>=270;
+  questEl.classList.toggle('wide',wide);questEl.style.left=wide?Math.round(l+(b.left-18-l-w)/2)+'px':'';questEl.style.width=wide?Math.round(w)+'px':'';}
+function tutTick(dt){document.body.classList.toggle('guide',!META.tutDone);if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
+  tutT-=dt;if(tutT>0)return;tutT=0.2;tutPlace();if(tutHold>0){tutHold-=0.2;return;}
+  while(TUT[META.tut]&&TUT[META.tut].skip&&TUT[META.tut].skip())META.tut++;
+  const S=TUT[META.tut],T=S&&(typeof S.t==='function'?S.t():S.t);tutGlow(S&&S.el&&!S.ok()?S.el():null);if(!S){META.tutDone=true;saveGame();return;}
+  if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done','on');
+    const last=META.tut>=TUT.length;questEl.innerHTML='<h5>Step '+META.tut+' of '+TUT.length+'</h5><i class="stamp">'+(last?'All done':'Done')+'</i><b>'+T+'</b><p>'+(last?'You know the basics. Jungle events start every few minutes, so watch the bar at the top.':'You earned '+S.rw+' '+COIN)+'</p>';
+    tutKey='';tutHold=last?6:1.6;tutGlow(null);if(last)META.tutDone=true;eqRender();saveGame();return;}
   const tg=S.at&&S.at();let go='';
   if(tg){const dx=tg.x-P.x,dz=tg.z-P.z,d=Math.hypot(dx,dz);camera.getWorldDirection(tutV);const fx=tutV.x,fz=tutV.z,ang=Math.atan2(dx*-fz+dz*fx,dx*fx+dz*fz);
     go='<div class="go"><span style="transform:rotate('+ang.toFixed(2)+'rad)">'+ic('arrow',24)+'</span>'+(d<12?'Right here':Math.round(d/3)+' m away')+'</div>';}
-  const key=META.tut+go;if(key===tutKey)return;tutKey=key;questEl.classList.add('on');
-  questEl.innerHTML='<h5>Step '+(META.tut+1)+' of '+TUT.length+'</h5><b>'+S.t+'</b><p>'+S.p+'</p>'+go+'<div class="rw">Reward '+S.rw+' '+COIN+'</div>';}
+  const h='<h5>Step '+(META.tut+1)+' of '+TUT.length+'<span class="rw">Reward '+S.rw+' '+COIN+'</span></h5><b>'+T+'</b>'+go+'<p>'+S.p()+'</p>';
+  if(h===tutKey)return;tutKey=h;questEl.classList.add('on');questEl.innerHTML=h;}
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
@@ -5337,16 +5349,20 @@ body.bagopen #btnRw,body.bagopen #btnHome,body.bagopen #quest,body.bagopen #feed
 #feed div small{color:#a9bfae;font-weight:600;white-space:nowrap}#feed .ic{margin-left:3px}
 
 /* ---- the guide: a field note pinned to the screen ---- */
-#quest{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(154px + env(safe-area-inset-top));z-index:5;width:min(262px,58vw);padding:10px 13px 11px;pointer-events:none;display:none;rotate:1.2deg;
+#quest{position:fixed;right:calc(80px + env(safe-area-inset-right));top:calc(154px + env(safe-area-inset-top));z-index:5;width:min(262px,58vw);padding:10px 13px 11px;pointer-events:none;display:none;rotate:1.2deg;
   border-radius:6px 14px 8px 14px;border:2.5px solid #0b1a0f;background:linear-gradient(180deg,#fbf2d2,#ecdba6);box-shadow:0 4px 0 #8f7436,0 9px 14px rgba(0,0,0,.35);color:#4b3a18;font:600 13.5px/1.35 var(--ui)}
 #quest.on{display:block}
 #quest:before{content:'';position:absolute;left:50%;top:-9px;width:15px;height:15px;margin-left:-8px;border-radius:50%;border:2.5px solid #0b1a0f;background:radial-gradient(circle at 35% 30%,#ff8f80,#d9372c)}
-#quest h5{margin:0 0 2px;font:700 12px var(--ui);color:#8a6d2c}
-#quest>b{display:block;font:400 18px/1.15 var(--toon);color:#27190a;letter-spacing:.2px}
-#quest p{margin:3px 0 0;font-weight:600}
-#quest .go{display:flex;align-items:center;gap:7px;margin-top:7px;font:400 15px var(--toon);color:#1f6a22}#quest .go span{display:grid;transition:transform .15s linear}#quest .go .ic{margin:0}
-#quest .rw{display:flex;align-items:center;gap:5px;margin-top:6px;padding-top:6px;border-top:2px dashed rgba(75,58,24,.3);font:700 13px var(--ui);color:#6b5320}
-#quest .stamp{position:absolute;right:10px;bottom:8px;rotate:-9deg;padding:2px 9px 3px;border-radius:7px;border:2.5px solid #2f8f2a;color:#2f8f2a;font:400 15px var(--toon);font-style:normal}
+#quest.wide{right:auto;top:calc(16px + env(safe-area-inset-top));rotate:.4deg;padding:8px 15px 10px}
+#quest h5{display:flex;justify-content:space-between;gap:10px;margin:0 0 1px;font:700 12px var(--ui);color:#8a6d2c}
+#quest .rw{display:inline-flex;align-items:center;gap:4px;color:#6b5320}
+#quest>b{display:inline-block;margin-right:12px;font:400 20px/1.15 var(--toon);color:#27190a;letter-spacing:.2px}
+#quest p{margin:3px 0 0;font-weight:600;font-size:14.5px;line-height:1.35;color:#3d2e12}
+#quest kbd{display:inline-block;min-width:20px;padding:0 5px 1px;border-radius:6px;border:2px solid #0b1a0f;background:#fff;color:#16240f;font:400 13px/17px var(--toon);text-align:center;box-shadow:0 2px 0 #0b1a0f}
+#quest .go{display:inline-flex;align-items:center;gap:6px;font:400 15px var(--toon);color:#1f6a22;vertical-align:middle}#quest .go span{display:grid;transition:transform .15s linear}#quest .go .ic{margin:0}
+#quest .stamp{float:right;rotate:-7deg;padding:2px 9px 3px;border-radius:7px;border:2.5px solid #2f8f2a;color:#2f8f2a;font:400 15px var(--toon);font-style:normal}
+body.guide #goal,body.guide #evBar:not(.live){display:none}body.guide #evBar i{display:none}
+.tutGlow{animation:tutGlow 1.1s ease-in-out infinite!important}@keyframes tutGlow{50%{box-shadow:0 0 0 5px #ffd640,0 0 22px 8px rgba(255,214,64,.75)}}
 #quest.done{animation:qPop .45s}@keyframes qPop{40%{scale:1.07}}
 
 /* ---- the find ---- */
@@ -5418,9 +5434,9 @@ body.bagopen #btnRw,body.bagopen #btnHome,body.bagopen #quest,body.bagopen #feed
 
 @media(max-width:560px){
   #evBar i{display:none}#boosts{top:calc(134px + env(safe-area-inset-top))}#boosts span{font-size:11.5px;padding:1px 7px 2px 5px}
-  #quest{right:auto;left:calc(12px + env(safe-area-inset-left));top:calc(170px + env(safe-area-inset-top));width:min(215px,58vw);padding:8px 10px 9px}#quest p,#quest .rw{display:none}#quest>b{font-size:16px}#quest .stamp{position:static;display:inline-block;margin:0 0 3px}
-  #feed{top:calc(262px + env(safe-area-inset-top));max-width:58vw}#feed div:nth-last-child(n+3){display:none}
-  #toast{top:calc(346px + env(safe-area-inset-top))!important}
+  #quest{right:auto;left:calc(12px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));width:min(296px,74vw);padding:8px 11px 9px}#quest>b{font-size:17px}#quest p{font-size:13px}
+  #feed{top:calc(288px + env(safe-area-inset-top));max-width:58vw}#feed div:nth-last-child(n+3){display:none}
+  #toast{top:calc(372px + env(safe-area-inset-top))!important}
   #rwBox{border-width:10px}#rwTop h2{font-size:25px}#rwTabs{gap:5px;padding:0 6px}#rwTabs button{font-size:13.5px}#rwBody{padding:12px 10px 16px}
   .rwGrid,.rwGrid.g4{grid-template-columns:repeat(4,1fr);gap:7px}.rwC b{font-size:12.5px}.rwC .ic{width:30px;height:30px}.rwCmp{gap:8px}.rwCmp div{min-width:0;flex:1;padding:8px 6px 10px}.rwCmp b{font-size:27px}
   .rwRow{grid-template-columns:auto 1fr;gap:9px}.rwRow .btns{grid-column:1/-1;justify-content:flex-end}.rwRow .tile{width:46px;height:46px}
@@ -5772,7 +5788,7 @@ function slashUpdate(dt){for(let i=SLASH.length-1;i>=0;i--){const s=SLASH[i];s.t
    ===================================================================== */
 const KDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',run:'ShiftLeft',dive:'KeyZ',
   attack:'KeyJ',sk1:'KeyB',home:'KeyY',sk2:'KeyT',sk3:'KeyF',sk4:'KeyP',act:'KeyR',drop:'KeyQ',away:'KeyX',zoom:'KeyC',lock:'KeyL',view:'KeyV',map:'KeyM',bag:'KeyE',shop:'KeyG'};
-const KMOUSE={attack:'Left click',act:'Right click'};
+const KMOUSE={attack:'Left click',act:'Right click',lock:'Wheel click'};
 const KNAME={fwd:'Move forward',back:'Move back',left:'Move left',right:'Move right',jump:'Jump',run:'Run',dive:'Crouch · dive in water',
   attack:'Attack / use tool',act:'Place · gather · build',drop:'Drop what you hold',away:'Put away what you hold',zoom:'Zoom in (hold) · telescope',home:'Return to your zoo (6 min cooldown)',sk1:'Skill 1 · Platinum and up',sk2:'Skill 2 · Emerald and up',sk3:'Skill 3 · Obsidian to Void',sk4:'Ultimate · Primal only',lock:'Mouse lock (on / off)',view:'First / third person',map:'Map',bag:'Backpack',shop:'Shop'};
 const KMOVE=['fwd','back','left','right','jump','run','dive'],KACTS=['attack','home','sk1','sk2','sk3','sk4','act','drop','away','zoom','lock','view','map','bag','shop'];
@@ -5835,7 +5851,7 @@ ctrlBody.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.dataset.g!==undefined){equipTo(+t.dataset.g);hbOpenRow=-1;ctrlRender();if(bagOpen)bagRender();return;}
   if(t.dataset.kind!==undefined){const k=t.dataset.kind;if(!bestOf(k)){sfx('no');toast('You have no '+WT[k].nm.toLowerCase()+' yet · pull one in the Shop');return;}hbPutKind(hbOpenRow,k);hbOpenRow=-1;ctrlRender();if(bagOpen)bagRender();return;}
   if(t.dataset.item!==undefined){hbAssignItems(hbOpenRow);hbOpenRow=-1;ctrlRender();return;}});
-function ctrlOpen(){kbCapture=null;hbOpenRow=-1;ctrlRender();ctrlBox.classList.add('open');sfx('ui');}
+function ctrlOpen(){META.sawKeys=true;kbCapture=null;hbOpenRow=-1;ctrlRender();ctrlBox.classList.add('open');sfx('ui');}
 function ctrlClose(){kbCapture=null;ctrlBox.classList.remove('open');}
 document.getElementById('ctrlX').addEventListener('click',ctrlClose);ctrlBox.addEventListener('click',e=>{if(e.target===ctrlBox)ctrlClose();});
 ctrlBody.addEventListener('input',e=>{if(e.target.id!=='sensR')return;LOOK.sens=+e.target.value;document.getElementById('sensV').textContent=LOOK.sens.toFixed(2)+'×';lookSave();});
@@ -5892,7 +5908,8 @@ const blob2=new THREE.Mesh(new THREE.CircleGeometry(1.7,16),new THREE.MeshBasicM
 
 const P={x:SITES.spawn.x,y:0,z:SITES.spawn.z,vy:0,face:Math.PI,onGround:true,swim:false,onPlat:false,phase:0,moving:0,hp:100,inv:0,kx:0,kz:0,poison:null,dead:false,deadT:0,lastHit:-99,swing:0,swingT:0.3,air:8,drown:0,under:false};
 P.y=getHeight(P.x,P.z)+1.1;
-let camYaw=Math.atan2(SITES.spawn.dx,SITES.spawn.dz),camPitch=0.3,camDist=24,fp=false;const camT=new THREE.Vector3(P.x,P.y+4.2,P.z);
+let camYaw=Math.atan2(SITES.spawn.dx,SITES.spawn.dz),camPitch=0.3,camDist=24,fp=false;const FP_AT=10;   // closer than this counts as first person
+const camT=new THREE.Vector3(P.x,P.y+4.2,P.z);
 P.face=camYaw+Math.PI;
 
 function groundAt(x,z,y){let g=getHeight(x,z);P._plat=false;
@@ -5916,9 +5933,9 @@ const keys={},stick={x:0,y:0,id:null};let jumpHeld=false,runToggle=false,diveHel
 const stickZone=document.getElementById('stickZone'),stickEl=document.getElementById('stick'),knobEl=document.getElementById('knob');
 const btnView=document.getElementById('btnView');
 // zoom: pulling all the way in snaps to first person, pushing out returns to third person
-function zoomBy(f){let d=Math.max(camDist,2.4)*f;if(d<3.4)d=f<1?0:3.5;camDist=Math.min(140,d);}
+function zoomBy(f){let d=Math.max(camDist,2.4)*f;if(d<FP_AT)d=f<1?0:FP_AT+0.2;camDist=Math.min(140,d);}
 let camEff=30;
-function setFP(on){if(on)camDist=0;else if(camDist<3.4)camDist=22;}
+function setFP(on){if(on)camDist=0;else if(camDist<FP_AT)camDist=22;}
 btnView.addEventListener('click',()=>setFP(!fp));
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code===KB.jump&&!e.repeat)P.jb=0.15;const a=KACT[e.code];if(e.code==='Space'||e.code.startsWith('Arrow')||a||Object.values(KB).includes(e.code))e.preventDefault();if(e.repeat&&a!=='attack')return;
   if(a==='map')toggleMap();if(a==='view')setFP(!fp);if(a==='bag')toggleBag();if(a==='shop')toggleEq();if(a==='attack')playerAttack();if(e.code==='KeyN'&&!a&&!Object.values(KB).includes('KeyN'))toggleSound();if(a==='act'&&actFn)actFn();if(a==='away'&&held>=0)putAway();if(a==='drop'&&held>=0){const nm=dropHeld();if(nm){sfx('lift');toast('Dropped '+nm);}}if(a==='lock')lockToggle();if(a&&a[0]==='s'&&a[1]==='k')skCast(+a[2]-1);if(a==='home')goHome();
@@ -5956,8 +5973,11 @@ const mLocked=()=>document.pointerLockElement===view,mFree=()=>LOOK.lock&&LOOK.f
 const uiOpen=()=>mapOpen||bagOpen||eqOpen||pfBusy||rwOpen||ctrlBox.classList.contains('open');
 function mLockTry(){if(!LOOK.lock||mLocked()||uiOpen()||LOOK.free)return;try{const r=view.requestPointerLock();if(r&&r.catch)r.catch(()=>{LOOK.free=true;view.classList.add('freelook');});}catch(_){LOOK.free=true;view.classList.add('freelook');}}
 function lockToggle(){if(LOOK.lock&&!mLocked()&&!LOOK.free){mLockTry();sfx('ui');return;}   // after Esc, L locks again instead of switching off
-  LOOK.lock=!LOOK.lock;if(LOOK.lock){LOOK.free=false;mLockTry();toast('Mouse lock on · move the mouse to look · '+keyName(KB.lock)+' to turn off','good');}
+  LOOK.lock=!LOOK.lock;if(LOOK.lock){LOOK.free=false;mLockTry();toast('Mouse lock on · move the mouse to look · '+keyName(KB.lock)+' or wheel click to turn off','good');}
   else{LOOK.free=false;if(mLocked())document.exitPointerLock();view.classList.remove('freelook');toast('Mouse lock off · drag to look');}sfx('ui');}
+// pressing the wheel (middle button) switches mouse lock on and off, wherever the pointer is, as long as no menu is open
+addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==1)return;e.preventDefault();e.stopImmediatePropagation();if(!uiOpen())lockToggle();},true);
+addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();},true);addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();},true);
 document.addEventListener('pointerlockerror',()=>{if(LOOK.lock){LOOK.free=true;view.classList.add('freelook');}});
 document.addEventListener('pointerlockchange',()=>{document.body.classList.toggle('locked',mLocked());});
 document.addEventListener('mousemove',e=>{if(mLocked()){lookBy(e.movementX,e.movementY);return;}if(mFree()&&(e.movementX||e.movementY)&&Math.abs(e.movementX)<200)lookBy(e.movementX,e.movementY);});
@@ -5992,7 +6012,7 @@ const cutV=new THREE.Vector3(),lookV=new THREE.Vector3(),RUN_SAFE=10,FALL_SAFE=2
 function fallHurt(drop,t){const dmg=Math.round((drop-FALL_SAFE)*1.1);if(dmg<1)return;P.hp-=dmg;P.lastHit=t;camShake=Math.max(camShake,Math.min(0.8,0.2+dmg/60));sfx('hit');toast('Fall damage · −'+dmg,'bad');if(P.hp<=0)die('You fell from too high');}
 function update(dt,t){
   U.time.value=t;
-  const wasFp=fp;fp=camDist<3.4;if(fp!==wasFp){btnView.setAttribute('aria-pressed',fp);btnView.textContent=fp?'3rd':'1st';if(!fp)camPitch=Math.max(-0.25,camPitch);}
+  const wasFp=fp;fp=camDist<FP_AT;if(fp!==wasFp){btnView.setAttribute('aria-pressed',fp);btnView.textContent=fp?'3rd':'1st';if(!fp)camPitch=Math.max(-0.25,camPitch);}
   let ix=(keys[KB.right]||keys.ArrowRight||DP.r?1:0)-(keys[KB.left]||keys.ArrowLeft||DP.l?1:0)+stick.x,iy=(keys[KB.fwd]||keys.ArrowUp||DP.u?1:0)-(keys[KB.back]||keys.ArrowDown||DP.d?1:0)-stick.y;
   let len=Math.hypot(ix,iy);if(len>1){ix/=len;iy/=len;len=1;}if(P.dead)len=0;
   const dx=-Math.sin(camYaw)*iy+Math.cos(camYaw)*ix,dz=-Math.cos(camYaw)*iy-Math.sin(camYaw)*ix;
@@ -6217,7 +6237,7 @@ let zoomHeld=false,zoomK=1,zPrev=null;const scopeEl=document.getElementById('sco
 {const zb=document.getElementById('btnZoom');zb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();zoomHeld=true;});for(const ev of['pointerup','pointercancel','pointerleave'])zb.addEventListener(ev,()=>{zoomHeld=false;});}
 function zoomTick(dt){const on=(keys[KB.zoom]||zoomHeld)&&!P.dead,want=on?SCOPE_Z[SHOP.scope|0]:1;zoomK+=(want-zoomK)*Math.min(1,dt*10);if(Math.abs(zoomK-want)<0.004)zoomK=want;
   const f=Math.atan(TAN0/zoomK)*360/Math.PI;if(Math.abs(camera.fov-f)>0.005){camera.fov=f;camera.updateProjectionMatrix();scene.fog.density=FOG0/(1+0.13*(zoomK-1));}
-  if(on&&zPrev===null){zPrev=camDist;camDist=0;}else if(!on&&zPrev!==null){if(zPrev>=3.4)camDist=zPrev;zPrev=null;}
+  if(on&&zPrev===null){zPrev=camDist;camDist=0;}else if(!on&&zPrev!==null){if(zPrev>=FP_AT)camDist=zPrev;zPrev=null;}
   const sc=zoomK>1.2&&(SHOP.scope|0)>0;if(sc!==scopeEl._on){scopeEl._on=sc;scopeEl.classList.toggle('on',sc);}if(sc){const tx='×'+zoomK.toFixed(1);if(tx!==scopeEl._t){scopeEl._t=tx;scopeTxt.textContent=tx;}}}
 function step(dt){time+=dt;lookTick(dt);zoomTick(dt);gelTick(dt);update(dt,time);skTick(dt);cull();fpArmsUpdate();if(resDirty){resDirty=false;renderer.setPixelRatio(Math.max(0.6,resBase*resS));resize();}if(frame%3===0){sunFollow();renderer.shadowMap.needsUpdate=true;}renderer.render(scene,camera);baseTag();zooTags();if(frame%3===0)drawMini();if(frame%8===0)hud();frame++;}
 // Frame-rate guard. Dense jungle is fill-rate heavy (layers of leaves, each pixel lit and shadowed), so the render resolution
@@ -6251,7 +6271,7 @@ await texReady();
   const tmp=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),tierMat({mode:0}));tmp.position.set(0,-500,0);scene.add(tmp);const rl=[RELIC,SKFX].map(L=>{const v=L.mesh.visible,c=L.geo.instanceCount;L.mesh.visible=true;L.geo.instanceCount=1;return[L,v,c];});
   renderer.compile(scene,camera);scene.remove(tmp);tmp.geometry.dispose();tmp.material.dispose();for(const[L,v,c]of rl){L.mesh.visible=v;L.geo.instanceCount=c;}for(const o of hid)o.visible=false;for(const g of cv)g.visible=false;
   for(const z of ZOO_SIGNS)if(z.mesh&&z.mesh.material.map)renderer.initTexture&&renderer.initTexture(z.mesh.material.map);}catch(e){console.warn('warm',e);}})();
-window.__island={STORE,storeGrant,storeBuy,oddsTier,oddsMut,offerTry,passMul,stSet:k=>{stView=k;rwRender();},setAdmin:v=>{SHOP.admin=v;},SHOP,homeLeft:()=>homeReady-time,goHome,rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
+window.__island={LOOK,zoomBy,camD:()=>[camDist,fp],tutTick,STORE,storeGrant,storeBuy,oddsTier,oddsMut,offerTry,passMul,stSet:k=>{stView=k;rwRender();},setAdmin:v=>{SHOP.admin=v;},SHOP,homeLeft:()=>homeReady-time,goHome,rwToggle,rwRender,rebirth,rebNeed,rwSetTab:t=>{rwTab=t;rwRender();},META,EV,evStart,evEnd,MUT,invMu,plotMu,foundMu,luckMul,tierRoll,mutRoll,findShow,idxCalc,gCollectFn:gCollect,GSPget:()=>GSP,icPump,icRefresh,skCast,SKL,skReady,RELIC,relicFx,gDirtySet:()=>{gDirty=true;},plotSp,plotT,penAdd,bDirtySet:()=>{bDirty=true;},PLOT_N,LOOKS,LANDMARKS,trailAt,ZP,zooPlace,step,teleport,saveGame,keys,hbAssign,hbMapGet:()=>hbMap,KBget:()=>KB,DP,ASTAT,give,buyCap,capCost,plotOpen,axeSwing,adminTry,TSTAT,spotOK,spawnAnimal,BUILD,poseQuad,poseExtra,THREE,stats,P,adapt,hud,chunks,ring,sun,camera,scene,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;},sites:SITES,getHeight,renderer,ANIMALS,GSP,SPECIES,SPEC,gCollect,playerAttack,TREES,PEN,fishS,DROPS,FALLS,BITS,die,plotT,BASE2:BASE,SPECIES2:SPECIES,fishCast,fishReel,chopTree,nearTree,penAdd,wildAction,A_IDX,ITEM,hitAnimal,BASE,plotSp,baseBuild,baseAction,placePlant,pickPlant,holdPlant,putAway,baseIncome,incomeRate,act:()=>actFn&&actFn(),held:()=>held,stick,res:()=>resS,audioLevel,audioState:()=>AC?AC.state:'none',sfx,GICON,SICON,doOpen,pullShow,statBuy,WREND,fpWG,WF,fishS,fishCast,eqApply,wpnBuild,WT,TIERS,itemIcon,equipItem,hbPick,hbPin,hbList,hbSel:()=>hbSel,mergeItems,SHOP,shopRender,itemIcon,TIERS,WT,checkUnlocks,pfBtn,toggleEq,toggleBag,addCoins:n=>{coins+=n;eqRender();},state:()=>({coins,inv,SHOP,ST,actKey,built:BASE.built,hp:P.hp,dead:P.dead,gNear:gNear.length,qLevel,threat:threat&&threat.t}),sim:(n,dt)=>{for(let i=0;i<n;i++){time+=dt;update(dt,time);}},near:()=>gNear};
 hbInit();applyCtrlMode();loadGame();metaLoad();offlineGrant();starterKit();setRes(resS);eqApply();step(0.016);hud();icQueueAll();
 const ld=document.getElementById('loading');ld.style.opacity='0';setTimeout(()=>ld.remove(),600);
 setTimeout(()=>{document.getElementById('help').style.opacity='0';},10000);

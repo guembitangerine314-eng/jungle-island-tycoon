@@ -141,27 +141,39 @@ document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.tar
 function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+youTag()+' earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
 
 /* ---------- the first minutes: one step at a time, with an arrow ---------- */
+const isTouch=()=>document.body.classList.contains('touch');
+// how to do the main action, in the words of the device being played on
+const doIt=()=>isTouch()?'tap the green button':'right click (or press '+keyName(KB.act)+')',keyB=k=>'<kbd>'+keyName(KB[k])+'</kbd>';
+const bedsN=()=>plotSp.filter(v=>v>=0).length,homeAt=()=>BASE.built?{x:BASE.x,z:BASE.z}:null;
+const inHand='Press its number on the bar below to hold it. ';
+// el: the button to light up for this step
 const TUT=[
-  {t:'Set down your zoo',p:'Walk to open, flat ground until the outline turns green, then place it.',rw:50,ok:()=>BASE.built||ZP.owned||BASE.t>=0},
-  {t:'Gather a glowing plant',p:'Every gather is a roll: it can come out Shiny, Golden or rarer.',rw:50,ok:()=>META.g>=1,at:()=>nearG()},
-  {t:'Plant it in your zoo',p:'Carry it to an open bed and place it. It earns coins every 5 seconds.',rw:100,ok:()=>plotSp.some(v=>v>=0),at:()=>BASE.built?{x:BASE.x,z:BASE.z}:null},
-  {t:'Fill 3 beds',p:'Rarer plants and variants earn far more. Glowing beams mark the rare ones.',rw:250,ok:()=>plotSp.filter(v=>v>=0).length>=3,at:()=>held>=0&&BASE.built?{x:BASE.x,z:BASE.z}:nearG()},
-  {t:'Buy 1 Luck',p:'Open the Shop and raise Luck: better variants, rarer plants growing back.',rw:300,ok:()=>(SHOP.up.luck|0)>=1},
-  {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx},
-  {t:'Claim your daily reward',p:'Open Rewards (N) for your daily streak, playtime ladder, rebirth and boosts.',rw:200,ok:()=>META.dLast===dayNow()}];
+  {t:'Build your zoo',p:()=>'Walk to flat, open ground. When the outline turns green, '+doIt()+'.',rw:50,ok:()=>BASE.built||ZP.owned||BASE.t>=0},
+  {t:'Pick a plant',p:()=>'Follow the arrow to a plant. Stand next to it and '+doIt()+'.',rw:50,ok:()=>META.g>=1,at:()=>nearG()},
+  {t:'Plant it in your zoo',p:()=>(held<0?inHand:'')+'Go home, stand at an empty soil bed and '+doIt()+'. It then pays you coins every 5 seconds.',rw:100,ok:()=>bedsN()>0,at:homeAt},
+  {t:'Learn the hotkeys',p:()=>(mLocked()?'Click the mouse wheel to free the cursor. ':'')+(setWrap.classList.contains('open')?'Now click Keys and read the list. You can change any key there.':'Click the gear on the right, then Keys. Read the list, then close it.'),rw:150,skip:isTouch,ok:()=>META.sawKeys&&!ctrlBox.classList.contains('open'),el:()=>setWrap.classList.contains('open')?'btnHB':'btnSet'},
+  {t:()=>'Fill 3 beds ('+bedsN()+' of 3)',p:()=>held>=0?'Take this plant home and put it in an empty bed.':'Pick more plants and plant them the same way. A beam of light marks a rare one.',rw:250,ok:()=>bedsN()>=3,at:()=>held>=0&&BASE.built?homeAt():nearG()},
+  {t:'Buy 1 Luck',p:()=>{const c=statCost(STATS.find(x=>x.k==='luck'),0);return coins<c&&!eqOpen?'You need '+c+' coins. Your zoo is earning them, so keep planting.':(isTouch()?'Tap Shop':'Press '+keyB('shop')+' for the Shop')+', scroll down to Luck and buy one. Luck brings rarer plants.';},rw:300,ok:()=>(SHOP.up.luck|0)>=1,el:()=>'eqBar'},
+  {t:'Open your Index',p:()=>(isTouch()?'Tap Bag':'Press '+keyB('bag')+' for your Backpack')+', then choose Index. Every new species you find is listed there.',rw:300,ok:()=>META.sawIdx,el:()=>'btnBag'},
+  {t:'Claim your daily reward',p:()=>(isTouch()?'Tap Rewards':'Press <kbd>N</kbd> for Rewards')+' and claim Day 1. Come back tomorrow for Day 2.',rw:200,ok:()=>META.dLast===dayNow(),el:()=>'btnRw'}];
 function nearG(){let b=null,bd=1e9;for(const s of GSP){const d=(s.x-P.x)*(s.x-P.x)+(s.z-P.z)*(s.z-P.z);if(d<bd){bd=d;b=s;}}return b;}
 let tutT=0,tutKey='',tutHold=0;const tutV=new THREE.Vector3();
-function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
-  tutT-=dt;if(tutT>0)return;tutT=0.2;if(tutHold>0){tutHold-=0.2;return;}
-  const S=TUT[META.tut];if(!S){META.tutDone=true;saveGame();return;}
-  if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done');
-    const last=META.tut>=TUT.length;questEl.innerHTML='<i class="stamp">'+(last?'All done':'Done')+'</i><h5>Step '+META.tut+' of '+TUT.length+'</h5><b>'+S.t+'</b><div class="rw">+'+S.rw+' '+COIN+'</div>'+(last?'<p>Jungle events start every few minutes. Watch the bar at the top.</p>':'');
-    tutKey='';tutHold=last?5:1.4;if(last)META.tutDone=true;eqRender();saveGame();return;}
+let tutEl=null;function tutGlow(id){if(id===tutEl)return;if(tutEl)document.getElementById(tutEl).classList.remove('tutGlow');tutEl=id;if(id)document.getElementById(id).classList.add('tutGlow');}
+// the note sits in the gap between the coin counter and the Map button; where that gap is too small (phones) the sheet's own place is used
+function tutPlace(){const a=document.getElementById('coins').getBoundingClientRect(),b=document.getElementById('btnMap').getBoundingClientRect(),l=a.right+16,w=Math.min(520,b.left-18-l),wide=w>=270;
+  questEl.classList.toggle('wide',wide);questEl.style.left=wide?Math.round(l+(b.left-18-l-w)/2)+'px':'';questEl.style.width=wide?Math.round(w)+'px':'';}
+function tutTick(dt){document.body.classList.toggle('guide',!META.tutDone);if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
+  tutT-=dt;if(tutT>0)return;tutT=0.2;tutPlace();if(tutHold>0){tutHold-=0.2;return;}
+  while(TUT[META.tut]&&TUT[META.tut].skip&&TUT[META.tut].skip())META.tut++;
+  const S=TUT[META.tut],T=S&&(typeof S.t==='function'?S.t():S.t);tutGlow(S&&S.el&&!S.ok()?S.el():null);if(!S){META.tutDone=true;saveGame();return;}
+  if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done','on');
+    const last=META.tut>=TUT.length;questEl.innerHTML='<h5>Step '+META.tut+' of '+TUT.length+'</h5><i class="stamp">'+(last?'All done':'Done')+'</i><b>'+T+'</b><p>'+(last?'You know the basics. Jungle events start every few minutes, so watch the bar at the top.':'You earned '+S.rw+' '+COIN)+'</p>';
+    tutKey='';tutHold=last?6:1.6;tutGlow(null);if(last)META.tutDone=true;eqRender();saveGame();return;}
   const tg=S.at&&S.at();let go='';
   if(tg){const dx=tg.x-P.x,dz=tg.z-P.z,d=Math.hypot(dx,dz);camera.getWorldDirection(tutV);const fx=tutV.x,fz=tutV.z,ang=Math.atan2(dx*-fz+dz*fx,dx*fx+dz*fz);
     go='<div class="go"><span style="transform:rotate('+ang.toFixed(2)+'rad)">'+ic('arrow',24)+'</span>'+(d<12?'Right here':Math.round(d/3)+' m away')+'</div>';}
-  const key=META.tut+go;if(key===tutKey)return;tutKey=key;questEl.classList.add('on');
-  questEl.innerHTML='<h5>Step '+(META.tut+1)+' of '+TUT.length+'</h5><b>'+S.t+'</b><p>'+S.p+'</p>'+go+'<div class="rw">Reward '+S.rw+' '+COIN+'</div>';}
+  const h='<h5>Step '+(META.tut+1)+' of '+TUT.length+'<span class="rw">Reward '+S.rw+' '+COIN+'</span></h5><b>'+T+'</b>'+go+'<p>'+S.p()+'</p>';
+  if(h===tutKey)return;tutKey=h;questEl.classList.add('on');questEl.innerHTML=h;}
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
