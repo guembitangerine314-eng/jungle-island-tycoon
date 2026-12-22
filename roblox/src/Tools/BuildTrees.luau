@@ -156,6 +156,11 @@ do
 	templates[9] = m
 end
 
+-- each template was shaped standing on the origin; make that point its pivot so it can be set down on the ground
+for _, template in templates do
+	template.PrimaryPart.PivotOffset = template.PrimaryPart.CFrame:Inverse()
+end
+
 local data = HttpService:GetAsync(url)
 local count, parts = 0, 0
 local rng = Random.new(11)
@@ -166,7 +171,7 @@ for line in data:gmatch("[^\n]+") do
 		local tree = template:Clone()
 		tree:ScaleTo(tonumber(scale))
 		-- sink the base a little so nothing floats on a slope
-		tree:PivotTo(CFrame.new(tonumber(x), tonumber(y) - 1.2, tonumber(z)) * CFrame.Angles(0, math.rad(tonumber(rot)), 0) * (template.PrimaryPart.CFrame.Rotation))
+		tree:PivotTo(CFrame.new(tonumber(x), tonumber(y) - 1.2, tonumber(z)) * CFrame.Angles(0, math.rad(tonumber(rot)), 0))
 		-- a slight shift of green per tree keeps the canopy from looking stamped
 		local shift = rng:NextNumber(-0.035, 0.035)
 		for _, p in tree:GetChildren() do
