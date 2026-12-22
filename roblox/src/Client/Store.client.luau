@@ -97,7 +97,7 @@ end
 local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Store")
-headLine.Text = "Everything on the island can be reached by playing. Coins are never sold."
+headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins are never sold."
 local ROWS = math.ceil(#GameData.STORE / 2)
 local LIST_HEIGHT = 76 + ROWS * 138 + 4
 local body = Ui.scroller(panel, 74, LIST_HEIGHT)
@@ -224,10 +224,11 @@ local function fillOdds()
 	fine.Text = (if running then "Server Luck is running already: another one adds 15 minutes, not more luck. " else "")
 		.. string.format("Worked out for your own Luck this moment: x%.2f now, x%.2f with it.", now, with)
 		.. (if event then " " .. event.name .. " is counted in." else "")
-		.. " Plant odds stop improving at Luck x" .. Odds.TIER_LUCK_CAP .. ". Figures are rounded, so a column may not add up to exactly 100%."
+		.. " Rainfed, Emberlit and Stardust only appear during their own events. Plant odds stop improving at Luck x" .. Odds.TIER_LUCK_CAP .. ". Figures are rounded, so a column may not add up to exactly 100%."
 end
 
 local shownItem = nil
+local refresh -- defined below
 function openOdds(item)
 	shownItem = item
 	list.Visible = false
@@ -236,7 +237,7 @@ function openOdds(item)
 	body.CanvasSize = UDim2.fromOffset(0, 480)
 	oddsTitle.Text = item.name
 	oddsText.Text = item.text
-	fillOdds()
+	refresh()
 end
 local function closeOdds()
 	shownItem = nil
@@ -265,7 +266,7 @@ local function mmss(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local function refresh()
+function refresh()
 	if not state then
 		return
 	end
