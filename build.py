@@ -2,7 +2,7 @@
 # Run from the repo root:  python3 build.py
 import os
 S='src'
-parts=['head.html','part_world.js','part_gfx.js','part_gfx2.js','part_audio.js','part_veg.js','part_life.js','part_equip.js','part_shop.js','part_base.js','part_wild.js','part_meta.js','part_hotbar.js','part_ctrl.js','part_game.js']
+parts=['head.html','part_world.js','part_gfx.js','part_gfx2.js','part_audio.js','part_veg.js','part_life.js','part_equip.js','part_shop.js','part_base.js','part_wild.js','part_meta.js','part_meta2.js','part_hotbar.js','part_ctrl.js','part_game.js']
 rd=lambda p:open(os.path.join(S,p),encoding='utf-8').read()
 out=''.join(rd(p) for p in parts)
 assert out.count('/*FAUNA*/')==1 and out.count('/*FLORA*/')==1

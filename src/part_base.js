@@ -233,7 +233,7 @@ function pickPlant(bi){const s=plotSp[bi];if(s<0)return;plotSp[bi]=-1;muGive(s,p
 // while you are away the zoo keeps earning at a third of its rate, for up to 12 hours
 function offlineGrant(){if(!lastSeen||!(BASE.built||ZP.owned))return;const away=Math.min(43200,Math.max(0,(Date.now()-lastSeen)/1000));if(away<30)return;const earn=Math.floor(away*incomeRate()/5/3);if(earn<=0)return;coins+=earn;saveGame();
   const h=away/3600|0,m=(away%3600)/60|0;setTimeout(()=>toast('While you were away ('+(h?h+'h ':'')+m+'m) your zoo earned '+earn.toLocaleString()+' '+COIN+(away>=43200?' · 12 h max':''),'good'),1500);}
-function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return sum;}
+function incomeRate(){let sum=0;for(let i=0;i<PLOT_N;i++)sum+=plotVal(i);for(const a of PEN.list)sum+=SPECIES[a.sp].val;return Math.round(sum*rebMul());}
 
 /* carried plant: lifted from the chest to above the head, then it rides there */
 const holdU=()=>held>=0?holdT*holdT*(3-2*holdT):ZP.on&&!P.dead?1:0;
@@ -251,7 +251,7 @@ const popsEl=document.getElementById('pops'),tv=new THREE.Vector3();
 function baseIncome(dt,show){if(!BASE.built)return;incomeT+=dt;if(incomeT<5)return;incomeT=incomeT>10?0:incomeT-5;const sum=incomeRate()*evInc();if(!sum)return;coins+=sum;saveGame();
   if(!show||document.hidden||Math.hypot(P.x-BASE.x,P.z-BASE.z)>200)return;sfx('coin');
   for(let i=0;i<PLOT_N;i++){const s=plotSp[i];if(s<0)continue;const pl=BASE.plots[i];tv.set(pl.x,BASE.g+5,pl.z).project(camera);if(tv.z>1||Math.abs(tv.x)>1.05||Math.abs(tv.y)>1.05)continue;
-    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(plotVal(i)*evInc());popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
+    if(SPECIES[s].val<=0)continue;const el=document.createElement('b');el.className='pop';el.style.left=((tv.x*0.5+0.5)*innerWidth)+'px';el.style.top=((0.5-tv.y*0.5)*innerHeight)+'px';el.style.color=RARCSS[SPECIES[s].rar];el.textContent='+'+fmtN(Math.round(plotVal(i)*evInc()*rebMul()));popsEl.appendChild(el);setTimeout(()=>el.remove(),1400);}}
 
 /* a label that floats over the plot (before building) or over the arch (after) */
 const wtag=document.getElementById('wtag');let wtagKey='';

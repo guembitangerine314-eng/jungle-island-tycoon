@@ -27,7 +27,7 @@ const fmtN=n=>n>=1e9?(n/1e9).toFixed(n<1e10?1:0)+'B':n>=1e6?(n/1e6).toFixed(n<1e
 
 /* ---------- what you carry, what stands on each bed, what you have ever found ---------- */
 const invMu={},plotMu=[],foundMu={};
-const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0};
+const META={g:0,tut:0,tutDone:false,claim:{},best:0,bestNm:'',title:0,gems:0,reb:0,potT:0,rushT:0,charm:0,inv:{pot:0,rush:0},dLast:0,streak:0,pt:0,ptC:0,ptDay:0,codes:{}};
 const muCount=sp=>{const a=invMu[sp];let n=0;if(a)for(let m=1;m<MUT.length;m++)n+=a[m]|0;return n;};
 const muBest=sp=>{const a=invMu[sp];let b=0;if(a)for(let m=1;m<MUT.length;m++)if((a[m]|0)>0&&MUL(m)>MUL(b))b=m;return b;};
 function muGive(sp,m){if(!m)return;const a=invMu[sp]||(invMu[sp]=[]);a[m]=(a[m]|0)+1;}
@@ -48,13 +48,15 @@ function idxCalc(){const tot=[0,0,0,0,0,0,0,0],got=[0,0,0,0,0,0,0,0];let all=0,h
 const TITLES=[{nm:'Newcomer',f:0,luck:0},{nm:'Forager',f:0.02,luck:3},{nm:'Collector',f:0.06,luck:6},{nm:'Botanist',f:0.12,luck:10},{nm:'Naturalist',f:0.2,luck:15},
   {nm:'Explorer',f:0.32,luck:22},{nm:'Curator',f:0.48,luck:30},{nm:'Jungle Legend',f:0.68,luck:42},{nm:'Keeper of the Island',f:0.9,luck:60},{nm:'Living Index',f:1,luck:100}];
 const TIERLUCK=[2,4,6,10,15,20,30,50],TIERCOIN=[500,4000,20000,80000,300000,1200000,5000000,25000000];
-const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1);
+const luckMul=()=>(1+(SHOP.up.luck|0)/100)*(1+(IDX||idxCalc()).bonus/100)*(EV.cur&&EV.cur.luck||1)*(1+0.08*(META.reb|0))*(META.potT>0?2:1);
 // tier of a plant that grows back: every tier above Common is `luck` times likelier (capped), an event can lift the top tiers further
 function tierRoll(){const L=Math.min(3,luckMul()),e=EV.cur,v=Math.random();let t=0,tail=1,prev=1;
   for(let k=1;k<8;k++){tail-=TIERP[k-1];const b=Math.min(prev,tail*L*(e&&e.tb&&k>=e.minT?e.tb:1));if(v<b)t=k;else break;prev=b;}return t;}
 function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
   for(let m=1;m<MUT.length;m++){const M=MUT[m];let p;if(M.ev){if(!e||e.k!==M.ev)continue;p=1/M.n;}else p=(1/M.n)*(e&&e.mutK&&e.mutK[m]||1);
-    if(Math.random()<Math.min(0.5,p*L)&&MUL(m)>MUL(best))best=m;}return best;}
+    if(Math.random()<Math.min(0.5,p*L)&&MUL(m)>MUL(best))best=m;}
+  if(META.g===0&&MUL(best)<5)best=3;   // the very first gather of a new player is Golden: the hook
+  if(META.charm>0){META.charm--;if(MUL(best)<5)best=3;}return best;}
 
 /* ---------- HUD pieces made here: event bar, server feed, big find, guide ---------- */
 (function(){const st=document.createElement('style');st.textContent=`
@@ -63,7 +65,6 @@ function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
 #evBar b{font-size:14px;letter-spacing:1px}#evBar i{font-style:normal;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis}#evBar u{text-decoration:none;font-variant-numeric:tabular-nums}
 #evBar.live{border-color:var(--ec);box-shadow:0 0 18px var(--ec);background:rgba(8,12,18,.78)}#evBar.live b{color:var(--ec)}
 #feed{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-width:min(270px,40vw)}
-#toast{top:calc(134px + env(safe-area-inset-top))}
 #feed div{padding:4px 10px;border-radius:9px;background:rgba(6,14,10,.6);border-left:3px solid var(--fc,#9be7a8);font:600 12.5px/1.3 var(--ui);color:#e8f2ec;animation:rise .25s ease-out;transition:opacity .6s}
 #feed div small{color:var(--muted);font-weight:600}
 #bigFind{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
@@ -108,7 +109,7 @@ function findShow(i,m,first,firstVar){const sp=SPECIES[i],N=oddsOf(sp.rar,m),col
   if(N>META.best){META.best=N;META.bestNm=(m?MUT[m].nm+' ':'')+sp.nm;}
   const val=sp.val*MUL(m);
   toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(N>=10?' · 1 in '+fmtN(N):'')+(first?' · NEW':firstVar?' · NEW VARIANT':''),first||firstVar||m?'good':'');
-  if(N<100)return;
+  if(N<100&&!(first&&META.g<=1))return;
   feed('🌟 <b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
   const cine=N>=1000||sp.rar>=5;bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc',col);
   document.getElementById('bfTier').innerHTML=m&&MUL(m)>=5?MUT[m].nm:RAR[sp.rar];document.getElementById('bfTier').className=m&&MUT[m].css.startsWith('var')?'r7':'';
@@ -140,7 +141,7 @@ const rainFx=(function(){const MAX=520,pos=new Float32Array(MAX*6),sd=new Float3
       if(R[2]){const x=cx+(a-0.5)*120,z=cz+(b-0.5)*120,y=cy+40-((c*70+t*(55+a*20))%70);pos[o]=x;pos[o+1]=y;pos[o+2]=z;pos[o+3]=x+0.5;pos[o+4]=y-2.6;pos[o+5]=z+0.2;}
       else{const u=(c+t*(0.12+a*0.1))%1,x=cx+(a-0.5)*1800+u*380,z=cz+(b-0.5)*1800,y=cy+520-u*430-a*120;pos[o]=x;pos[o+1]=y;pos[o+2]=z;pos[o+3]=x-34;pos[o+4]=y+38;pos[o+5]=z;}}
     geo.attributes.position.needsUpdate=true;};})();
-const evInc=()=>EV.cur&&EV.cur.inc||1,evRegrow=()=>EV.cur&&EV.cur.regrow||1;
+const evInc=()=>(EV.cur&&EV.cur.inc||1)*(META.rushT>0?2:1),evRegrow=()=>EV.cur&&EV.cur.regrow||1;
 function evStart(k){const e=EVENTS[k];if(!e)return;if(EV.cur)evEnd(true);EV.cur=e;EV.look=e.look;EV.rain=e.rain;EV.t=240;EV.n++;
   for(let i=0;i<e.burst;i++)gRespawn({near:true,ev:true,t:i<(e.sure|0)?e.minT:0});gDirty=true;
   sfx('reveal',6);toast(e.ic+' <b style="color:'+e.c+'">'+e.nm+'</b> has begun · 4 minutes<br><small>'+e.d+'</small>','good');
@@ -155,7 +156,7 @@ function evPick(){let T=0;for(const k in EVENTS)T+=EVENTS[k].w;let u=Math.random
 function metaUpdate(dt,t){
   if(EV.cur){EV.t-=dt;if(EV.t<=0)evEnd();}else if(META.tutDone||META.tut>=3){EV.next-=dt;if(EV.next<=0)evStart(evPick());}
   const target=EV.cur?1:0,was=EV.k;if(EV.k!==target)EV.k+=Math.sign(target-EV.k)*Math.min(Math.abs(target-EV.k),dt/3);if(EV.k>0||was>0)evLook(EV.look,EV.k*EV.k*(3-2*EV.k));
-  rainFx(EV.rain,EV.k,t);evHud();tutTick(dt);}
+  rainFx(EV.rain,EV.k,t);evHud();tutTick(dt);rwTick(dt);}
 
 /* ---------- Index: progress, titles, tier rewards ---------- */
 function indexHead(){META.sawIdx=true;const X=idxCalc(),T=TITLES[X.ti],nx=TITLES[X.ti+1];
@@ -177,7 +178,8 @@ const TUT=[
   {t:'Plant it in your zoo',p:'Carry it to an open bed and place it. It earns coins every 5 seconds.',rw:100,ok:()=>plotSp.some(v=>v>=0),at:()=>BASE.built?{x:BASE.x,z:BASE.z}:null},
   {t:'Fill 3 beds',p:'Rarer plants and variants earn far more. Glowing beams mark the rare ones.',rw:250,ok:()=>plotSp.filter(v=>v>=0).length>=3,at:()=>held>=0&&BASE.built?{x:BASE.x,z:BASE.z}:nearG()},
   {t:'Buy 1 Luck',p:'Open the Shop and raise Luck: better variants, rarer plants growing back.',rw:300,ok:()=>(SHOP.up.luck|0)>=1},
-  {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx}];
+  {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx},
+  {t:'Claim your daily reward',p:'Open 🎁 Rewards (N): daily streak, playtime ladder, rebirth and boosts.',rw:200,ok:()=>META.dLast===dayNow()}];
 function nearG(){let b=null,bd=1e9;for(const s of GSP){const d=(s.x-P.x)*(s.x-P.x)+(s.z-P.z)*(s.z-P.z);if(d<bd){bd=d;b=s;}}return b;}
 let tutT=0,tutKey='',tutHold=0;const tutV=new THREE.Vector3();
 function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
@@ -194,10 +196,10 @@ function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHo
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];
-  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title};}
+  return{mu,fm,pm:plotMu.map(v=>v|0),g:META.g,tut:META.tut,td:META.tutDone?1:0,cl:META.claim,best:META.best,bn:META.bestNm,ti:META.title,gm:META.gems,rb:META.reb,pT:Math.max(0,META.potT)|0,rT:Math.max(0,META.rushT)|0,ch:META.charm,bi:META.inv,dl:META.dLast,sk:META.streak,pt:META.pt|0,pc:META.ptC,pd:META.ptDay,cd:META.codes};}
 function metaLoad(){let d=null;try{d=JSON.parse(localStorage.getItem('jungle-island-save-v2')||'null');}catch(_){ }const m=d&&d.meta;
   if(!m){if(d&&d.base&&d.base.built&&(d.base.plots||[]).some(v=>v>=0)){META.tutDone=true;META.tut=TUT.length;}IDX=null;META.title=idxCalc().ti;return;}
   const at={};SPECIES.forEach((s,i)=>{if(!(s.nm in at))at[s.nm]=i;});
   for(const n in m.mu||{})if(n in at)invMu[at[n]]=(m.mu[n]||[]).map(v=>Math.max(0,v|0)).slice(0,MUT.length);for(const n in m.fm||{})if(n in at)foundMu[at[n]]=m.fm[n]|0;
   (m.pm||[]).forEach((v,i)=>{if(i<PLOT_N&&plotSp[i]>=0&&MUT[v|0])plotMu[i]=v|0;});
-  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
+  META.g=m.g|0;META.tut=Math.max(0,m.tut|0);META.tutDone=!!m.td;META.claim=m.cl||{};META.best=+m.best||0;META.bestNm=m.bn||'';META.gems=Math.max(0,m.gm|0);META.reb=Math.min(18,Math.max(0,m.rb|0));META.potT=m.pT|0;META.rushT=m.rT|0;META.charm=Math.max(0,m.ch|0);META.inv={pot:(m.bi&&m.bi.pot)|0,rush:(m.bi&&m.bi.rush)|0};META.dLast=m.dl|0;META.streak=m.sk|0;META.pt=m.pt|0;META.ptC=m.pc|0;META.ptDay=m.pd|0;META.codes=m.cd||{};muFix();IDX=null;META.title=Math.max(m.ti|0,idxCalc().ti);}
