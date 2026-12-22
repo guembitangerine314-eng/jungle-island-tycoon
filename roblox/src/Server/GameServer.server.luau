@@ -358,6 +358,7 @@ local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by the HUD
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
 		gather(player, model)
@@ -526,6 +527,7 @@ for _, plot in plots do
 			prompt.HoldDuration = 0
 			prompt.MaxActivationDistance = 9
 			prompt.RequiresLineOfSight = false
+			prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by the HUD
 			prompt.Parent = bed
 			prompt.Triggered:Connect(function(player)
 				useBed(player, plot, index)
@@ -743,6 +745,16 @@ if RunService:IsStudio() then
 		end
 		for _, item in change.bag or {} do
 			table.insert(data.bag, { p = item.p, v = item.v and GameData.variantIndex[item.v] })
+		end
+		for _, id in change.found or {} do
+			data.found[id] = true
+		end
+		if change.find then
+			local v = change.find.v and GameData.variantIndex[change.find.v]
+			NotifyRemote:FireClient(player, { kind = "find", plant = change.find.p, variant = v, oneIn = GameData.oneIn(change.find.p, v), newSpecies = true, newVariant = false })
+		end
+		if change.feed then
+			NotifyRemote:FireClient(player, { kind = "feed", who = "Tester", plant = change.feed.p, variant = change.feed.v and GameData.variantIndex[change.feed.v], oneIn = 4250 })
 		end
 		if change.seen then
 			data.seen = change.seen

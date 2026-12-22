@@ -564,7 +564,7 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inp
 		return
 	end
 	local isTouch = inputType == Enum.ProximityPromptInputType.Touch
-	local board = make("BillboardGui", { Name = "Prompt", Adornee = prompt.Parent, Size = UDim2.fromOffset(190, 50), StudsOffsetWorldSpace = Vector3.new(0, -1.6, 0), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false }, player.PlayerGui)
+	local board = make("BillboardGui", { Name = "Prompt", Adornee = prompt.Parent, Size = UDim2.fromOffset(190, 50), StudsOffsetWorldSpace = Vector3.new(0, if prompt.Parent and prompt.Parent.Name == "Head" then -1.6 else 3, 0), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false }, player.PlayerGui)
 	local card = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PAPER, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, board)
 	corner(card, 10)
 	stroke(card, LEATHER, 3)
