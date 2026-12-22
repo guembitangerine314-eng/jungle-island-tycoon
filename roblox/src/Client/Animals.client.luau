@@ -266,6 +266,11 @@ local function updateCarried(t: number)
 			entry = nil
 		end
 		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local head = character and character:FindFirstChild("Head")
+		local title = head and head:FindFirstChild("TitleTag")
+		if title and title:IsA("BillboardGui") then
+			title.Enabled = id == nil -- the animal is where the title would be
+		end
 		if id and root and GameData.animalById[id] then
 			if not entry then
 				local rig = AnimalModels.build(id)
@@ -280,7 +285,7 @@ local function updateCarried(t: number)
 				carried[other] = entry
 			end
 			local rig = entry.rig
-			local base = root.CFrame * CFrame.new(0, 3.1 + math.sin(t * 5) * 0.05, 0) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, rig.length * 0.04)
+			local base = root.CFrame * CFrame.new(0, 2.5 + math.sin(t * 5) * 0.05, 0) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, rig.length * 0.04)
 			AnimalModels.pose(rig, base, nil, batchParts, batchFrames)
 		end
 	end

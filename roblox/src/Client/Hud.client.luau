@@ -213,7 +213,7 @@ local function watchHealth(character: Model)
 	local function show()
 		local k = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
 		tween(healthFill, 0.15, { Size = UDim2.fromScale(k, 1) })
-		healthLabel.Text = math.ceil(humanoid.Health) .. " / " .. math.ceil(humanoid.MaxHealth) .. " health"
+		healthLabel.Text = math.max(0, math.ceil(humanoid.Health)) .. " / " .. math.ceil(humanoid.MaxHealth) .. " health"
 	end
 	humanoid.HealthChanged:Connect(show)
 	show()
