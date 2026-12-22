@@ -24,7 +24,7 @@ local function base(b: Builder, p: BasePart, cf: CFrame, color: Color3, material
 	p.CanTouch = false
 	p.CastShadow = false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	if keep or color == GREEN or color == DARK or color == LIME then
+	if keep or color == GREEN or color == DARK or color == LIME or material == Enum.Material.LeafyGrass then
 		p:SetAttribute("Keep", true) -- stems, bark and plain leaves keep their colour when a variant tints the plant
 	end
 	p.Parent = b.model
