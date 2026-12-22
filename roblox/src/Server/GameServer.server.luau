@@ -1362,6 +1362,9 @@ if RunService:IsStudio() then
 			forced = { event = GameData.eventById[change.event], ends = os.time() + (change.seconds or 60) }
 			eventTick()
 		end
+		if change.act then -- press a button for them: { "LikeCamp", userId }
+			actions[change.act[1]](player, data, change.act[2], change.act[3])
+		end
 		if change.boards then
 			BoardService.refresh()
 		end

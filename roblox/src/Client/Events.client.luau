@@ -159,7 +159,7 @@ local function comet(eye: Vector3, look: Vector3)
 	-- most of them where the player is looking, low enough over the trees to be in view
 	local angle = math.atan2(look.Z, look.X) + rng:NextNumber(-0.9, 0.9)
 	local far = rng:NextNumber(500, 1100)
-	local from = eye + Vector3.new(math.cos(angle) * far, far * rng:NextNumber(0.32, 0.6), math.sin(angle) * far)
+	local from = eye + Vector3.new(math.cos(angle) * far, far * rng:NextNumber(0.24, 0.5), math.sin(angle) * far)
 	local side = Vector3.new(-look.Z, 0, look.X).Unit * (if rng:NextInteger(0, 1) == 0 then 1 else -1)
 	local ball = make("Part", { Name = "Comet", Shape = Enum.PartType.Ball, Size = Vector3.one * 7, Position = from, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Material = Enum.Material.Neon, Color = rgb(226, 234, 255) }, workspace)
 	local a = make("Attachment", { Position = Vector3.new(0, 3, 0) }, ball)
