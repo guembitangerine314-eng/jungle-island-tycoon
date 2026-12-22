@@ -203,6 +203,96 @@ function GameData.dailyCoins(day: number, incomePerTick: number): number
 	return math.max(d.floor, math.floor(incomePerTick * d.minutes * 60 / GameData.TICK_SECONDS))
 end
 
+----------------------------------------------------------------------------------------------------
+-- animals
+----------------------------------------------------------------------------------------------------
+GameData.ANIMALS_ON_MAP = 130
+GameData.ANIMAL_RESPAWN_SECONDS = { 20, 60 }
+-- chance of each tier when an animal comes to the island (same for everyone, not changed by luck)
+GameData.ANIMAL_ODDS = { 0.49, 0.27, 0.12, 0.06, 0.04, 0.015, 0.004, 0.001 }
+GameData.SAFE_RADIUS = 215 -- no animal enters the camp meadow
+GameData.CARCASS_OWNER_SECONDS = 45 -- only the hunter can take it for this long
+GameData.CARCASS_SECONDS = 120
+GameData.PEN_SLOTS = 6
+GameData.HOME_COOLDOWN = 360
+GameData.KILL_COINS = { 15, 45, 120, 350, 1000, 3000, 9000, 30000 }
+
+-- mood: "flee" runs away, "calm" fights back when hit, "hunt" attacks on sight
+-- r: body radius, run in studs/s (players walk at 16), wind: seconds of warning before a strike
+GameData.ANIMALS = {
+	{ id = "junglefowl", name = "Red Junglefowl", tier = 1, value = 10, hp = 28, dmg = 0, mood = "flee", sense = 20, walk = 4, run = 13, r = 1.2 },
+	{ id = "mousedeer", name = "Mouse-deer", tier = 1, value = 12, hp = 34, dmg = 0, mood = "flee", sense = 24, walk = 5, run = 14, r = 1.4 },
+	{ id = "macaque", name = "Long-tailed Macaque", tier = 1, value = 13, hp = 42, dmg = 5, mood = "calm", sense = 0, walk = 5, run = 14, r = 1.4, range = 3, wind = 0.55 },
+	{ id = "leopardcat", name = "Leopard Cat", tier = 1, value = 15, hp = 46, dmg = 6, mood = "calm", sense = 0, walk = 4, run = 14, r = 1.5, range = 3, wind = 0.55 },
+	{ id = "capybara", name = "Capybara", tier = 2, value = 30, hp = 90, dmg = 0, mood = "flee", sense = 14, walk = 3, run = 13, r = 1.9 },
+	{ id = "pangolin", name = "Sunda Pangolin", tier = 2, value = 36, hp = 130, dmg = 8, mood = "calm", sense = 0, walk = 3, run = 8, r = 1.8, range = 3, wind = 0.7 },
+	{ id = "kingcobra", name = "King Cobra", tier = 2, value = 42, hp = 110, dmg = 12, mood = "hunt", sense = 24, walk = 3, run = 9, r = 1.6, range = 5, wind = 0.6 },
+	{ id = "wildboar", name = "Wild Boar", tier = 3, value = 85, hp = 260, dmg = 14, mood = "hunt", sense = 34, walk = 4, run = 16, r = 2.3, range = 4, wind = 0.75 },
+	{ id = "komodo", name = "Komodo Dragon", tier = 3, value = 100, hp = 320, dmg = 17, mood = "hunt", sense = 40, walk = 4, run = 14, r = 2.6, range = 4, wind = 0.6, ground = { "Sand", "Grass", "Basalt" } },
+	{ id = "cloudedleopard", name = "Clouded Leopard", tier = 3, value = 115, hp = 290, dmg = 16, mood = "hunt", sense = 46, walk = 5, run = 18, r = 2.3, range = 5, wind = 0.6 },
+	{ id = "orangutan", name = "Bornean Orangutan", tier = 4, value = 240, hp = 760, dmg = 24, mood = "calm", sense = 0, walk = 3, run = 13, r = 2.4, range = 5, wind = 0.7 },
+	{ id = "saltcroc", name = "Saltwater Crocodile", tier = 4, value = 275, hp = 900, dmg = 28, mood = "hunt", sense = 42, walk = 3, run = 13, r = 4, range = 5, wind = 0.55, ground = { "Mud", "Sand" } },
+	{ id = "blackpanther", name = "Black Panther", tier = 4, value = 310, hp = 820, dmg = 26, mood = "hunt", sense = 60, walk = 5, run = 18.5, r = 2.8, range = 6, wind = 0.55 },
+	{ id = "elephant", name = "Asian Elephant", tier = 5, value = 640, hp = 2600, dmg = 40, mood = "calm", sense = 0, walk = 4, run = 14, r = 4.8, range = 6, wind = 0.9 },
+	{ id = "rhino", name = "Sumatran Rhinoceros", tier = 5, value = 740, hp = 2300, dmg = 36, mood = "hunt", sense = 38, walk = 4, run = 17, r = 4, range = 6, wind = 0.85 },
+	{ id = "tiger", name = "Tiger", tier = 5, value = 860, hp = 2000, dmg = 34, mood = "hunt", sense = 70, walk = 5, run = 19, r = 3.4, range = 7, wind = 0.55 },
+	{ id = "mammoth", name = "Woolly Mammoth", tier = 6, value = 1900, hp = 6400, dmg = 48, mood = "calm", sense = 0, walk = 4, run = 14, r = 5.6, range = 7, wind = 0.95 },
+	{ id = "titanoboa", name = "Titanoboa", tier = 6, value = 2600, hp = 5600, dmg = 44, mood = "hunt", sense = 48, walk = 4, run = 14, r = 4.5, range = 9, wind = 0.7, ground = { "Mud", "LeafyGrass" } },
+	{ id = "trex", name = "Tyrannosaurus Rex", tier = 7, value = 7500, hp = 16000, dmg = 60, mood = "hunt", sense = 80, walk = 6, run = 18.5, r = 6, range = 9, wind = 0.85 },
+	{ id = "brachiosaurus", name = "Brachiosaurus", tier = 8, value = 30000, hp = 42000, dmg = 75, mood = "calm", sense = 0, walk = 5, run = 13, r = 11, range = 10, wind = 1.2 },
+}
+GameData.animalById = {}
+GameData.animalsByTier = {}
+for tierIndex in GameData.TIERS do
+	GameData.animalsByTier[tierIndex] = {}
+end
+for _, animal in GameData.ANIMALS do
+	GameData.animalById[animal.id] = animal
+	table.insert(GameData.animalsByTier[animal.tier], animal)
+end
+
+-- what everyone starts with; the weapon shop comes next
+GameData.STARTER_WEAPON = { name = "Machete", dmg = 14, range = 7, cooldown = 0.55 }
+
+function GameData.countOf(map): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end
+
+function GameData.penValue(pen): number
+	local sum = 0
+	for _, id in pen do
+		local animal = GameData.animalById[id]
+		if animal then
+			sum += animal.value
+		end
+	end
+	return sum
+end
+
+-- where a new animal goes: the first empty slot, or the slot of the weakest one if the new one earns more. nil = no place
+function GameData.penSlotFor(pen, slots: number, id: string): (string?, string?)
+	local weakest, weakestValue = nil, math.huge
+	for i = 1, slots do
+		local key = tostring(i)
+		local there = pen[key]
+		if not there then
+			return key, nil
+		end
+		local value = GameData.animalById[there].value
+		if value < weakestValue then
+			weakest, weakestValue = key, value
+		end
+	end
+	if weakest and GameData.animalById[id].value > weakestValue then
+		return weakest, pen[weakest]
+	end
+	return nil, nil
+end
+
 -- 1234567 -> "1,234,567". Used by both the server messages and the HUD so numbers read the same everywhere.
 function GameData.commas(n: number): string
 	local digits = string.format("%.0f", math.floor(n))

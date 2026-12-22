@@ -12,6 +12,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+pcall(function()
+	-- our own health bar replaces the stock one
+	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
 local StateRemote, NotifyRemote, ActionRemote = Remotes:WaitForChild("State"), Remotes:WaitForChild("Notify"), Remotes:WaitForChild("Action")
 
 local player = Players.LocalPlayer
@@ -166,7 +170,7 @@ local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fr
 -- camp buttons
 ----------------------------------------------------------------------------------------------------
 local buttons = {}
-local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 362), Position = UDim2.new(0, 16, 0.5, -150) }, root)
+local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 422), Position = UDim2.new(0, 16, 0.5, -196) }, root)
 for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
 	local b = chunky(stack, UDim2.fromOffset(230, 70), UDim2.fromOffset(0, (i - 1) * 80), IDLE, IDLE_LIP)
 	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
@@ -186,14 +190,58 @@ local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDi
 corner(dailyDot, 18)
 stroke(dailyDot, PAPER, 2)
 
-local bagPlate = paper({ Size = UDim2.fromOffset(330, 40), Position = UDim2.new(0.5, 0, 1, -18), AnchorPoint = Vector2.new(0.5, 1) }, root)
-local bagLabel = label({ Size = UDim2.fromScale(1, 1), TextSize = 17, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, bagPlate)
+local homeButton = chunky(stack, UDim2.fromOffset(230, 52), UDim2.fromOffset(0, 368), LEATHER, LEATHER_DARK)
+local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 22, TextColor3 = PAPER, Text = "Return to Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
+homeButton.button.MouseButton1Click:Connect(function()
+	ActionRemote:FireServer("GoHome")
+end)
+local homeReadyAt = 0
+
+-- health and bag, above the tool bar
+local bagPlate = paper({ Size = UDim2.fromOffset(420, 62), Position = UDim2.new(0.5, 0, 1, -84), AnchorPoint = Vector2.new(0.5, 1) }, root)
+local healthTrack = make("Frame", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 9), BackgroundColor3 = rgb(120, 92, 72), BorderSizePixel = 0 }, bagPlate)
+corner(healthTrack, 10)
+local healthFill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = STAMP, BorderSizePixel = 0 }, healthTrack)
+corner(healthFill, 10)
+local healthLabel = label({ Size = UDim2.fromScale(1, 1), FontFace = BODY_HEAVY, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 }, healthTrack)
+local bagLabel = label({ Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 33), TextSize = 16, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, bagPlate)
+local function watchHealth(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 15) :: Humanoid?
+	if not humanoid then
+		return
+	end
+	local function show()
+		local k = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
+		tween(healthFill, 0.15, { Size = UDim2.fromScale(k, 1) })
+		healthLabel.Text = math.ceil(humanoid.Health) .. " / " .. math.ceil(humanoid.MaxHealth) .. " health"
+	end
+	humanoid.HealthChanged:Connect(show)
+	show()
+end
+player.CharacterAdded:Connect(watchHealth)
+if player.Character then
+	task.spawn(watchHealth, player.Character)
+end
+-- the edges of the view redden when something bites
+local hurtFrame = make("Frame", { Name = "Hurt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 19 }, root)
+local hurtEdges = {}
+for _, e in { { UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0), 90 }, { UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0.78), 270 }, { UDim2.fromScale(0.16, 1), UDim2.fromScale(0, 0), 0 }, { UDim2.fromScale(0.16, 1), UDim2.fromScale(0.84, 0), 180 } } do
+	local f = make("Frame", { Size = e[1], Position = e[2], BackgroundColor3 = rgb(180, 20, 16), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 19 }, hurtFrame)
+	make("UIGradient", { Rotation = e[3], Transparency = NumberSequence.new(0, 1) }, f)
+	table.insert(hurtEdges, f)
+end
+local function showHurt(dmg: number)
+	for _, f in hurtEdges do
+		f.BackgroundTransparency = math.clamp(0.7 - dmg / 90, 0.1, 0.65)
+		tween(f, 0.6, { BackgroundTransparency = 1 })
+	end
+end
 local saveLabel = label({ Size = UDim2.fromOffset(360, 20), Position = UDim2.new(1, -14, 1, -10), AnchorPoint = Vector2.new(1, 1), TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Right, Text = "" }, root)
 
 ----------------------------------------------------------------------------------------------------
 -- messages
 ----------------------------------------------------------------------------------------------------
-local toastList = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(560, 200), Position = UDim2.new(0.5, 0, 1, -70), AnchorPoint = Vector2.new(0.5, 1) }, root)
+local toastList = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(560, 200), Position = UDim2.new(0.5, 0, 1, -158), AnchorPoint = Vector2.new(0.5, 1) }, root)
 make("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, toastList)
 local toastOrder = 0
 local function toast(text: string, tone: string?, seconds: number?)
@@ -358,6 +406,7 @@ local STEPS = {
 	{ text = "A rare plant has come up near your camp. Go and pick it.", done = function(s) return s.gathers >= 2 end, target = "plant" },
 	{ text = "Fill four beds. Every planted bed pays coins every 5 seconds.", done = function(s) return s.beds >= 4 or s.rebirth >= 1 end, target = "camp" },
 	{ text = "Buy Luck once. Luck makes rare plants and variants turn up more often.", done = function(s) return s.luck >= 1 or s.rebirth >= 1 end },
+	{ text = "Beat an animal: walk out of the meadow, click to swing, then " .. use .. " to carry it to the pen behind your camp.", done = function(s) return s.pen >= 1 or s.rebirth >= 1 end },
 	{ text = "Open the Field Index to see every plant on the island.", done = function(s) return s.indexSeen end },
 	{ text = "Expand your camp to 9 beds.", done = function(s) return s.bedCount >= 9 end },
 	{ text = "Save up and Rebirth: coins and Luck start over, your camp earns x1.5 for good.", done = function(s) return s.rebirth >= 1 end },
@@ -692,6 +741,10 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		showFind(info)
 	elseif info.kind == "feed" then
 		feedLine(info.who, info.plant, info.variant, info.oneIn)
+	elseif info.kind == "hurt" then
+		showHurt(info.dmg)
+	elseif info.kind == "died" then
+		toast((if info.by then "A " .. info.by .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else " You keep your coins and your bag."), "bad", 6)
 	elseif info.kind == "offline" then
 		local hours, minutes = math.floor(info.seconds / 3600), math.floor(info.seconds % 3600 / 60)
 		toast("While you were away (" .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min) your camp earned " .. commas(info.coins) .. " coins." .. (if info.capped then " That is the 12 hour limit." else ""), "good", 7)
@@ -725,11 +778,23 @@ StateRemote.OnClientEvent:Connect(function(state)
 	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "At the maximum")
 	setButton("ExpandBeds", "Beds " .. state.bedCount .. " of " .. GameData.BEDS_MAX, state.bedCost, state.coins, "All beds open")
 	setButton("Rebirth", "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
-	bagLabel.Text = "Bag <b>" .. state.bag .. "</b> of " .. state.bagMax .. "     Planted <b>" .. state.beds .. "</b> of " .. state.bedCount
+	bagLabel.Text = "Bag <b>" .. state.bag .. "</b> of " .. state.bagMax .. "     Beds <b>" .. state.beds .. "</b> of " .. state.bedCount .. "     Pen <b>" .. state.pen .. "</b> of " .. state.penSlots
+	homeReadyAt = os.clock() + state.homeWait
 	saveLabel.Text = if state.saving then "" else "Test session: progress is not saved"
 	updateGuide(state)
 	if book.Visible then
 		refreshIndex(state)
 	end
 	refreshDaily(state)
+end)
+
+-- the wait on Return to Camp, counted down here between server messages
+task.spawn(function()
+	while true do
+		local wait = math.ceil(homeReadyAt - os.clock())
+		homeLabel.Text = if wait > 0 then string.format("Camp in %d:%02d", math.floor(wait / 60), wait % 60) else "Return to Camp"
+		homeButton.button.BackgroundColor3 = if wait > 0 then IDLE else LEATHER
+		homeButton.holder.BackgroundColor3 = if wait > 0 then IDLE_LIP else LEATHER_DARK
+		task.wait(0.5)
+	end
 end)

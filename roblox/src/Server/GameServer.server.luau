@@ -9,6 +9,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Odds = require(Shared:WaitForChild("Odds"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local AnimalService = require(script.Parent:WaitForChild("AnimalService"))
 
 local rng = Random.new()
 
@@ -46,6 +47,7 @@ local function incomeOf(data): number
 	for _, item in data.beds do
 		sum += GameData.itemValue(item)
 	end
+	sum += GameData.penValue(data.pen)
 	return math.round(sum * GameData.incomeMult(data.rebirth, data.found))
 end
 
@@ -88,6 +90,9 @@ local function showTitle(player: Player)
 	end
 	gui.Text.Text = title
 end
+
+local carrying = {} -- [Player] = animal id held overhead
+local homeAt = {} -- [Player] = os.clock() when Return to Camp works again
 
 local function today(): number
 	return math.floor(os.time() / 86400) -- UTC day number
@@ -140,6 +145,11 @@ local function sendState(player: Player)
 		tierSets = GameData.tierSets(data.found),
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
+		pen = GameData.countOf(data.pen),
+		penSlots = GameData.PEN_SLOTS,
+		kills = data.kills,
+		carrying = carrying[player],
+		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
 	})
 end
 
@@ -209,7 +219,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local plots = {}
 for _, model in world:WaitForChild("Plots"):GetChildren() do
-	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {} })
+	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {}, penShown = {} })
 end
 table.sort(plots, function(a, b)
 	return a.model.Name < b.model.Name
@@ -253,10 +263,31 @@ local function renderBed(plot, index: number)
 	display.Parent = bed
 end
 
+local function renderPen(plot)
+	for _, part in plot.penShown do
+		part:Destroy()
+	end
+	table.clear(plot.penShown)
+	local owner = plot.owner
+	local data = owner and DataService.get(owner)
+	local pen = plot.model:FindFirstChild("Pen")
+	if not data or not pen then
+		return
+	end
+	local mult = GameData.incomeMult(data.rebirth, data.found)
+	for key, id in data.pen do
+		local spec, slot = GameData.animalById[id], pen:FindFirstChild("Slot" .. key)
+		if spec and slot then
+			table.insert(plot.penShown, AnimalService.showInPen(spec, slot.CFrame, "+" .. GameData.commas(math.round(spec.value * mult)) .. " / " .. GameData.TICK_SECONDS .. "s"))
+		end
+	end
+end
+
 local function renderPlot(plot)
 	for index in plot.bedParts do
 		renderBed(plot, index)
 	end
+	renderPen(plot)
 end
 
 local function moveToCamp(player: Player)
@@ -339,7 +370,8 @@ local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vec
 		if ok then
 			for _, plot in plots do
 				local c = plotCenter(plot)
-				if (Vector3.new(x, c.Y, z) - c).Magnitude < 36 then
+				local penCentre = (plot.model:GetPivot() * CFrame.new(0, 0, 41)).Position
+				if (Vector3.new(x, c.Y, z) - c).Magnitude < 36 or (Vector3.new(x, penCentre.Y, z) - penCentre).Magnitude < 33 then
 					ok = false
 					break
 				end
@@ -544,6 +576,44 @@ local function useBed(player: Player, plot, index: number)
 	sendState(player)
 end
 
+local function setCarrying(player: Player, id: string?)
+	carrying[player] = id
+	if player.Character then
+		player.Character:SetAttribute("Carrying", id) -- every player's device draws it overhead
+	end
+end
+
+local function usePen(player: Player, plot)
+	local data = DataService.get(player)
+	if not data or plot.owner ~= player then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - plot.model.Pen.Gate.Position).Magnitude > 20 then
+		return
+	end
+	local id = carrying[player]
+	if not id then
+		toast(player, "You are not carrying an animal. Beat one out in the jungle, then carry it here.")
+		return
+	end
+	local slot, replaced = GameData.penSlotFor(data.pen, GameData.PEN_SLOTS, id)
+	if not slot then
+		toast(player, "Your pen is full of animals that earn more than this one.", "bad")
+		return
+	end
+	data.pen[slot] = id
+	setCarrying(player, nil)
+	local name = GameData.animalById[id].name
+	if replaced then
+		toast(player, name .. " took the place of your " .. GameData.animalById[replaced].name .. ", which went back to the jungle.", "good")
+	else
+		toast(player, name .. " is up and well in your pen.", "good")
+	end
+	renderPen(plot)
+	sendState(player)
+end
+
 for _, plot in plots do
 	for _, bed in plot.model:WaitForChild("Beds"):GetChildren() do
 		local index = tonumber(bed.Name:match("%d+"))
@@ -563,6 +633,21 @@ for _, plot in plots do
 		end
 	end
 	setSign(plot, "Empty camp")
+	local pen = plot.model:FindFirstChild("Pen")
+	local gate = pen and pen:FindFirstChild("Gate")
+	if gate then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Put in pen"
+		prompt.ObjectText = "Animal pen"
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 14
+		prompt.RequiresLineOfSight = false
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		prompt.Parent = gate
+		prompt.Triggered:Connect(function(player)
+			usePen(player, plot)
+		end)
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -573,6 +658,19 @@ local actions = {}
 
 function actions.SeenIndex(_player, data)
 	data.indexSeen = true
+end
+
+function actions.GoHome(player, _data)
+	local wait = (homeAt[player] or 0) - os.clock()
+	if wait > 0 then
+		return
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or not plotOf[player] then
+		return
+	end
+	homeAt[player] = os.clock() + GameData.HOME_COOLDOWN
+	moveToCamp(player)
 end
 
 function actions.ClaimDaily(player, data)
@@ -686,6 +784,116 @@ local function grantOffline(player: Player, data)
 	end
 end
 
+-- a wooden grip and a broad steel blade, made from parts
+local function buildWeapon(weapon): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = weapon.name
+	tool.CanBeDropped = false
+	tool.ToolTip = weapon.dmg .. " damage"
+	tool:SetAttribute("Weapon", weapon.name)
+	tool:SetAttribute("Cooldown", weapon.cooldown)
+	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = material
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.CFrame = offset
+		return p
+	end
+	local handle = piece("Handle", Vector3.new(0.28, 1.1, 0.34), CFrame.new(), Color3.fromRGB(98, 62, 36), Enum.Material.Wood)
+	handle.Parent = tool
+	for _, extra in {
+		piece("Guard", Vector3.new(0.34, 0.18, 0.7), CFrame.new(0, 0.62, 0), Color3.fromRGB(70, 64, 60), Enum.Material.Metal),
+		piece("Blade", Vector3.new(0.12, 2.7, 0.5), CFrame.new(0, 2.0, -0.04), Color3.fromRGB(188, 194, 200), Enum.Material.Metal),
+		piece("Tip", Vector3.new(0.12, 0.62, 0.62), CFrame.new(0, 3.3, -0.1) * CFrame.Angles(math.rad(24), 0, 0), Color3.fromRGB(188, 194, 200), Enum.Material.Metal),
+	} do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = handle, extra
+		weld.Parent = extra
+		extra.Parent = tool
+	end
+	return tool
+end
+
+local lastHurtBy = {} -- [Player] = animal name
+
+local function outfit(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	local backpack = player:WaitForChild("Backpack", 10)
+	if not humanoid or not backpack then
+		return
+	end
+	local weapon = GameData.STARTER_WEAPON
+	local tool = buildWeapon(weapon)
+	tool.Activated:Connect(function()
+		AnimalService.swing(player, weapon)
+	end)
+	tool.Parent = backpack
+	humanoid:EquipTool(tool)
+	humanoid.Died:Once(function()
+		local id = carrying[player]
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if id and root then
+			AnimalService.dropCarcass(GameData.animalById[id], root.Position, 0, player)
+		end
+		carrying[player] = nil
+		character:SetAttribute("Carrying", nil)
+		NotifyRemote:FireClient(player, { kind = "died", by = lastHurtBy[player], dropped = id and GameData.animalById[id].name })
+		lastHurtBy[player] = nil
+		sendState(player)
+	end)
+end
+
+AnimalService.start(HUB, world, {
+	hurt = function(player: Player, spec)
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			lastHurtBy[player] = spec.name
+			humanoid:TakeDamage(spec.dmg)
+			NotifyRemote:FireClient(player, { kind = "hurt", by = spec.name, dmg = spec.dmg })
+		end
+	end,
+	hit = function(player: Player, at: Vector3, dmg: number)
+		NotifyRemote:FireClient(player, { kind = "hit", at = at, dmg = dmg })
+	end,
+	killed = function(player: Player, spec)
+		local data = DataService.get(player)
+		if not data then
+			return
+		end
+		local coins = GameData.KILL_COINS[spec.tier]
+		data.coins += coins
+		data.kills += 1
+		local first = not data.foundAnimals[spec.id]
+		data.foundAnimals[spec.id] = true
+		toast(player, "You beat a " .. spec.name .. "  +" .. GameData.commas(coins) .. " coins." .. (if first then " Carry it to your pen to keep it." else ""), "good")
+		sendState(player)
+	end,
+	carry = function(player: Player, spec, owner: Player?, owned: boolean): boolean
+		if not DataService.get(player) then
+			return false
+		end
+		if carrying[player] then
+			toast(player, "You are already carrying an animal. Take it to your pen first.", "bad")
+			return false
+		end
+		if owned and owner and owner ~= player and owner.Parent then
+			toast(player, owner.DisplayName .. " beat this one. It is theirs for a little longer.", "bad")
+			return false
+		end
+		setCarrying(player, spec.id)
+		toast(player, "Take the " .. spec.name .. " to the pen behind your camp.")
+		sendState(player)
+		return true
+	end,
+})
+
 local function onPlayerAdded(player: Player)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -699,6 +907,7 @@ local function onPlayerAdded(player: Player)
 
 	player.CharacterAdded:Connect(function(character)
 		task.defer(moveToCamp, player)
+		task.spawn(outfit, player, character)
 		task.spawn(function()
 			character:WaitForChild("Head", 10)
 			showTitle(player)
@@ -746,6 +955,10 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	lastAction[player] = nil
+	carrying[player] = nil
+	homeAt[player] = nil
+	lastHurtBy[player] = nil
+	AnimalService.forget(player)
 	freePlot(player)
 	DataService.release(player)
 end)
@@ -805,6 +1018,19 @@ if RunService:IsStudio() then
 		end
 		if change.feed then
 			NotifyRemote:FireClient(player, { kind = "feed", who = "Tester", plant = change.feed.p, variant = change.feed.v and GameData.variantIndex[change.feed.v], oneIn = 4250 })
+		end
+		if change.animal then -- put one animal near the player
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			AnimalService.debugSpawn(change.animal.id, root.Position + (change.animal.offset or Vector3.new(0, 0, -20)))
+		end
+		if change.pen then
+			data.pen = change.pen
+			if plotOf[player] then
+				renderPen(plotOf[player])
+			end
+		end
+		if change.animalCount then
+			return tostring(AnimalService.count())
 		end
 		if change.daily then
 			-- e.g. { day = 2, ago = 1 }: day 2 was taken one day ago

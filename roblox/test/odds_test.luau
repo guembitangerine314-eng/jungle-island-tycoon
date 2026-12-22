@@ -106,3 +106,33 @@ do
 	assert(#GD.DAILY == 7 and plants == 3)
 	print("daily: 7 cases, coin amounts and plant days ok")
 end
+
+-- animals
+do
+	local GD = require("../src/Shared/GameData")
+	local sum = 0
+	for _, o in GD.ANIMAL_ODDS do sum += o end
+	assert(math.abs(sum - 1) < 1e-9, "animal odds sum " .. sum)
+	assert(#GD.ANIMALS == 20 and #GD.ANIMAL_ODDS == #GD.TIERS)
+	local seen, top = {}, 0
+	for t = 1, 8 do
+		assert(#GD.animalsByTier[t] > 0, "empty tier " .. t)
+		local best = 0
+		for _, a in GD.animalsByTier[t] do
+			assert(not seen[a.value], "same value twice: " .. a.id) seen[a.value] = true
+			assert(a.value > top, a.id .. " earns no more than a lower tier")
+			best = math.max(best, a.value)
+			assert(a.mood == "flee" or (a.dmg > 0 and a.range and a.wind), a.id .. " cannot fight")
+		end
+		top = best
+	end
+	local pen = {}
+	assert(GD.penSlotFor(pen, 2, "tiger") == "1")
+	pen["1"], pen["2"] = "junglefowl", "tiger"
+	local slot, out = GD.penSlotFor(pen, 2, "wildboar")
+	assert(slot == "1" and out == "junglefowl")
+	pen["1"] = "wildboar"
+	assert(GD.penSlotFor(pen, 2, "capybara") == nil)
+	assert(GD.penValue(pen) == 85 + 860)
+	print("animals: 20 species, odds, values and pen rules ok")
+end
