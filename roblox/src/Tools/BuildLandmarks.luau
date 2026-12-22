@@ -297,11 +297,14 @@ do
 	local WIDTH, STEP = 14, 3
 	local m
 	local prev, last
+	local samples = {}
 	local d = plat.r - 95
 	while d < l + 20 do
 		local cx, cz = plat.x + dx * d, plat.z + dz * d
 		local hc = ground(cx, cz)
-		local here = Vector3.new(cx, math.max(hc + 0.6, 0.2), cz)
+		-- the ribbon is flat across, so it rides on the highest ground under its width
+		local high = math.max(hc, ground(cx - dz * 5, cz + dx * 5), ground(cx + dz * 5, cz - dx * 5))
+		local here = Vector3.new(cx, math.max(high + 0.6, 0.2), cz)
 		if not m then
 			m = landmark("Waterfall", "Waterfall", cx, cz)
 			for k = 0, 6 do
@@ -312,23 +315,45 @@ do
 				finish(rock, m, 0xa9a498, Enum.Material.Slate)
 			end
 		end
-		if prev then
-			local seg = Instance.new("Part")
-			seg.Name = "Water"
-			seg.Size = Vector3.new(WIDTH, 0.5, (here - prev).Magnitude + 0.8)
-			seg.CFrame = CFrame.lookAt((here + prev) / 2, here)
-			seg.CanCollide = false
-			seg.CanQuery = false
-			seg.Transparency = 0.25
-			seg.Reflectance = 0.15
-			finish(seg, m, 0x9ad6ec, Enum.Material.Glass)
-		end
+		table.insert(samples, here)
 		table.insert(noGrow, { cx, cz, 13 })
 		prev, last = here, here
 		if hc < -1 then
 			break
 		end
 		d += STEP
+	end
+	-- The water does not hug every bump of the cliff: over any 24-stud stretch it runs like a taut ribbon laid on the
+	-- ground from above, so it leaves the lip and falls clear instead of ducking into the rock.
+	local function along(v: Vector3): number
+		return (v.X - plat.x) * dx + (v.Z - plat.z) * dz
+	end
+	local hull = {}
+	for _, pnt in samples do
+		while #hull >= 2 do
+			local a, b = hull[#hull - 1], hull[#hull]
+			local cross = (along(b) - along(a)) * (pnt.Y - a.Y) - (b.Y - a.Y) * (along(pnt) - along(a))
+			if cross >= 0 and along(pnt) - along(a) <= 24 then
+				table.remove(hull)
+			else
+				break
+			end
+		end
+		table.insert(hull, pnt)
+	end
+	for i = 2, #hull do
+		local a, b = hull[i - 1], hull[i]
+		local steep = math.abs(b.Y - a.Y) > (b - a).Magnitude * 0.5
+		for layer = 1, 2 do
+			local seg = Instance.new("Part")
+			seg.Name = if layer == 1 then "Water" else "Foam"
+			seg.Size = Vector3.new(if layer == 1 then WIDTH else WIDTH * 0.45, if layer == 1 then 0.6 else 0.7, (b - a).Magnitude + 0.8)
+			seg.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, if steep then 1.2 else 0, 0)
+			seg.CanCollide = false
+			seg.CanQuery = false
+			seg.Transparency = if layer == 1 then 0.2 else (if steep then 0.25 else 0.75)
+			finish(seg, m, if layer == 1 then 0x8fd0ea else 0xffffff, if layer == 1 then Enum.Material.Glass else Enum.Material.SmoothPlastic)
+		end
 	end
 	if m and last then
 		m:SetAttribute("At", last)
