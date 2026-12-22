@@ -8,6 +8,8 @@ local NC, ROWS, STEP, HALF = 1152, 32, 4, 2304
 local FLOOR = -48 -- bottom of the solid ground
 local CHUNK = 128 -- columns per write
 local OFF, BASE = 35, 90
+-- Measured in Studio: a cell filled to fraction f shows its surface at bottom + (f + 0.5) * 4, so heights are written half a cell low.
+local SURFACE_BIAS = 2
 
 local MATERIALS = {
 	[0] = Enum.Material.Grass,
@@ -59,7 +61,7 @@ local function writeBand(band: number, data: string): number
 				local h, mat = heights[k], mats[k]
 				for y = 1, ny do
 					local bottom = FLOOR + (y - 1) * STEP
-					local fill = (h - bottom) / STEP
+					local fill = (h - SURFACE_BIAS - bottom) / STEP
 					if fill >= 1 then
 						-- the surface material goes two cells deep, rock below that
 						mx[y][j] = if h - bottom > 12 then ROCK else mat
