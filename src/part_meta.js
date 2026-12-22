@@ -59,41 +59,7 @@ function mutRoll(){const L=luckMul(),e=EV.cur;let best=0;
   if(META.charm>0){META.charm--;if(MUL(best)<5)best=3;}return best;}
 
 /* ---------- HUD pieces made here: event bar, server feed, big find, guide ---------- */
-(function(){const st=document.createElement('style');st.textContent=`
-.mu{font-weight:800;letter-spacing:.3px}
-#evBar{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);z-index:6;pointer-events:none;display:flex;align-items:center;gap:10px;padding:5px 14px;border-radius:999px;font:700 13px var(--ui);color:#eaf3ee;background:rgba(8,18,12,.62);border:1.5px solid rgba(255,255,255,.18);white-space:nowrap;max-width:96vw}
-#evBar b{font-size:14px;letter-spacing:1px}#evBar i{font-style:normal;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis}#evBar u{text-decoration:none;font-variant-numeric:tabular-nums}
-#evBar.live{border-color:var(--ec);box-shadow:0 0 18px var(--ec);background:rgba(8,12,18,.78)}#evBar.live b{color:var(--ec)}
-#feed{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;max-width:min(270px,40vw)}
-#feed div{padding:4px 10px;border-radius:9px;background:rgba(6,14,10,.6);border-left:3px solid var(--fc,#9be7a8);font:600 12.5px/1.3 var(--ui);color:#e8f2ec;animation:rise .25s ease-out;transition:opacity .6s}
-#feed div small{color:var(--muted);font-weight:600}
-#bigFind{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
-#bigFind.on{display:flex}
-#bigFind:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,var(--bc) 0,transparent 58%);opacity:0;animation:bfFlash 2.6s ease-out forwards}
-#bigFind.cine:after{content:'';position:absolute;inset:0;background:#fff;opacity:0;animation:bfWhite .7s ease-out forwards}
-#bigFind>*{position:relative}
-#bfTier{font:900 clamp(34px,9vw,92px)/1 var(--ui);letter-spacing:clamp(2px,1vw,10px);text-transform:uppercase;color:var(--bc);text-shadow:0 0 26px var(--bc),0 4px 0 rgba(0,0,0,.55);animation:bfStamp .45s cubic-bezier(.2,1.6,.4,1) both}
-#bfName{font:800 clamp(18px,4vw,34px) var(--ui);color:#fff;text-shadow:0 2px 8px #000;animation:rise .4s .25s both}
-#bfOdds{font:800 clamp(15px,3vw,24px) var(--ui);color:#ffe9a8;text-shadow:0 2px 8px #000;animation:rise .4s .45s both;font-variant-numeric:tabular-nums}
-#bfNew{font:800 13px var(--ui);letter-spacing:2px;color:#0c1a10;background:#9be7a8;padding:3px 12px;border-radius:999px;animation:rise .4s .6s both}
-@keyframes bfFlash{0%{opacity:.85}100%{opacity:0}}@keyframes bfWhite{0%{opacity:.9}100%{opacity:0}}@keyframes bfStamp{0%{transform:scale(3.2);opacity:0}100%{transform:scale(1);opacity:1}}
-#quest{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(150px + env(safe-area-inset-top));z-index:5;width:min(270px,58vw);padding:9px 12px;border-radius:14px;background:rgba(8,18,12,.72);border:1.5px solid #ffcf5a;box-shadow:0 0 16px rgba(255,207,90,.25);font:600 13px/1.35 var(--ui);color:#eaf3ee;pointer-events:none;display:none}
-#quest.on{display:block}#quest h5{margin:0 0 3px;font:800 11px var(--ui);letter-spacing:1.5px;color:#ffcf5a;display:flex;justify-content:space-between}
-#quest b{display:block;font-size:15px}#quest p{margin:2px 0 0;color:var(--muted);font-weight:500}
-#quest .go{display:flex;align-items:center;gap:8px;margin-top:6px;font:800 14px var(--ui);color:#ffe9a8}#quest .go svg{width:26px;height:26px;transition:transform .15s linear;flex:none}
-#quest .rw{margin-top:5px;font:700 12px var(--ui);color:#9be7a8}
-#quest.done{animation:qPop .5s}@keyframes qPop{0%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 30px #9be7a8}100%{transform:scale(1)}}
-body.bagopen #btnHome,body.bagopen #quest,body.bagopen #feed,body.bagopen #evBar{opacity:0}
-#ixHead{display:grid;gap:8px;margin-bottom:10px}
-#ixHead .ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,207,90,.16),rgba(255,255,255,.03));border:1px solid rgba(255,207,90,.4)}
-#ixHead .ttl b{font:800 19px var(--ui);color:#ffcf5a}#ixHead .ttl span{font:600 13px var(--ui);color:var(--muted)}#ixHead .ttl em{font:800 14px var(--ui);font-style:normal;color:#9be7a8}
-#ixHead .tr{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;font:700 13px var(--ui)}
-#ixHead .tr .bar{height:9px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}#ixHead .tr .bar u{display:block;height:100%;background:var(--rc)}
-#ixHead .tr button{font:800 12px var(--ui);padding:4px 10px;border-radius:9px;border:1.5px solid #9be7a8;background:rgba(155,231,168,.18);color:#d9ffe0;cursor:pointer}
-#ixHead .tr small{font:600 12px var(--ui);color:var(--muted);white-space:nowrap}
-.sp .vr{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.sp .vr i{font:800 10.5px var(--ui);font-style:normal;padding:1px 7px;border-radius:999px;border:1px solid currentColor;opacity:.28}.sp .vr i.on{opacity:1;background:rgba(255,255,255,.08)}
-@media(max-width:560px){#evBar i{display:none}#feed{top:calc(128px + env(safe-area-inset-top));max-width:56vw}#feed{max-width:44vw}#quest{top:calc(184px + env(safe-area-inset-top));width:min(200px,50vw);padding:7px 9px}#quest p{display:none}}`;
-  document.head.appendChild(st);
+(function(){
   const mk=(id,html)=>{const d=document.createElement('div');d.id=id;d.innerHTML=html||'';document.body.appendChild(d);return d;};
   mk('evBar','<b></b><i></i><u></u>');mk('feed');mk('bigFind','<div id="bfTier"></div><div id="bfName"></div><div id="bfOdds"></div><div id="bfNew"></div>');
   mk('quest');const tn=mk('evTint');tn.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1';})();
@@ -108,25 +74,25 @@ const slowK=raw=>{if(slowT<=0)return 1;slowT-=raw;return slowT>0.45?0.22:0.22+0.
 function findShow(i,m,first,firstVar){const sp=SPECIES[i],N=oddsOf(sp.rar,m),col=m&&MUL(m)>=5?MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css:RARCSS[sp.rar],nm=mutSpan(m)+sp.nm;
   if(N>META.best){META.best=N;META.bestNm=(m?MUT[m].nm+' ':'')+sp.nm;}
   const val=sp.val*MUL(m);
-  toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(N>=10?' · 1 in '+fmtN(N):'')+(first?' · NEW':firstVar?' · NEW VARIANT':''),first||firstVar||m?'good':'');
+  toast('+1 '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>'+(first?' <i class="nw">New</i>':firstVar?' <i class="nw">New variant</i>':'')+(N>=10?'<br><small>1 in '+fmtN(N)+'</small>':''),first||firstVar||m?'good':'');
   if(N<100&&!(first&&META.g<=1))return;
-  feed('🌟 <b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
+  feed(ic('star',16)+'<b>You</b> found '+nm+' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span> <small>1 in '+fmtN(N)+'</small>',col);
   const cine=N>=1000||sp.rar>=5;bigEl.classList.remove('on','cine');void bigEl.offsetWidth;bigEl.style.setProperty('--bc',col);
   document.getElementById('bfTier').innerHTML=m&&MUL(m)>=5?MUT[m].nm:RAR[sp.rar];document.getElementById('bfTier').className=m&&MUT[m].css.startsWith('var')?'r7':'';
-  document.getElementById('bfName').innerHTML=nm+(m&&MUL(m)>=5?' · <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>':'')+' · +'+fmtN(val)+' / 5s';
-  document.getElementById('bfOdds').textContent='1 in '+N.toLocaleString();const nw=document.getElementById('bfNew');nw.textContent=first?'NEW IN YOUR INDEX':firstVar?'NEW VARIANT':'';nw.style.display=first||firstVar?'':'none';
+  document.getElementById('bfName').innerHTML=nm+(m&&MUL(m)>=5?' <span class="r'+sp.rar+'">'+RAR[sp.rar]+'</span>':'');
+  document.getElementById('bfOdds').innerHTML='1 in '+N.toLocaleString()+'<small>earns '+fmtN(val)+' every 5 s</small>';const nw=document.getElementById('bfNew');nw.textContent=first?'New in your Index':firstVar?'New variant':'';nw.style.display=first||firstVar?'':'none';
   bigEl.classList.add('on');if(cine)bigEl.classList.add('cine');clearTimeout(bigT);bigT=setTimeout(()=>bigEl.classList.remove('on','cine'),cine?3400:2400);
   sfx('reveal',Math.min(9,sp.rar+(m?2:0)+(cine?1:0)));if(cine){slowT=1.5;camShake=Math.max(camShake,0.55);}}
 
 /* ---------- jungle events ---------- */
 const EVENTS={
-  monsoon:{k:'monsoon',nm:'MONSOON',ic:'🌧️',c:'#6fe6ff',w:4,luck:1.5,regrow:3,burst:28,d:'Luck ×1.5 · plants grow back 3× faster · Shocked variants (×3)',
+  monsoon:{k:'monsoon',nm:'Monsoon',ic:'rain',c:'#6fe6ff',w:4,luck:1.5,regrow:3,burst:28,d:'Luck ×1.5, plants regrow 3× faster, Shocked variants appear',
     look:{sun:0xbfd0e0,si:0.5,hi:0.7,hc:0xa8b8c8,vg:'40,60,80',fog:0x8fa3ad,hor:0x9fb1b8,zen:0x55697a},rain:[0x9fd8ff,520,1]},
-  golden:{k:'golden',nm:'GOLDEN HOUR',ic:'🌅',c:'#ffd23f',w:4,inc:2,mutK:{3:12},burst:20,d:'Zoo income ×2 · Golden variants 12× likelier',
+  golden:{k:'golden',nm:'Golden Hour',ic:'sun',c:'#ffd23f',w:4,inc:2,mutK:{3:12},burst:20,d:'Zoo income ×2, Golden variants 12× likelier',
     look:{sun:0xffa040,si:1.15,hi:0.9,hc:0xffd9a0,vg:'255,170,40',fog:0xf1c98a,hor:0xf6cf96,zen:0x5a8fc9}},
-  blood:{k:'blood',nm:'BLOOD MOON',ic:'🌕',c:'#ff4460',w:2,tb:6,minT:3,sure:2,burst:30,d:'Legendary and rarer ×6 · Bloodlit variants (×6)',
+  blood:{k:'blood',nm:'Blood Moon',ic:'moon',c:'#ff4460',w:2,tb:6,minT:3,sure:2,burst:30,d:'Legendary and rarer plants ×6, Bloodlit variants appear',
     look:{sun:0xff6a55,si:0.75,hi:0.55,hc:0xe8a0a0,vg:'120,0,20',fog:0x5a1c22,hor:0x6a2026,zen:0x1a0a14}},
-  star:{k:'star',nm:'STARFALL',ic:'🌠',c:'#9db4ff',w:1,tb:25,minT:5,sure:1,burst:26,d:'Celestial and rarer ×25 · Starstruck variants (×10)',
+  star:{k:'star',nm:'Starfall',ic:'comet',c:'#9db4ff',w:1,tb:25,minT:5,sure:1,burst:26,d:'Celestial and rarer plants ×25, Starstruck variants appear',
     look:{sun:0x8fa4ff,si:0.6,hi:0.42,hc:0x7f90ff,vg:'20,30,140',fog:0x1c2450,hor:0x283070,zen:0x060a24},rain:[0xdfe8ff,60,0]}};
 const EV={cur:null,t:0,next:150,k:0,look:null,n:0};
 const evLook=(function(){const hemi=scene.children.find(o=>o.isHemisphereLight),B={sun:sun.color.clone(),si:sun.intensity,hi:hemi?hemi.intensity:1,hc:hemi?hemi.color.clone():null,fog:scene.fog.color.clone(),hor:sky.material.uniforms.uHor.value.clone(),zen:sky.material.uniforms.uZen.value.clone()},c=new THREE.Color();
@@ -144,14 +110,14 @@ const rainFx=(function(){const MAX=520,pos=new Float32Array(MAX*6),sd=new Float3
 const evInc=()=>(EV.cur&&EV.cur.inc||1)*(META.rushT>0?2:1),evRegrow=()=>EV.cur&&EV.cur.regrow||1;
 function evStart(k){const e=EVENTS[k];if(!e)return;if(EV.cur)evEnd(true);EV.cur=e;EV.look=e.look;EV.rain=e.rain;EV.t=240;EV.n++;
   for(let i=0;i<e.burst;i++)gRespawn({near:true,ev:true,t:i<(e.sure|0)?e.minT:0});gDirty=true;
-  sfx('reveal',6);toast(e.ic+' <b style="color:'+e.c+'">'+e.nm+'</b> has begun · 4 minutes<br><small>'+e.d+'</small>','good');
-  feed(e.ic+' <b style="color:'+e.c+'">'+e.nm+'</b> · '+e.burst+' plants sprouted near you',e.c);evHud(true);}
+  sfx('reveal',6);toast('<b style="color:'+e.c+'">'+e.nm+'</b> has begun<br><small>'+e.d+' for 4 minutes</small>','good');
+  feed(ic(e.ic,16)+'<b style="color:'+e.c+'">'+e.nm+'</b> began. '+e.burst+' plants sprouted near you',e.c);evHud(true);}
 function evEnd(quiet){const e=EV.cur;if(!e)return;EV.cur=null;EV.next=360+Math.random()*180;let n=0;for(const s of GSP.filter(s=>s.ev)){gUnlist(s);n++;}gDirty=true;
-  if(!quiet){toast(e.ic+' '+e.nm+' is over','');feed(e.ic+' '+e.nm+' ended'+(n?' · '+n+' event plants withered':''),'#8aa');}evHud(true);}
+  if(!quiet){toast(e.nm+' is over','');feed(ic(e.ic,16)+e.nm+' ended'+(n?'. '+n+' event plants withered':''),'#8aa');}evHud(true);}
 let evKey='';
 function evHud(force){const e=EV.cur,sec=Math.max(0,Math.ceil(e?EV.t:EV.next)),tm=(sec/60|0)+':'+('0'+sec%60).slice(-2),key=(e?e.k:'-')+tm;if(key===evKey&&!force)return;evKey=key;
-  evBar.classList.toggle('live',!!e);if(e){evBar.style.setProperty('--ec',e.c);evBar.children[0].textContent=e.ic+' '+e.nm;evBar.children[1].textContent=e.d;evBar.children[2].textContent=tm;}
-  else{evBar.children[0].textContent='';evBar.children[1].textContent='Next jungle event';evBar.children[2].textContent=tm;}}
+  evBar.classList.toggle('live',!!e);if(e){evBar.style.setProperty('--ec',e.c);if(evBar._e!==e.k){evBar._e=e.k;evBar.children[0].innerHTML=ic(e.ic,22)+e.nm;evBar.children[1].textContent=e.d;}evBar.children[2].textContent=tm;}
+  else{if(evBar._e!=='-'){evBar._e='-';evBar.children[0].innerHTML='';evBar.children[1].textContent='Next jungle event in';}evBar.children[2].textContent=tm;}}
 function evPick(){let T=0;for(const k in EVENTS)T+=EVENTS[k].w;let u=Math.random()*T;for(const k in EVENTS){u-=EVENTS[k].w;if(u<=0)return k;}return'monsoon';}
 function metaUpdate(dt,t){
   if(EV.cur){EV.t-=dt;if(EV.t<=0)evEnd();}else if(META.tutDone||META.tut>=3){EV.next-=dt;if(EV.next<=0)evStart(evPick());}
@@ -160,16 +126,16 @@ function metaUpdate(dt,t){
 
 /* ---------- Index: progress, titles, tier rewards ---------- */
 function indexHead(){META.sawIdx=true;const X=idxCalc(),T=TITLES[X.ti],nx=TITLES[X.ti+1];
-  let h='<div id="ixHead"><div class="ttl"><b>'+T.nm+'</b><span>'+X.have+' / '+X.all+' species · '+X.vars+' variants</span><em>🍀 Luck +'+X.bonus+'% from your Index</em>'+
-    (nx?'<span style="flex-basis:100%">Next title: <b style="font-size:14px;color:#fff">'+nx.nm+'</b> at '+Math.ceil(nx.f*X.all)+' species (+'+nx.luck+'% luck) · every 3 variants: +1% luck'+(META.best?' · Best find: '+META.bestNm+' (1 in '+fmtN(META.best)+')':'')+'</span>':'')+'</div>';
+  let h='<div id="ixHead"><div class="ttl"><b>'+T.nm+'</b><span>'+X.have+' of '+X.all+' species, '+X.vars+(X.vars===1?' variant':' variants')+'</span><em>'+ic('clover',18)+'Luck +'+X.bonus+'% from your Index</em>'+
+    (nx?'<span style="flex-basis:100%">Next title: <b>'+nx.nm+'</b> at '+Math.ceil(nx.f*X.all)+' species (+'+nx.luck+'% luck). Every 3 variants add 1% luck.'+(META.best?' Best find: '+META.bestNm+', 1 in '+fmtN(META.best)+'.':'')+'</span>':'')+'</div>';
   for(let r=0;r<8;r++){if(!X.tot[r])continue;const full=X.got[r]>=X.tot[r];
     h+='<div class="tr" style="--rc:'+RARCSS[r]+'"><span class="r'+r+'">'+RAR[r]+'</span><div class="bar"><u style="width:'+(X.got[r]/X.tot[r]*100).toFixed(0)+'%"></u></div>'+
-      (META.claim[r]?'<small>✓ +'+TIERLUCK[r]+'% luck</small>':full?'<button data-claim="'+r+'">Claim '+fmtN(TIERCOIN[r])+' '+COIN+' · +'+TIERLUCK[r]+'% luck</button>':'<small>'+X.got[r]+' / '+X.tot[r]+' plants · '+fmtN(TIERCOIN[r])+' '+COIN+' + '+TIERLUCK[r]+'% luck</small>')+'</div>';}
+      (META.claim[r]?'<small>'+ic('check',14)+'+'+TIERLUCK[r]+'% luck</small>':full?'<button class="jb gold sm" data-claim="'+r+'">Claim '+fmtN(TIERCOIN[r])+' '+COIN+' and '+TIERLUCK[r]+'% luck</button>':'<small>'+X.got[r]+' of '+X.tot[r]+' plants for '+fmtN(TIERCOIN[r])+' '+COIN+' and '+TIERLUCK[r]+'% luck</small>')+'</div>';}
   return h+'</div>';}
-function varBadges(i){if(!isGath(SPECIES[i]))return'';const b=foundMu[i]|0;let h='<div class="vr">';for(let m=1;m<MUT.length;m++)h+='<i class="'+(b>>m&1?'on':'')+'" style="color:'+(MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css)+'">'+MUT[m].nm+' ×'+MUT[m].mul+'</i>';return h+'</div>';}
+function varBadges(i){if(!isGath(SPECIES[i]))return'';const b=foundMu[i]|0;let h='<div class="vr">';for(let m=1;m<MUT.length;m++)h+='<i class="'+(b>>m&1?'on':'')+'" style="--c:'+(MUT[m].css.startsWith('var')?'#ff7ad9':MUT[m].css)+'">'+MUT[m].nm+' ×'+MUT[m].mul+'</i>';return h+'</div>';}
 document.getElementById('codexPanel').addEventListener('click',e=>{const b=e.target.closest('[data-claim]');if(!b)return;const r=+b.dataset.claim,X=idxCalc();if(META.claim[r]||X.got[r]<X.tot[r])return;
-  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found · +'+fmtN(TIERCOIN[r])+' '+COIN+' · +'+TIERLUCK[r]+'% luck forever','good');feed('📖 <b>You</b> completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
-function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b> · Luck +'+T.luck+'%','good');feed('🏅 <b>You</b> earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
+  META.claim[r]=1;coins+=TIERCOIN[r];IDX=null;sfx('reveal',r+2);toast('Every '+RAR[r]+' plant found<br><small>+'+fmtN(TIERCOIN[r])+' '+COIN+' and +'+TIERLUCK[r]+'% luck forever</small>','good');feed(ic('book',16)+'<b>You</b> completed the '+RAR[r]+' Index',RARCSS[r]);eqRender();saveGame();});
+function titleCheck(){const old=META.title;IDX=null;const X=idxCalc();if(X.ti>old){META.title=X.ti;const T=TITLES[X.ti];toast('New title: <b style="color:#ffcf5a">'+T.nm+'</b><br><small>Luck +'+T.luck+'%</small>','good');feed(ic('medal',16)+'<b>You</b> earned the title <b style="color:#ffcf5a">'+T.nm+'</b>','#ffcf5a');sfx('reveal',4);}}
 
 /* ---------- the first minutes: one step at a time, with an arrow ---------- */
 const TUT=[
@@ -179,20 +145,20 @@ const TUT=[
   {t:'Fill 3 beds',p:'Rarer plants and variants earn far more. Glowing beams mark the rare ones.',rw:250,ok:()=>plotSp.filter(v=>v>=0).length>=3,at:()=>held>=0&&BASE.built?{x:BASE.x,z:BASE.z}:nearG()},
   {t:'Buy 1 Luck',p:'Open the Shop and raise Luck: better variants, rarer plants growing back.',rw:300,ok:()=>(SHOP.up.luck|0)>=1},
   {t:'Open your Index',p:'Backpack › Index. Finding species earns titles and permanent luck.',rw:300,ok:()=>META.sawIdx},
-  {t:'Claim your daily reward',p:'Open 🎁 Rewards (N): daily streak, playtime ladder, rebirth and boosts.',rw:200,ok:()=>META.dLast===dayNow()}];
+  {t:'Claim your daily reward',p:'Open Rewards (N) for your daily streak, playtime ladder, rebirth and boosts.',rw:200,ok:()=>META.dLast===dayNow()}];
 function nearG(){let b=null,bd=1e9;for(const s of GSP){const d=(s.x-P.x)*(s.x-P.x)+(s.z-P.z)*(s.z-P.z);if(d<bd){bd=d;b=s;}}return b;}
 let tutT=0,tutKey='',tutHold=0;const tutV=new THREE.Vector3();
 function tutTick(dt){if(META.tutDone){if(questEl.classList.contains('on')&&tutHold<=0)questEl.classList.remove('on');tutHold-=dt;return;}
   tutT-=dt;if(tutT>0)return;tutT=0.2;if(tutHold>0){tutHold-=0.2;return;}
   const S=TUT[META.tut];if(!S){META.tutDone=true;saveGame();return;}
   if(S.ok()){coins+=S.rw;META.tut++;sfx('buy');questEl.classList.remove('done');void questEl.offsetWidth;questEl.classList.add('done');
-    const last=META.tut>=TUT.length;questEl.innerHTML='<h5><span>'+(last?'GUIDE COMPLETE':'DONE')+'</span><span>'+META.tut+' / '+TUT.length+'</span></h5><b>✓ '+S.t+'</b><div class="rw">+'+S.rw+' '+COIN+'</div>'+(last?'<p>Jungle events start every few minutes. Watch the bar at the top.</p>':'');
+    const last=META.tut>=TUT.length;questEl.innerHTML='<i class="stamp">'+(last?'All done':'Done')+'</i><h5>Step '+META.tut+' of '+TUT.length+'</h5><b>'+S.t+'</b><div class="rw">+'+S.rw+' '+COIN+'</div>'+(last?'<p>Jungle events start every few minutes. Watch the bar at the top.</p>':'');
     tutKey='';tutHold=last?5:1.4;if(last)META.tutDone=true;eqRender();saveGame();return;}
   const tg=S.at&&S.at();let go='';
   if(tg){const dx=tg.x-P.x,dz=tg.z-P.z,d=Math.hypot(dx,dz);camera.getWorldDirection(tutV);const fx=tutV.x,fz=tutV.z,ang=Math.atan2(dx*-fz+dz*fx,dx*fx+dz*fz);
-    go='<div class="go"><svg viewBox="0 0 24 24" style="transform:rotate('+ang.toFixed(2)+'rad)"><path fill="#ffcf5a" stroke="#3a2a00" stroke-width="1.2" stroke-linejoin="round" d="M12 2 20 20 12 15.500 4 20Z"/></svg>'+(d<12?'right here':Math.round(d/3)+' m')+'</div>';}
+    go='<div class="go"><span style="transform:rotate('+ang.toFixed(2)+'rad)">'+ic('arrow',24)+'</span>'+(d<12?'Right here':Math.round(d/3)+' m away')+'</div>';}
   const key=META.tut+go;if(key===tutKey)return;tutKey=key;questEl.classList.add('on');
-  questEl.innerHTML='<h5><span>GUIDE</span><span>'+(META.tut+1)+' / '+TUT.length+'</span></h5><b>'+S.t+'</b><p>'+S.p+'</p>'+go+'<div class="rw">Reward: '+S.rw+' '+COIN+'</div>';}
+  questEl.innerHTML='<h5>Step '+(META.tut+1)+' of '+TUT.length+'</h5><b>'+S.t+'</b><p>'+S.p+'</p>'+go+'<div class="rw">Reward '+S.rw+' '+COIN+'</div>';}
 
 /* ---------- saving (by species name, so a changed species list never scrambles it) ---------- */
 function metaSave(){const mu={},fm={};for(const k in invMu)if(muCount(k)>0)mu[SPECIES[k].nm]=invMu[k].map(v=>v|0);for(const k in foundMu)if(foundMu[k])fm[SPECIES[k].nm]=foundMu[k];

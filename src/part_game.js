@@ -217,7 +217,7 @@ function update(dt,t){
   {let key='',html='',col='#ffcf5a',fn=null;if(!P.dead&&hbGel>=0&&SHOP.gel[hbGel]>0){const G=GELS[hbGel];key='gel'+hbGel;html='Eat '+G.nm+' <small>+'+G.reg+' hp/s · attack ×'+G.atk+' · '+G.dur+' s</small>';col=G.c;fn=()=>gelEat(hbGel);}
     else if(!P.dead){const a=baseAction()||wildAction(!!gBest);
       if(a){key=a.key;html=a.html;col=a.col;fn=a.fn;}
-      else if(gBest){const s=SPECIES[gBest.sp],gb=gBest;key='g'+gb.seed+':'+gb.sp;html='Gather '+s.nm+' <span class="r'+s.rar+'">'+RAR[s.rar]+'</span>'+incLine(s)+'<small>'+s.sci+' · 1 in '+fmtN(oddsOf(s.rar,0))+(luckMul()>1.001?' · 🍀 luck ×'+luckMul().toFixed(2):'')+'</small>';col=RARCSS[s.rar];fn=()=>gCollect(gb);}}
+      else if(gBest){const s=SPECIES[gBest.sp],gb=gBest;key='g'+gb.seed+':'+gb.sp;html='Gather '+s.nm+' <span class="r'+s.rar+'">'+RAR[s.rar]+'</span>'+incLine(s)+'<small>'+s.sci+' · 1 in '+fmtN(oddsOf(s.rar,0))+(luckMul()>1.001?' · luck ×'+luckMul().toFixed(2):'')+'</small>';col=RARCSS[s.rar];fn=()=>gCollect(gb);}}
     if(key!==actKey){actKey=key;gatherBtn.classList.toggle('on',!!key);if(key){gatherBtn.innerHTML=(coarse?'':'['+keyName(KB.act)+'] ')+html;gatherBtn.style.setProperty('--gc',col);}}actFn=fn;}
   if(ST.auto&&!P.dead){autoT+=dt;if(autoT>0.3){autoT=0;for(const s of gNear){if(s.until>t)continue;if(Math.hypot(s.x-P.x,s.z-P.z)<ST.auto){gCollect(s);break;}}}}
   animalsUpdate(dt,t);shotsUpdate(dt);baseUpdate(dt);heldUpdate(dt);wildUpdate(dt,t);shopUpdate(dt,t);metaUpdate(dt,t);
@@ -312,10 +312,10 @@ function hud(){hbTick();skHud();homeHud();{const c=atkCd>0?Math.round(atkCd/atkM
   if(P.poison&&!P.dead){hurtEl.classList.add('poison');hurtEl.style.opacity='0.6';}else if(hurtEl.classList.contains('poison')){hurtEl.style.opacity='0';hurtEl.classList.remove('poison');}
   if(coins!==lastCoins){const gain=coins-(lastCoins<0?coins:lastCoins);lastCoins=coins;if(gain>0){coinBump(gain);}else coinShown=coins;}
   if(coinShown!==coins){coinShown=coins;coinsEl.textContent=fmtC(Math.round(coinShown));}
-  let al='';if(foe&&foeT>0&&!foe.deadT)al=SPEC[foe.t].name+' · HP '+Math.max(0,Math.ceil(foe.hp))+' / '+ASTAT[foe.t].hp;else if(threat)al='⚠ '+SPEC[threat.t].name+' '+Math.round(Math.hypot(threat.x-P.x,threat.z-P.z)/2.9)+'m';
+  let al='';if(foe&&foeT>0&&!foe.deadT)al=SPEC[foe.t].name+' · HP '+Math.max(0,Math.ceil(foe.hp))+' / '+ASTAT[foe.t].hp;else if(threat)al=SPEC[threat.t].name+' '+Math.round(Math.hypot(threat.x-P.x,threat.z-P.z)/2.9)+'m';
   alertEl.textContent=al;alertEl.classList.toggle('on',!!al);
   const rate=incomeRate(),gk=ZP.on?'':BASE.built?(rate?'':'place'):BASE.t>=0?'':'build'+Math.round(Math.hypot(P.x-BASE.sx,P.z-BASE.sz)/2.9);
-  if(gk!==goalKey){goalKey=gk;goalEl.classList.toggle('on',!!gk);if(gk)goalEl.textContent=gk==='place'?'★ Bring plants and animals to your zoo':'★ Build your zoo · '+gk.slice(5)+' m';}
+  if(gk!==goalKey){goalKey=gk;goalEl.classList.toggle('on',!!gk);if(gk)goalEl.textContent=gk==='place'?'Bring plants and animals to your zoo':'Build your zoo · '+gk.slice(5)+' m';}
   if(rate!==lastRate){lastRate=rate;rateEl.classList.toggle('on',rate>0);rateEl.innerHTML='<i>▲</i>+'+fmtC(rate)+'<small>/ 5s</small>';}}
 const mini=document.getElementById('mini'),mctx=mini.getContext('2d');
 function arrow(c,x,y,s,face){c.save();c.translate(x,y);c.rotate(Math.PI-face);c.beginPath();c.moveTo(0,-s);c.lineTo(s*0.72,s*0.8);c.lineTo(0,s*0.38);c.lineTo(-s*0.72,s*0.8);c.closePath();c.fillStyle='#fff';c.strokeStyle='#14231a';c.lineWidth=s*0.28;c.lineJoin='round';c.stroke();c.fill();c.restore();}

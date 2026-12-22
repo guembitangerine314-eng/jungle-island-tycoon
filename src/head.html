@@ -155,7 +155,7 @@ body.touch #stickZone{display:block}
 body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:normal;text-align:center;width:max-content;max-width:86vw}
 </style>
 <div id="dpad" aria-label="Movement buttons"><button data-d="u" aria-label="Forward">▲</button><button data-d="l" aria-label="Left">◀</button><button data-d="r" aria-label="Right">▶</button><button data-d="d" aria-label="Back">▼</button></div><div id="stickZone" aria-label="Movement stick"><div id="stick"><div id="knob"></div></div></div>
-<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)">🔭</button>
+<div id="skFlash"></div><div id="skBar"></div><div id="scope"><i></i><b></b></div><button id="btnZoom" class="chip touchBtn" aria-label="Zoom (hold)"><svg class="ic" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" stroke="#16240f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M14 21l-4 8M15 21l5 8" fill="none" stroke-width="2.400"/><path d="M4 18l14-8 3.500 6-14 8z" fill="#6fc4f5"/><path d="M18 10l6-3.500 3.500 6-6 3.500z" fill="#d99a22"/></svg></button>
 <button id="btnRun" class="chip touchBtn" aria-pressed="false">Run</button>
 <button id="btnJump" class="chip touchBtn">Jump</button>
 <button id="btnAtk" class="chip touchBtn">Attack</button>
@@ -279,7 +279,7 @@ body.touch #help{bottom:calc(262px + env(safe-area-inset-bottom));white-space:no
 </div>
 <div id="pullFx" role="dialog" aria-label="Pull results">
   <div class="pfRays"></div><div class="pfVoid"></div><div class="pfPrimal"></div>
-  <div class="pfJungle"><b class="c1">🌿</b><b class="c2">🌴</b><b class="c3">🌿</b><b class="c4">🌴</b></div><div id="pfFlies"></div>
+  <div class="pfJungle"><b class="c1"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#0e2a12" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 28C3 12 13 3 28 4c1 15-8 25-24 24z" fill="#3fae52"/><path d="M4 28C3 12 13 3 28 4z" fill="#58cf6a" stroke="none"/><path d="M6 26L24 8M10 22v-8M14 18h8M18 14v-5M21 11h5" fill="none"/></svg></b><b class="c2"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#0e2a12" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 28C3 12 13 3 28 4c1 15-8 25-24 24z" fill="#3fae52"/><path d="M4 28C3 12 13 3 28 4z" fill="#58cf6a" stroke="none"/><path d="M6 26L24 8M10 22v-8M14 18h8M18 14v-5M21 11h5" fill="none"/></svg></b><b class="c3"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#0e2a12" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 28C3 12 13 3 28 4c1 15-8 25-24 24z" fill="#3fae52"/><path d="M4 28C3 12 13 3 28 4z" fill="#58cf6a" stroke="none"/><path d="M6 26L24 8M10 22v-8M14 18h8M18 14v-5M21 11h5" fill="none"/></svg></b><b class="c4"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#0e2a12" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 28C3 12 13 3 28 4c1 15-8 25-24 24z" fill="#3fae52"/><path d="M4 28C3 12 13 3 28 4z" fill="#58cf6a" stroke="none"/><path d="M6 26L24 8M10 22v-8M14 18h8M18 14v-5M21 11h5" fill="none"/></svg></b></div><div id="pfFlies"></div>
   <div class="pfTitle" id="pfTitle"></div>
   <div class="pfHaloW"><div class="pfHalo"></div></div><div class="pfChest" id="pfChest"></div><div id="pfSpot"></div>
   <div class="pfRing"></div><div class="pfRing r2"></div><div class="pfRing r3"></div><div id="pfBurst"></div>
@@ -876,7 +876,7 @@ body.cm-float #stickZone{width:46vw;height:58vh}body.cm-float #stick{opacity:.55
 @keyframes pfCardIn{from{translate:0 90vh;rotate:25deg}}
 .pfCard .back{background:radial-gradient(circle at 50% 40%,#3a9a48,#14401e 70%),repeating-linear-gradient(45deg,#2c6030 0 10px,#1d4a26 10px 20px);background-blend-mode:overlay;border:3px solid #ffe9a8;box-shadow:0 0 16px rgba(255,233,168,.5),0 8px 18px rgba(0,0,0,.6);animation:pfBackGlow 1.2s linear infinite}
 @keyframes pfBackGlow{0%{border-color:#ff3b5c}20%{border-color:#ffe45c}40%{border-color:#7dff5a}60%{border-color:#3ae0d8}80%{border-color:#c77dff}100%{border-color:#ff3b5c}}
-.pfCard .back::after{content:'🌿'!important;font-size:46px!important;-webkit-text-stroke:0!important}
+.pfCard .back::after{content:''!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28C3 12 13 3 28 4c1 15-8 25-24 24z' fill='%2358cf6a' stroke='%230e2a12' stroke-width='1.500'/%3E%3Cpath d='M6 26L24 8M10 22v-8M14 18h8' fill='none' stroke='%230e2a12' stroke-width='1.500'/%3E%3C/svg%3E") center/48px no-repeat}
 .pfCard .front::after{content:'';position:absolute;inset:0;z-index:2;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 48%,rgba(160,255,240,.35) 52%,transparent 65%);background-size:280% 100%;animation:pfGl 2.2s linear infinite;animation-delay:calc(var(--i)*-0.3s);pointer-events:none}
 .pfCard.t6 .front,.pfCard.t7 .front,.pfCard.t8 .front,.pfCard.t9 .front,.pfCard.t10 .front{animation:pfBackGlow .9s linear infinite;box-shadow:0 0 26px var(--tc),inset 0 0 22px rgba(255,255,255,.25)}
 .pfCard.flip .front img{animation:pfIcon 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*-0.4s)}

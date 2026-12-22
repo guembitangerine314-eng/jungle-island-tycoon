@@ -387,11 +387,11 @@ function animalsUpdate(dt,t){threat=null;let td=1e9,gone=false;
     const set=s=>{A.state=s;A.st=0;};
     switch(A.state){
       case'idle':if(sees&&S.shy)set('flee');
-        else if(sees&&dh<S.leash){set('chase');if(!M.snake&&!(t-A.told<25)){A.told=t;toast('⚠ '+S.a+' has spotted you','bad');}}
+        else if(sees&&dh<S.leash){set('chase');if(!M.snake&&!(t-A.told<25)){A.told=t;toast(ic('warn',18)+S.a+' has spotted you','bad');}}
         else{if(A.st>A.wt){A.st=0;A.wt=2+A.rnd()*6;A.go=A.rnd()<0.65;const a=A.rnd()*6.283,r=10+A.rnd()*(S.sea?120:40);A.tx=A.hx+Math.cos(a)*r;A.tz=A.hz+Math.sin(a)*r;}
           if(A.go){moved=moveA(A,A.tx,A.tz,S.walk,dt,1.6);if(Math.hypot(A.tx-A.x,A.tz-A.z)<3||!moved)A.go=false;}}break;
       case'chase':if(!sees||dh>S.leash)set('return');
-        else if(S.sp&&t>(A.spT||0)&&A.st>0.5&&d<S.sp.far&&d>S.sp.near){A.spT=t+S.sp.cd;A.sx=P.x;A.sz=P.z;A.sn=0;set('sp1');if(!(t-(A.spSaid||-99)<30)){A.spSaid=t;toast('⚠ '+S.name+': '+S.sp.nm+'!','bad');}}
+        else if(S.sp&&t>(A.spT||0)&&A.st>0.5&&d<S.sp.far&&d>S.sp.near){A.spT=t+S.sp.cd;A.sx=P.x;A.sz=P.z;A.sn=0;set('sp1');if(!(t-(A.spSaid||-99)<30)){A.spSaid=t;toast(ic('warn',18)+S.name+': '+S.sp.nm+'!','bad');}}
         else if(d<S.range&&A.st>0.25){set('wind');}
         else moved=moveA(A,P.x,P.z,(S.croc&&inWater)?S.swim:S.run,dt,S.charge?2.6:4.5);break;
       case'flee':moved=moveA(A,A.x-dx/(d||1)*40,A.z-dz/(d||1)*40,S.run,dt,5);if(d>Math.max(70,S.sense*2.4)||A.st>10||pSafe)set('idle');break;

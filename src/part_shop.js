@@ -27,11 +27,11 @@ const WT={
 /* The shop has three sections: STATS (permanent multipliers bought with coins), WEAPONS (boxes, one set per kind of weapon) and UTILITY (later). */
 const KINDS5=['sword','axe','rod','staff','bow'];
 // stats go up 0.01 at a time; every step costs more than the last. Caps: attack x1.30, health x2.00, defense x1.50, speed x2.00
-const STATS=[{k:'atk',nm:'Attack',ic:'⚔️',col:'#ff8a3a',max:30,base:150,g:1.6,d:'Every weapon you use hits harder'},
-  {k:'hp',nm:'Health',ic:'❤️',col:'#ff4b6e',max:100,base:100,g:1.15,d:'More maximum health (base 100)'},
-  {k:'def',nm:'Defense',ic:'🛡️',col:'#5ecbff',max:50,base:120,g:1.34,d:'The same hit takes less of your health'},
-  {k:'spd',nm:'Speed',ic:'👟',col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'},
-  {k:'luck',nm:'Luck',ic:'🍀',col:'#9be7a8',max:100,base:400,g:1.1,d:'Variants (Shiny, Golden, Rainbow, Void) are likelier, and rarer plants grow back'}];
+const STATS=[{k:'atk',nm:'Attack',ic:ic('sword',40),col:'#ff8a3a',max:30,base:150,g:1.6,d:'Every weapon you use hits harder'},
+  {k:'hp',nm:'Health',ic:ic('heart',40),col:'#ff4b6e',max:100,base:100,g:1.15,d:'More maximum health (base 100)'},
+  {k:'def',nm:'Defense',ic:ic('shield',40),col:'#5ecbff',max:50,base:120,g:1.34,d:'The same hit takes less of your health'},
+  {k:'spd',nm:'Speed',ic:ic('boot',40),col:'#7dffb0',max:100,base:100,g:1.15,d:'You move faster'},
+  {k:'luck',nm:'Luck',ic:ic('clover',40),col:'#9be7a8',max:100,base:400,g:1.1,d:'Variants (Shiny, Golden, Rainbow, Void) are likelier, and rarer plants grow back'}];
 const statCost=(S,l)=>{const v=S.base*Math.pow(S.g,l),m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/m)*m;};
 const statMul=k=>1+(SHOP.up[k]|0)/100;
 function statBuy(k,n){const S=STATS.find(x=>x.k===k);let got=0;while(got<n&&SHOP.up[k]<S.max){const c=statCost(S,SHOP.up[k]);if(coins<c)break;coins-=c;SHOP.up[k]++;got++;}
@@ -80,7 +80,7 @@ function gelEat(i){if(i===undefined)i=hbGel;if(!(i>=0)||!(SHOP.gel[i]>0)){hbGel=
 function gelTick(dt){if(!(P.gelT>0))return;P.gelT-=dt;if(!P.dead&&P.hp<ST.hp)P.hp=Math.min(ST.hp,P.hp+P.gelR*dt);if(P.gelT<=0){P.gelT=0;gelHud();}}
 
 function gelHud(){hbKey='';}
-function scopeBuy(){const l=SHOP.scope|0;if(l>=10)return;const c=scopeCost(l);if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.scope=l+1;sfx('buy');toast('Telescope ×'+SCOPE_Z[l+1]+' · hold C (or the 🔭 button) to look','good');eqRender();saveGame();}
+function scopeBuy(){const l=SHOP.scope|0;if(l>=10)return;const c=scopeCost(l);if(coins<c){sfx('no');toast('You need '+(c-coins).toLocaleString()+' more '+COIN,'bad');return;}coins-=c;SHOP.scope=l+1;sfx('buy');toast('Telescope ×'+SCOPE_Z[l+1]+' · hold C (or the telescope button) to look','good');eqRender();saveGame();}
 setInterval(()=>{if(!eqOpen||shopTab!==1)return;let re=false;document.querySelectorAll('#eqList [data-rs]').forEach(el=>{const b=+el.dataset.rs,s=bxS(b);if(!s.t){re=true;return;}el.textContent=mmss(s.t-Date.now());});if(re)eqRender();},1000);
 const itemName=it=>(it.basic?'Basic':TIERS[it.tier].nm)+' '+WT[it.t].nm;
 const itemImg=it=>itemIcon(it.t,it.tier,it.basic);
@@ -223,8 +223,8 @@ function shopRender(enter){const L=eqListEl;eqListEl.classList.toggle('enter',!!
             '<button class="act eqb" data-id="'+sel.id+'">'+(on?'Unequip':'Equip')+'</button>'+(sel.tier<10&&!sel.basic?'<button class="act mrg" data-t="'+sel.t+'" data-tier="'+sel.tier+'"'+(cnt<3?' disabled':'')+'>Merge 3 → '+TIERS[sel.tier+1].nm+' <small>('+Math.min(cnt,3)+'/3)</small></button>':'')+'</div></div>';}
         h+='<div class="igrid">'+items.map(it=>{const on=SHOP.load[WT[it.t].slot]===it.id;return'<button class="icard'+(on?' on':'')+(shopSel===it.id?' sel':'')+(it.basic?'':' k'+it.tier)+'" data-id="'+it.id+'" style="--tc:'+(it.basic?'#a99a84':TIERS[it.tier].u)+'"><img src="'+itemImg(it)+'" alt=""><b>'+WT[it.t].nm+'</b><i>'+(it.basic?'Basic':TIERS[it.tier].nm)+'</i>'+(on?'<em>E</em>':'')+'</button>';}).join('')+'</div>';}}}
   else{const l=SHOP.scope|0,full=l>=10,c=full?0:scopeCost(l);
-    h+='<p class="shNote">Gear that helps out in the wild. Hold <b>C</b> (or the 🔭 button) to zoom in; let go to zoom back out.</p>';
-    h+='<div class="stc" style="--bc:#7dd0ff"><div class="stI">🔭</div><div class="stM"><h4>Telescope <b>×'+SCOPE_Z[l]+'</b></h4><p>'+(l?'See further, through the haze. Spot rare glints above the trees from a lookout hill.':'Without one you can only squint (×1.6). Buy it to see far across the jungle.')+'</p><div class="stBar"><u style="width:'+(l*10)+'%"></u></div><small>Level '+l+' / 10 · '+(full?'max zoom':'next ×'+SCOPE_Z[l+1])+'</small></div>'+
+    h+='<p class="shNote">Gear that helps out in the wild. Hold <b>C</b> (or the telescope button) to zoom in; let go to zoom back out.</p>';
+    h+='<div class="stc" style="--bc:#7dd0ff"><div class="stI">'+ic('scope',40)+'</div><div class="stM"><h4>Telescope <b>×'+SCOPE_Z[l]+'</b></h4><p>'+(l?'See further, through the haze. Spot rare glints above the trees from a lookout hill.':'Without one you can only squint (×1.6). Buy it to see far across the jungle.')+'</p><div class="stBar"><u style="width:'+(l*10)+'%"></u></div><small>Level '+l+' / 10 · '+(full?'max zoom':'next ×'+SCOPE_Z[l+1])+'</small></div>'+
       (full?'<div class="stB"><span class="stMax">MAX</span></div>':'<div class="stB"><button class="sb'+(coins<c?' no':'')+'" data-scope="1"><b>'+(l?'Upgrade':'Buy')+'</b><span>'+COIN+c.toLocaleString()+'</span></button></div>')+'</div>';
     GELS.forEach((G,i)=>{const n=SHOP.gel[i]|0,sel=false;
       h+='<div class="stc gelc'+(sel?' sel':'')+'" style="--bc:'+G.c+'" data-gsel="'+i+'"><div class="stI"><img src="'+gelIcon(i)+'" alt=""></div><div class="stM"><h4>'+G.nm+' <b>'+n+' owned</b></h4><p>Eat it: +'+G.reg+' health a second and attack ×'+G.atk+' for '+G.dur+' seconds.</p><small>'+(n?'In your hotbar · pick its slot, then right click to eat':'One use each · goes into your hotbar')+'</small></div>'+
@@ -273,13 +273,13 @@ function chestHTML(b){const X=BOXES[b]||BOXES[0],c=X.col,hi=mixc(c,'#ffffff',0.5
 let pfBestTxt='',pfRes=[],pfIdx=0,pfB=0;const pfSpot=document.getElementById('pfSpot'),pfChest=document.getElementById('pfChest');
 const cardHTML=(r,i)=>'<div class="back"></div><div class="front"><div class="beam"></div><img src="'+itemIcon(r.t,r.tier)+'" alt=""><b>'+WT[r.t].nm+'</b>'+tierChip(r.tier)+(r.isNew?'<em>NEW</em>':'')+'</div>';
 function pfSparks(el,n,col,cls){const R=Math.random,C=['#ff3b5c','#ff9a2e','#ffe45c','#7dff5a','#3ae0d8','#5e8cff','#c77dff','#ff5ad0'];let h='';
-  for(let i=0;i<n;i++){const lf=i%5===0;h+='<i class="'+(cls||'')+(lf?' lf':'')+'" style="--a:'+(R()*360|0)+'deg;--d:'+(14+R()*44).toFixed(0)+'vmin;--r:'+((R()-0.5)*1400|0)+'deg;--s:'+(7+R()*12).toFixed(0)+'px;--t:'+(0.7+R()*0.9).toFixed(2)+'s;--c:'+(col&&i%2?col:C[i%8])+'">'+(lf?'🍃':'')+'</i>';}el.innerHTML=h;}
+  for(let i=0;i<n;i++){const lf=i%5===0;h+='<i class="'+(cls||'')+(lf?' lf':'')+'" style="--a:'+(R()*360|0)+'deg;--d:'+(14+R()*44).toFixed(0)+'vmin;--r:'+((R()-0.5)*1400|0)+'deg;--s:'+(7+R()*12).toFixed(0)+'px;--t:'+(0.7+R()*0.9).toFixed(2)+'s;--c:'+(col&&i%2?col:C[i%8])+'">'+(lf?ic('leaf',20):'')+'</i>';}el.innerHTML=h;}
 function pullShow(res,b){pfBusy=true;pfStage=1;pfRes=res;pfIdx=0;pfB=BOXES[b]?b:0;const best=res.reduce((m,r)=>Math.max(m,r.tier),0),bc=best>=4?TIERS[best].c:'#ffe9a8',R=Math.random,X=BOXES[b]||BOXES[0];
   pfEl.style.setProperty('--pc',bc);pfEl.style.setProperty('--bc',X.col);pfEl.className='on stage1'+(best>=9?' special':'')+(b===7?' cosmic':'');pfBtn.textContent='Skip';pfSpot.innerHTML='';pfSpot.className='';
   pfChest.className='pfChest';pfChest.innerHTML=chestHTML(BOXES[b]?b:0);
   document.getElementById('pfTitle').textContent=X.nm.toUpperCase()+' '+WT[res[0].t].nm.toUpperCase()+' BOX'+(res.length>1?' ×'+res.length:'');pfBestTxt=TIERS[best].nm.toUpperCase()+' '+WT[res[0].t].nm.toUpperCase()+'!';
   let h='';for(let i=0;i<18;i++)h+='<i style="left:'+(R()*100).toFixed(1)+'%;--s:'+(3+R()*5).toFixed(1)+'px;--t:'+(4+R()*5).toFixed(1)+'s;--dl:-'+(R()*8).toFixed(1)+'s;--dx:'+((R()-0.5)*160|0)+'px"></i>';
-  for(let i=0;i<10;i++)h+='<i class="lf" style="left:'+(R()*100).toFixed(1)+'%;--t:'+(5+R()*5).toFixed(1)+'s;--dl:-'+(R()*9).toFixed(1)+'s;--dx:'+((R()-0.5)*260|0)+'px">'+(i%3?'🍃':'🍂')+'</i>';document.getElementById('pfFlies').innerHTML=h;
+  for(let i=0;i<10;i++)h+='<i class="lf" style="left:'+(R()*100).toFixed(1)+'%;--t:'+(5+R()*5).toFixed(1)+'s;--dl:-'+(R()*9).toFixed(1)+'s;--dx:'+((R()-0.5)*260|0)+'px">'+ic(i%3?'leaf':'leaf2',22)+'</i>';document.getElementById('pfFlies').innerHTML=h;
   document.getElementById('pfBurst').innerHTML='';pfCards.classList.toggle('ten',res.length>1);pfCards.classList.toggle('one',res.length===1);
   pfCards.innerHTML=res.map((r,i)=>'<div class="pfCard wait t'+r.tier+'" style="--tc:'+TIERS[r.tier].u+';--i:'+i+'">'+cardHTML(r,i)+'</div>').join('');
   sfx('rumble',best);let t0=1700;pfAt(550,()=>pfChest.classList.add('rattle'));
@@ -488,12 +488,12 @@ function skHud(){if(skN++%4)return;   // a few times a second is plenty for butt
 
 /* ---------- return home: straight back to your zoo, once every 6 minutes ---------- */
 const HOME_CD=360;let homeReady=0;
-const homeBtn=document.createElement('button');homeBtn.id='btnHome';homeBtn.className='skB on';homeBtn.innerHTML='<b></b><span>Home</span><i></i><em></em>';skBar.parentNode.insertBefore(homeBtn,skBar);
+const homeBtn=document.createElement('button');homeBtn.id='btnHome';homeBtn.className='hudB';homeBtn.innerHTML=ic('home',32)+'<span>Home</span><kbd></kbd><i></i><em></em>';skBar.parentNode.insertBefore(homeBtn,skBar);
 homeBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();goHome();});
 function goHome(){if(P.dead||eqOpen||bagOpen||mapOpen||pfBusy)return;if(!BASE.built||ZP.on){toast('Build your zoo first, then you can return to it');return;}
   if(time<homeReady){sfx('no');toast('Return home is ready in '+mmss((homeReady-time)*1000));return;}homeReady=time+HOME_CD;
   const C=0x8dffb0,W=0xffffff,x0=P.x,z0=P.z,y0=gY(x0,z0);fxRing(x0,y0+0.4,z0,1,12,0.5,C,W,1.2);skE(0.6,u=>SR(10,x0,y0,z0,5*(1-u),60,C,W,1.2,14,8,1,1-u));
   teleport(BASE.x,BASE.z+BASE.ZD+10);P.face=Math.PI;held=-1;sfx('reveal',4);skFlash('#c8ffd8',0.45,500);
-  const y1=gY(P.x,P.z);fxRing(P.x,y1+0.4,P.z,12,1,0.5,C,W,1.2);fxSparks(P.x,y1+0.5,P.z,16,4,10,0.9,C,W);skE(0.8,u=>SR(10,P.x,y1,P.z,5*(1-u),60,C,W,1.2,14,8,1,1-u));toast('Welcome home 🏠','good');}
+  const y1=gY(P.x,P.z);fxRing(P.x,y1+0.4,P.z,12,1,0.5,C,W,1.2);fxSparks(P.x,y1+0.5,P.z,16,4,10,0.9,C,W);skE(0.8,u=>SR(10,P.x,y1,P.z,5*(1-u),60,C,W,1.2,14,8,1,1-u));toast('Welcome home','good');}
 let homeKey='';function homeHud(){const left=Math.max(0,homeReady-time),cd=Math.round(left/HOME_CD*50)/50,tx=left>0?(left>=60?Math.ceil(left/60)+'m':String(Math.ceil(left))):'',k=keyName(KB.home)+'|'+cd+'|'+tx+'|'+BASE.built;
-  if(k===homeKey)return;homeKey=k;homeBtn.children[0].textContent=keyName(KB.home);homeBtn.style.setProperty('--cd',cd);homeBtn.children[3].textContent=tx;homeBtn.classList.toggle('cd',!!tx);homeBtn.classList.toggle('off',!BASE.built);}
+  if(k===homeKey)return;homeKey=k;homeBtn.children[2].textContent=keyName(KB.home);homeBtn.style.setProperty('--cd',cd);homeBtn.children[4].textContent=tx;homeBtn.classList.toggle('cd',!!tx);homeBtn.classList.toggle('off',!BASE.built);}
