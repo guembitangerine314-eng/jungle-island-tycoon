@@ -98,21 +98,81 @@ local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Colo
 end
 
 
--- a ScreenGui whose root frame is scaled so the layout holds on small screens
+----------------------------------------------------------------------------------------------------
+-- screens. Two layouts: the full one, and a compact one for phones, where the full one would shrink past reading.
+----------------------------------------------------------------------------------------------------
+-- Studio tests can pretend to be a phone: workspace:SetAttribute("TestView", Vector2.new(812, 375))
+local function viewSize(): Vector2
+	local test = workspace:GetAttribute("TestView")
+	if typeof(test) == "Vector2" then
+		return test
+	end
+	local camera = workspace.CurrentCamera
+	return if camera then camera.ViewportSize else Vector2.new(1280, 720)
+end
+local function metrics()
+	local view = viewSize()
+	local compact = view.Y < 500
+	local s = if compact then math.clamp(view.Y / 480, 0.66, 1.05) else math.clamp(math.min(view.Y / 820, view.X / 1280), 0.6, 1.15)
+	return { compact = compact, scale = s, width = view.X / s, height = view.Y / s }
+end
+local listeners = {}
+local function relayout()
+	local m = metrics()
+	for _, fn in listeners do
+		fn(m)
+	end
+end
+-- runs now and again whenever the screen changes size. m: compact, scale, width, height (in the root frame's own units)
+function Ui.onLayout(fn)
+	table.insert(listeners, fn)
+	fn(metrics())
+end
+workspace:GetAttributeChangedSignal("TestView"):Connect(relayout)
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout)
+
 function Ui.screen(name: string, order: number)
 	local gui = make("ScreenGui", { Name = name, ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = order }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 	local root = make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
 	local uiScale = make("UIScale", {}, root)
-	local function fit()
-		local camera = workspace.CurrentCamera
-		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-		local s = math.clamp(math.min(view.Y / 820, view.X / 1280), 0.55, 1.15)
-		uiScale.Scale = s
-		root.Size = UDim2.fromScale(1 / s, 1 / s)
-	end
-	fit()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	Ui.onLayout(function(m)
+		uiScale.Scale = m.scale
+		root.Size = if workspace:GetAttribute("TestView") then UDim2.fromOffset(m.width, m.height) else UDim2.fromScale(1 / m.scale, 1 / m.scale)
+	end)
 	return gui, root
+end
+
+-- A centred panel of a fixed design size: made smaller to fit the width, and cut in height with its body scrolling.
+-- `head`: height of the title bar. `foot`: space kept under the body.
+function Ui.fitPanel(panel: Frame, width: number, height: number, body: ScrollingFrame?, head: number?, foot: number?)
+	local scale = make("UIScale", {}, panel)
+	Ui.onLayout(function(m)
+		local k = math.min(1, (m.width - 16) / width)
+		local h = math.min(height, (m.height - 14) / k)
+		scale.Scale = k
+		panel.Size = UDim2.fromOffset(width, h)
+		if body then
+			body.Size = UDim2.new(1, 0, 1, -(head or 74) - (foot or 6))
+		end
+	end)
+end
+function Ui.scroller(parent: Instance, top: number, canvasHeight: number, z: number?)
+	return make("ScrollingFrame", {
+		Name = "Body", Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 1, -top - 6), CanvasSize = UDim2.fromOffset(0, canvasHeight),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, ScrollBarImageColor3 = LEATHER, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = z or 1,
+	}, parent)
+end
+
+-- the leather title bar every panel has, with its Close button
+function Ui.panelHead(panel: Frame, title: string, z: number?)
+	local head = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = z or 1 }, panel)
+	corner(head, 12)
+	make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = LEATHER, BorderSizePixel = 0 }, head)
+	label({ Size = UDim2.fromOffset(400, 36), Position = UDim2.fromOffset(22, 8), Font = TITLE_FONT, TextSize = 30, TextColor3 = PAPER, Text = title }, head)
+	local sub = label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "" }, head)
+	local close = chunky(head, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center }, close.button)
+	return head, sub, close.button
 end
 
 -- Only one panel is open at a time, whichever script it lives in: fire the name of the panel that is opening.

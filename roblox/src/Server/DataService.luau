@@ -54,6 +54,9 @@ local function newProfile()
 		indexSeen = false,
 		dailyDay = 0, -- the last visit reward taken (1..7)
 		dailyLast = 0, -- the UTC day number it was taken on
+		likes = 0, -- Likes this camp has been given, ever
+		likedDay = 0, -- the UTC day the list below belongs to
+		liked = {}, -- [UserId as text] = true: camps Liked on that day
 	}
 end
 

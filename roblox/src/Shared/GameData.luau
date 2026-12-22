@@ -21,7 +21,7 @@ GameData.LUCK_COST_BASE = 400
 GameData.LUCK_COST_GROWTH = 1.12
 
 -- Rebirth: give up coins and luck levels, keep the camp, earn more for good.
--- Paced by test/economy_sim.luau (plants, animals and crates): first rebirth at a median 16 minutes of steady play, the 5th at 1.5 hours.
+-- Paced by test/economy_sim.luau (plants, animals and crates): with events: first rebirth at a median 13 minutes of steady play, the 5th at 1 hour.
 GameData.REBIRTH_MAX = 18
 GameData.REBIRTH_BASE = 60000
 GameData.REBIRTH_GROWTH = 3.4
@@ -202,6 +202,85 @@ function GameData.dailyCoins(day: number, incomePerTick: number): number
 	local d = GameData.DAILY[day]
 	return math.max(d.floor, math.floor(incomePerTick * d.minutes * 60 / GameData.TICK_SECONDS))
 end
+
+----------------------------------------------------------------------------------------------------
+-- jungle events: every server starts the same one at :00 and :30 (UTC)
+----------------------------------------------------------------------------------------------------
+GameData.EVENT_PERIOD = 1800
+GameData.EVENT_SECONDS = 600
+GameData.EVENT_PLANTS = { 18, 6 } -- extra plants on the camp meadow: this many, plus this many per player. They wither when it ends.
+-- weight: how many of every 11 slots it takes. luck, income, regrow: multipliers while it runs.
+-- tierBoost from minTier up: how much likelier those plants are to grow. sure: extra plants guaranteed to be of minTier.
+GameData.EVENTS = {
+	{ id = "monsoon", name = "Monsoon", weight = 4, luck = 1.5, regrow = 3, color = rgb(90, 190, 230),
+		text = "Luck x1.5. Picked plants grow back 3 times faster. Rainfed plants (x3): 1 in 10 at Luck x1." },
+	{ id = "golden_hour", name = "Golden Hour", weight = 4, income = 2, variantBoost = { gilded = 12 }, color = rgb(255, 190, 60),
+		text = "Camps earn x2. Gilded plants (x5) are 12 times likelier." },
+	{ id = "ember_night", name = "Ember Night", weight = 2, tierBoost = 6, minTier = 4, sure = 2, color = rgb(255, 110, 60),
+		text = "New plants are 6 times likelier to be Legendary or rarer. Emberlit plants (x6): 1 in 14 at Luck x1." },
+	{ id = "comet_night", name = "Comet Night", weight = 1, tierBoost = 25, minTier = 6, sure = 1, color = rgb(150, 170, 255),
+		text = "New plants are 25 times likelier to be Astral or rarer. Stardust plants (x10): 1 in 18 at Luck x1." },
+}
+GameData.eventById = {}
+local EVENT_BAG = {}
+for _, event in GameData.EVENTS do
+	GameData.eventById[event.id] = event
+	for _ = 1, event.weight do
+		table.insert(EVENT_BAG, event)
+	end
+end
+
+-- The event of a half-hour slot. Every 11 slots (5.5 hours) hold each event exactly as often as its weight, in an order
+-- worked out from the slot number alone, so servers agree without talking to each other.
+local orders = {} -- [cycle] = the order worked out for it
+function GameData.eventOfSlot(slot: number)
+	local size = #EVENT_BAG
+	local cycle = slot // size
+	if orders[cycle] then
+		return orders[cycle][slot % size + 1]
+	end
+	local seed = (cycle * 48271 + 11) % 2147483647
+	local function roll(n: number): number
+		seed = seed * 48271 % 2147483647
+		return seed % n + 1
+	end
+	local order
+	for _ = 1, 500 do -- the same event twice in a row is dull: shuffle again
+		order = table.clone(EVENT_BAG)
+		for i = size, 2, -1 do
+			local j = roll(i)
+			order[i], order[j] = order[j], order[i]
+		end
+		local twice = false
+		for i = 2, size do
+			twice = twice or order[i] == order[i - 1]
+		end
+		if not twice then
+			break
+		end
+	end
+	orders[cycle] = order
+	return order[slot % size + 1]
+end
+
+-- at a moment (unix seconds): the event running now and when it ends, then the next one and when it starts
+function GameData.eventAt(now: number)
+	local slot = now // GameData.EVENT_PERIOD
+	local start = slot * GameData.EVENT_PERIOD
+	local running = now - start < GameData.EVENT_SECONDS
+	return if running then GameData.eventOfSlot(slot) else nil, start + GameData.EVENT_SECONDS, GameData.eventOfSlot(slot + 1), start + GameData.EVENT_PERIOD
+end
+
+----------------------------------------------------------------------------------------------------
+-- visiting: one Like a day for each other camp; both players get a few minutes of their own camp income
+----------------------------------------------------------------------------------------------------
+GameData.LIKE_MINUTES = 3
+GameData.LIKE_FLOOR = 100
+function GameData.likeCoins(incomePerTick: number): number
+	return math.max(GameData.LIKE_FLOOR, math.floor(incomePerTick * GameData.LIKE_MINUTES * 60 / GameData.TICK_SECONDS))
+end
+
+GameData.LAVA_DAMAGE = 20 -- every half second in the crater
 
 ----------------------------------------------------------------------------------------------------
 -- animals

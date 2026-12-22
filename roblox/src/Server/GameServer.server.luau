@@ -14,6 +14,7 @@ local TreeService = require(script.Parent:WaitForChild("TreeService"))
 local FishingService = require(script.Parent:WaitForChild("FishingService"))
 local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
+local BoardService = require(script.Parent:WaitForChild("BoardService"))
 
 local rng = Random.new()
 
@@ -37,22 +38,28 @@ local plantsFolder = Instance.new("Folder")
 plantsFolder.Name = "Plants"
 plantsFolder.Parent = workspace
 
-local currentEvent = nil -- jungle events arrive in week 4; the odds functions already take one
+local currentEvent = nil -- the jungle event running now (an entry of GameData.EVENTS)
 
 ----------------------------------------------------------------------------------------------------
 -- numbers
 ----------------------------------------------------------------------------------------------------
 local function luckOf(data): number
-	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth)
+	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth) * (currentEvent and currentEvent.luck or 1)
 end
 
-local function incomeOf(data): number
+-- what the camp earns per tick on an ordinary day. Rewards and offline pay are worked out from this one.
+local function baseIncomeOf(data): number
 	local sum = 0
 	for _, item in data.beds do
 		sum += GameData.itemValue(item)
 	end
 	sum += GameData.penValue(data.pen)
 	return math.round(sum * GameData.incomeMult(data.rebirth, data.found))
+end
+
+-- what it earns right now, event included
+local function incomeOf(data): number
+	return baseIncomeOf(data) * (currentEvent and currentEvent.income or 1)
 end
 
 local function bedsUsed(data): number
@@ -105,7 +112,7 @@ end
 -- the seven-day visit rewards as this player sees them right now
 local function dailyState(data)
 	local day, canClaim = GameData.dailyNext(data.dailyDay or 0, data.dailyLast or 0, today())
-	local income = incomeOf(data)
+	local income = baseIncomeOf(data)
 	local rewards = {}
 	for i, reward in GameData.DAILY do
 		if reward.tier then
@@ -127,6 +134,11 @@ local function sendState(player: Player)
 		stats.Coins.Value = math.floor(data.coins)
 		stats.Rebirths.Value = data.rebirth
 	end
+	-- for the Camps panel on everyone's screen
+	player:SetAttribute("Income", incomeOf(data))
+	player:SetAttribute("Rebirths", data.rebirth)
+	player:SetAttribute("Likes", data.likes)
+	player:SetAttribute("Best", data.bestOneIn)
 	local nextBed = GameData.BED_COSTS[data.bedCount - GameData.BEDS_START + 1]
 	StateRemote:FireClient(player, {
 		coins = math.floor(data.coins),
@@ -156,6 +168,8 @@ local function sendState(player: Player)
 		foundAnimals = data.foundAnimals,
 		foundFish = data.foundFish,
 		carrying = carrying[player],
+		likes = data.likes,
+		liked = if data.likedDay == today() then data.liked else {},
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
 	})
 end
@@ -239,6 +253,15 @@ local function setSign(plot, text: string)
 		label.Text = text
 	end
 end
+local function campSign(plot)
+	local owner = plot.owner
+	local data = owner and DataService.get(owner)
+	if not owner or not data then
+		setSign(plot, "Empty camp")
+		return
+	end
+	setSign(plot, owner.DisplayName .. "'s Camp" .. (if data.likes > 0 then "\n" .. GameData.commas(data.likes) .. (if data.likes == 1 then " Like" else " Likes") else ""))
+end
 
 local function renderBed(plot, index: number)
 	local bed = plot.bedParts[index]
@@ -314,7 +337,7 @@ local function takePlot(player: Player): boolean
 			plot.owner = player
 			plotOf[player] = plot
 			plot.model:SetAttribute("OwnerId", player.UserId)
-			setSign(plot, player.DisplayName .. "'s Camp")
+			campSign(plot)
 			renderPlot(plot)
 			return true
 		end
@@ -328,7 +351,7 @@ local function freePlot(player: Player)
 		plotOf[player] = nil
 		plot.owner = nil
 		plot.model:SetAttribute("OwnerId", nil)
-		setSign(plot, "Empty camp")
+		campSign(plot)
 		renderPlot(plot)
 	end
 end
@@ -397,13 +420,27 @@ end
 
 local gather -- defined below
 
-local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?)
+-- a thin column of light over a plant worth walking to
+local function beacon(model: Model, position: Vector3, color: Color3, height: number)
+	part({
+		Name = "Beacon", Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, 0.5, 0.5), Color = color, Material = Enum.Material.Neon, Transparency = 0.55,
+		CFrame = CFrame.new(position + Vector3.new(0, height / 2 + 5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Parent = model,
+	})
+end
+
+local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?, event)
 	local choices = GameData.plantsByTier[tierIndex]
 	local plant = choices[rng:NextInteger(1, #choices)]
 	local tier = GameData.TIERS[tierIndex]
 	local model = buildPlant(plant, nil, 1.2)
 	model:PivotTo(CFrame.new(position - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	model:SetAttribute("PlantId", plant.id)
+	if event then
+		model:SetAttribute("Event", event.id) -- withers when the event ends
+		beacon(model, position, event.color, 26)
+	elseif tierIndex >= 5 then
+		beacon(model, position, tier.color, 40)
+	end
 	if ownerId then
 		model:SetAttribute("OwnerId", ownerId) -- a new player's first plants: nobody else can take them
 	end
@@ -526,10 +563,11 @@ function gather(player: Player, model: Model)
 
 	collect(player, data, plant, variantIndex, true)
 
+	local fromEvent = model:GetAttribute("Event") ~= nil
 	model:Destroy()
-	if not ownerId then
+	if not ownerId and not fromEvent then
 		local luck = luckOf(data)
-		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]), regrow, luck)
+		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]) / (currentEvent and currentEvent.regrow or 1), regrow, luck)
 	end
 	if isFirstEver then
 		-- inside the first minute: a Rare, close to the camp, for this player only
@@ -621,6 +659,38 @@ local function usePen(player: Player, plot)
 	sendState(player)
 end
 
+local function likeCamp(player: Player, owner: Player)
+	local data, theirs = DataService.get(player), DataService.get(owner)
+	if not data or not theirs then
+		return
+	end
+	if owner == player then
+		toast(player, "This is your own camp. Likes come from other players.")
+		return
+	end
+	if data.likedDay ~= today() then
+		data.likedDay = today()
+		data.liked = {}
+	end
+	local key = tostring(owner.UserId)
+	if data.liked[key] then
+		toast(player, "You already Liked this camp today. Come back tomorrow.")
+		return
+	end
+	data.liked[key] = true
+	theirs.likes += 1
+	local mine, given = GameData.likeCoins(baseIncomeOf(data)), GameData.likeCoins(baseIncomeOf(theirs))
+	data.coins += mine
+	theirs.coins += given
+	toast(player, "You Liked " .. owner.DisplayName .. "'s camp. +" .. GameData.commas(mine) .. " coins.", "good")
+	toast(owner, player.DisplayName .. " Liked your camp. +" .. GameData.commas(given) .. " coins.", "good")
+	if plotOf[owner] then
+		campSign(plotOf[owner])
+	end
+	sendState(player)
+	sendState(owner)
+end
+
 for _, plot in plots do
 	for _, bed in plot.model:WaitForChild("Beds"):GetChildren() do
 		local index = tonumber(bed.Name:match("%d+"))
@@ -640,6 +710,23 @@ for _, plot in plots do
 		end
 	end
 	setSign(plot, "Empty camp")
+	local board = plot.model:FindFirstChild("SignBoard")
+	if board then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "Like"
+		prompt.ActionText = "Like this camp"
+		prompt.ObjectText = "Once a day"
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 13
+		prompt.RequiresLineOfSight = false
+		prompt.Style = Enum.ProximityPromptStyle.Custom
+		prompt.Parent = board
+		prompt.Triggered:Connect(function(player)
+			if plot.owner then
+				likeCamp(player, plot.owner)
+			end
+		end)
+	end
 	local pen = plot.model:FindFirstChild("Pen")
 	local gate = pen and pen:FindFirstChild("Gate")
 	if gate then
@@ -680,6 +767,32 @@ function actions.GoHome(player, _data)
 	moveToCamp(player)
 end
 
+-- step across the meadow to another camp. Only from the meadow, so it is never a free trip out of the jungle.
+function actions.Visit(player, _data, userId)
+	local owner = type(userId) == "number" and Players:GetPlayerByUserId(userId)
+	local plot = owner and plotOf[owner]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not plot or not humanoid or not root or humanoid.Health <= 0 then
+		return
+	end
+	if ((root.Position - HUB) * Vector3.new(1, 0, 1)).Magnitude > GameData.SAFE_RADIUS then
+		toast(player, "You are out in the jungle. Walk back to the camp meadow to visit.", "bad")
+		return
+	end
+	-- in front of the sign, looking at the camp
+	local at = plot.model:GetPivot() * CFrame.new(-1, 0, -46)
+	character:PivotTo(CFrame.lookAt(at.Position, plot.model:GetPivot().Position * Vector3.new(1, 0, 1) + Vector3.new(0, at.Position.Y, 0)))
+end
+
+function actions.LikeCamp(player, _data, userId)
+	local owner = type(userId) == "number" and Players:GetPlayerByUserId(userId)
+	if owner then
+		likeCamp(player, owner)
+	end
+end
+
 function actions.ClaimDaily(player, data)
 	local day, canClaim = GameData.dailyNext(data.dailyDay or 0, data.dailyLast or 0, today())
 	if not canClaim then
@@ -694,7 +807,7 @@ function actions.ClaimDaily(player, data)
 		local choices = GameData.plantsByTier[reward.tier]
 		collect(player, data, choices[rng:NextInteger(1, #choices)], GameData.variantIndex[reward.variant], false)
 	else
-		local coins = GameData.dailyCoins(day, incomeOf(data))
+		local coins = GameData.dailyCoins(day, baseIncomeOf(data))
 		data.coins += coins
 		toast(player, "Day " .. day .. " reward: " .. GameData.commas(coins) .. " coins.", "good")
 	end
@@ -784,7 +897,7 @@ local function grantOffline(player: Player, data)
 	end
 	local gone = os.time() - data.seen
 	local counted = math.min(GameData.OFFLINE_CAP_SECONDS, gone)
-	local earned = math.floor(counted / GameData.TICK_SECONDS * incomeOf(data) * GameData.OFFLINE_RATE)
+	local earned = math.floor(counted / GameData.TICK_SECONDS * baseIncomeOf(data) * GameData.OFFLINE_RATE)
 	if gone >= 60 and earned > 0 then
 		data.coins += earned
 		NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, capped = gone > counted })
@@ -1081,6 +1194,112 @@ task.spawn(function()
 	end
 end)
 
+----------------------------------------------------------------------------------------------------
+-- jungle events
+----------------------------------------------------------------------------------------------------
+local forced = nil -- Studio tests: { event, ends }
+
+local function endEvent()
+	currentEvent = nil
+	for _, model in plantsFolder:GetChildren() do
+		if model:GetAttribute("Event") and not model:GetAttribute("Taken") then
+			model:Destroy()
+		end
+	end
+end
+
+local function startEvent(event)
+	currentEvent = event
+	local count = GameData.EVENT_PLANTS[1] + GameData.EVENT_PLANTS[2] * #Players:GetPlayers()
+	for i = 1, count do
+		local spot = findSpot(HUB, 45, 200)
+		if spot then
+			local tier = Odds.pick(Odds.tier(GameData.TIERS, 1, event), rng:NextNumber())
+			if i <= (event.sure or 0) then
+				tier = math.max(tier, event.minTier)
+			end
+			spawnPlant(tier, spot, nil, event)
+		end
+		if i % 10 == 0 then
+			task.wait()
+		end
+	end
+end
+
+local function eventTick()
+	local now = os.time()
+	local event, ends, nextUp, nextAt = GameData.eventAt(now)
+	if forced then
+		if now < forced.ends then
+			event, ends = forced.event, forced.ends
+		else
+			forced = nil
+			event = nil
+		end
+	end
+	if event == currentEvent then
+		return
+	end
+	if currentEvent then
+		endEvent()
+	end
+	if event then
+		startEvent(event)
+	end
+	-- every device draws the sky and the clock from these
+	ReplicatedStorage:SetAttribute("NextEvent", nextUp.id)
+	ReplicatedStorage:SetAttribute("NextEventAt", nextAt)
+	ReplicatedStorage:SetAttribute("EventEnds", if event then ends else nil)
+	ReplicatedStorage:SetAttribute("Event", if event then event.id else nil)
+	for player in DataService.all() do
+		sendState(player)
+	end
+end
+do
+	local _, _, nextUp, nextAt = GameData.eventAt(os.time())
+	ReplicatedStorage:SetAttribute("NextEvent", nextUp.id)
+	ReplicatedStorage:SetAttribute("NextEventAt", nextAt)
+end
+task.spawn(function()
+	task.wait(3) -- let the island fill first
+	while true do
+		eventTick()
+		task.wait(1)
+	end
+end)
+
+----------------------------------------------------------------------------------------------------
+-- lava burns
+----------------------------------------------------------------------------------------------------
+task.spawn(function()
+	local crater = world:FindFirstChild("Landmarks") and world.Landmarks:FindFirstChild("VolcanoCrater")
+	local lava = crater and crater:FindFirstChild("Lava")
+	while lava do
+		task.wait(0.5)
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if root and humanoid and humanoid.Health > 0 then
+				local d = root.Position - lava.Position
+				if (d * Vector3.new(1, 0, 1)).Magnitude < lava.Size.Y / 2 and d.Y < lava.Size.X / 2 + 4.5 then
+					lastHurtBy[player] = "lava"
+					humanoid:TakeDamage(GameData.LAVA_DAMAGE)
+					NotifyRemote:FireClient(player, { kind = "hurt", by = "lava", dmg = GameData.LAVA_DAMAGE })
+				end
+			end
+		end
+	end
+end)
+
+BoardService.start(world, function(): { [Player]: any }
+	local rows = {}
+	for player, data in DataService.all() do
+		rows[player] = { income = baseIncomeOf(data), likes = data.likes, best = data.bestOneIn }
+	end
+	return rows
+end, DataService.isMemoryOnly)
+
 -- income
 task.spawn(function()
 	while true do
@@ -1138,6 +1357,13 @@ if RunService:IsStudio() then
 		end
 		if change.fishing then
 			return tostring(FishingService.debug(player, change.fishing))
+		end
+		if change.event then -- { event = "monsoon", seconds = 60 } or { event = "off" }
+			forced = { event = GameData.eventById[change.event], ends = os.time() + (change.seconds or 60) }
+			eventTick()
+		end
+		if change.boards then
+			BoardService.refresh()
 		end
 		if change.nearTree then
 			local _, pos = TreeService.near(player.Character.HumanoidRootPart.Position)

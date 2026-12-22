@@ -19,8 +19,9 @@ local places = {
 local report = {}
 for _, item in {
 	{ "Shared", "GameData" }, { "Shared", "Odds" }, { "Shared", "PlantModels" }, { "Shared", "AnimalModels" }, { "Shared", "WeaponModels" }, { "Shared", "UiKit" },
-	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "GameServer", "server", "Script" },
+	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "BoardService" }, { "Server", "GameServer", "server", "Script" },
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
+	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" },
 } do
 	local where, name, suffix, class = item[1], item[2], item[3], item[4] or "ModuleScript"
 	local source = HttpService:GetAsync(root .. "src/" .. where .. "/" .. name .. (if suffix then "." .. suffix else "") .. ".luau")
@@ -34,6 +35,7 @@ for _, item in {
 	table.insert(report, name .. " " .. #source)
 	task.wait()
 end
+game:GetService("StarterGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor -- phones: sideways only
 for _, leftover in { "WeaponPreview", "AnimalPreview", "PlantPreview" } do
 	local f = workspace:FindFirstChild(leftover)
 	if f then

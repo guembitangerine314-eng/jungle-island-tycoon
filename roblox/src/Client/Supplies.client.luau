@@ -42,24 +42,21 @@ end
 ----------------------------------------------------------------------------------------------------
 local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Size = UDim2.fromOffset(900, 664), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
-local head = make("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, panel)
-corner(head, 12)
-make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, head)
-label({ Size = UDim2.fromOffset(300, 36), Position = UDim2.fromOffset(22, 8), Font = Ui.TITLE_FONT, TextSize = 30, TextColor3 = Ui.PAPER, Text = "Supplies" }, head)
-label({ Size = UDim2.fromOffset(560, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "Pick swords, axes or rods, then a crate. A plane drops it with one inside." }, head)
-local close = chunky(head, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), Ui.STAMP, rgb(130, 36, 26))
-label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = CENTRE }, close.button)
+local _, headLine, closeButton = Ui.panelHead(panel, "Supplies")
+headLine.Text = "Pick swords, axes or rods, then a crate. A plane drops it with one inside."
+local body = Ui.scroller(panel, 74, 584)
+Ui.fitPanel(panel, 900, 664, body, 74, 4)
 
 local tabs = {}
 for i, k in GameData.WEAPON_KINDS do
-	local tab = chunky(panel, UDim2.fromOffset(112, 48), UDim2.fromOffset(18 + (i - 1) * 120, 86), Ui.IDLE, Ui.IDLE_LIP)
+	local tab = chunky(body, UDim2.fromOffset(112, 48), UDim2.fromOffset(18 + (i - 1) * 120, 12), Ui.IDLE, Ui.IDLE_LIP)
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = Color3.new(1, 1, 1), Text = GameData.WEAPONS[k].label .. "s", TextXAlignment = CENTRE }, tab.button)
 	tabs[k] = tab
 end
-local using = label({ Size = UDim2.fromOffset(496, 48), Position = UDim2.fromOffset(386, 84), TextSize = 16, TextWrapped = true, Text = "" }, panel)
+local using = label({ Size = UDim2.fromOffset(496, 48), Position = UDim2.fromOffset(386, 10), TextSize = 16, TextWrapped = true, Text = "" }, body)
 
 -- five weapon cards
-local rack = make("Frame", { Size = UDim2.fromOffset(864, 168), Position = UDim2.fromOffset(18, 146), BackgroundTransparency = 1 }, panel)
+local rack = make("Frame", { Size = UDim2.fromOffset(864, 168), Position = UDim2.fromOffset(18, 72), BackgroundTransparency = 1 }, body)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }, rack)
 local cards = {}
 for tier = 1, #TIERS do
@@ -80,7 +77,7 @@ end
 -- three crates, each with its whole odds table in view
 local crateCards = {}
 for i, crate in GameData.CRATES do
-	local card = make("Frame", { Size = UDim2.fromOffset(282, 284), Position = UDim2.fromOffset(18 + (i - 1) * 291, 326), BackgroundColor3 = rgb(250, 242, 220), BorderSizePixel = 0 }, panel)
+	local card = make("Frame", { Size = UDim2.fromOffset(282, 284), Position = UDim2.fromOffset(18 + (i - 1) * 291, 252), BackgroundColor3 = rgb(250, 242, 220), BorderSizePixel = 0 }, body)
 	corner(card, 10)
 	stroke(card, Ui.PAPER_EDGE, 2)
 	label({ Size = UDim2.new(1, -28, 0, 28), Position = UDim2.fromOffset(14, 8), Font = Ui.TITLE_FONT, TextSize = 22, Text = crate.name }, card)
@@ -101,7 +98,7 @@ for i, crate in GameData.CRATES do
 	label({ Size = UDim2.new(1, -54, 1, 0), Position = UDim2.fromOffset(54, 0), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = commas(crate.price) }, buy.button)
 	crateCards[i] = buy
 end
-local rules = label({ Size = UDim2.new(1, -40, 0, 34), Position = UDim2.new(0, 20, 1, -46), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, panel)
+local rules = label({ Size = UDim2.new(1, -40, 0, 34), Position = UDim2.fromOffset(20, 543), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, body)
 
 local function refresh()
 	if not state then
@@ -153,7 +150,7 @@ for k, tab in tabs do
 		refresh()
 	end)
 end
-close.button.MouseButton1Click:Connect(function()
+closeButton.MouseButton1Click:Connect(function()
 	setOpen(false)
 end)
 shade.MouseButton1Click:Connect(function()

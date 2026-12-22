@@ -17,8 +17,8 @@ for _, luck in { 1, 1.25, 2, 3, 9 } do
 	local L = math.min(3, luck)
 	check("every tier above Common is exactly x" .. L, near(p[8] / T[8].odds, L) and near(p[2] / T[2].odds, L))
 end
-local ember = { id = "ember_night", tierBoost = 6, minTier = 4 }
-local comet = { id = "comet_night", tierBoost = 25, minTier = 6 }
+local ember = GameData.eventById.ember_night
+local comet = GameData.eventById.comet_night
 for _, luck in { 1, 2, 3 } do
 	local p = Odds.tier(T, luck, ember)
 	check("Ember Night lifts Legendary+ by exactly x6 at luck " .. luck, near(p[4] / T[4].odds / luck, 6) and near(p[8] / T[8].odds / luck, 6) and near(sum(p), 1))
@@ -32,9 +32,9 @@ local v1 = Odds.variant(V, 1, nil)
 check("variants sum to 1", near(sum(v1), 1))
 check("event variants are 0 outside their event", v1[GameData.variantIndex.rainfed + 1] == 0 and v1[GameData.variantIndex.emberlit + 1] == 0)
 check("Abyssal is 1 in 15,000 at luck 1", near(v1[GameData.variantIndex.abyssal + 1], 1 / 15000))
-local v2 = Odds.variant(V, 2, { id = "monsoon" })
+local v2 = Odds.variant(V, 2, GameData.eventById.monsoon)
 check("Rainfed only during Monsoon", v2[GameData.variantIndex.rainfed + 1] > 0.15 and near(sum(v2), 1))
-local golden = Odds.variant(V, 1, { id = "golden_hour", variantBoost = { gilded = 12 } })
+local golden = Odds.variant(V, 1, GameData.eventById.golden_hour)
 check("Golden Hour makes Gilded about 12x likelier", near(golden[GameData.variantIndex.gilded + 1] / v1[GameData.variantIndex.gilded + 1], 12, 0.01))
 
 -- the dice match the table: 400,000 rolls each
@@ -51,7 +51,7 @@ local function sample(chances, n)
 	return worst
 end
 check("tier rolls match the table", sample(Odds.tier(T, 1.5, ember), 400000) < 4.5)
-check("variant rolls match the table", sample(Odds.variant(V, 1.5, { id = "monsoon" }), 400000) < 4.5)
+check("variant rolls match the table", sample(Odds.variant(V, 1.5, GameData.eventById.monsoon), 400000) < 4.5)
 
 check("costs: first rebirth 60,000, second 200,000", GameData.rebirthCost(0) == 60000 and GameData.rebirthCost(1) == 200000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
 check("Gilded Coconut is 1 in " .. GameData.oneIn("coconut", GameData.variantIndex.gilded), GameData.oneIn("coconut", GameData.variantIndex.gilded) == 215)
@@ -107,6 +107,37 @@ do
 	print("daily: 7 cases, coin amounts and plant days ok")
 end
 
+-- events
+do
+	local counts, twice, orders = {}, 0, {}
+	for cycle = 40000, 40099 do
+		local mine, text = {}, ""
+		for k = 0, 10 do
+			local slot = cycle * 11 + k
+			local e = GameData.eventOfSlot(slot)
+			mine[e.id] = (mine[e.id] or 0) + 1
+			text = text .. e.id:sub(1, 1)
+			if k > 0 and GameData.eventOfSlot(slot - 1) == e then twice += 1 end
+		end
+		orders[text] = true
+		for _, e in GameData.EVENTS do if mine[e.id] ~= e.weight then counts.bad = true end end
+	end
+	local n = 0 for _ in orders do n += 1 end
+	check("every 11 slots hold each event as often as its weight", not counts.bad)
+	check("no event twice in a row inside a cycle", twice == 0)
+	check("the order changes from cycle to cycle", n > 60, n .. " different of 100")
+	local t = 1800 * 1000000
+	local now, ends, nextUp, nextAt = GameData.eventAt(t + 599)
+	check("an event runs for ten minutes from :00 and :30", now == GameData.eventOfSlot(1000000) and ends == t + 600 and nextAt == t + 1800 and nextUp == GameData.eventOfSlot(1000001) and GameData.eventAt(t + 600) == nil)
+	for _, e in GameData.EVENTS do
+		for _, v in GameData.VARIANTS do if v.event == e.id then assert(e.text:find(v.name) and e.text:find("1 in " .. v.oneIn) and e.text:find("x" .. v.mult), e.id .. " text does not match " .. v.name) end end
+		if e.tierBoost then assert(e.text:find(e.tierBoost .. " times") and e.text:find(GameData.TIERS[e.minTier].name)) end
+		if e.variantBoost then assert(e.text:find(e.variantBoost.gilded .. " times")) end
+		if e.luck then assert(e.text:find("Luck x" .. e.luck)) end
+		if e.income then assert(e.text:find("earn x" .. e.income)) end
+	end
+	check("the words on screen match the numbers", true)
+end
 -- animals
 do
 	local GD = require("../src/Shared/GameData")
@@ -187,3 +218,4 @@ do
 	assert(GD.weaponStats("rod", 1, 0).powerText == "6.5% bite chance a second", GD.weaponStats("rod", 1, 0).powerText)
 	print("fish: 10 species, odds and values ok")
 end
+print(if fails == 0 then "ALL PASSED, to the end" else fails .. " FAILED")

@@ -1,0 +1,120 @@
+-- The Camps panel: everyone on this server, how their camp is doing, a button to go and look, and one Like a day each.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Ui = require(Shared:WaitForChild("UiKit"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local StateRemote, ActionRemote = Remotes:WaitForChild("State"), Remotes:WaitForChild("Action")
+
+local make, label, paper, chunky, corner, stroke = Ui.make, Ui.label, Ui.paper, Ui.chunky, Ui.corner, Ui.stroke
+local commas = GameData.commas
+local CENTRE, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+local WHITE = Color3.new(1, 1, 1)
+local me = Players.LocalPlayer
+local ROW = 66
+
+local _, root = Ui.screen("Camps", 6)
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
+local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
+local _, headLine, closeButton = Ui.panelHead(panel, "Camps")
+headLine.Text = "Visit a camp and Like it, once a day each. You both get coins."
+local body = Ui.scroller(panel, 74, 0)
+Ui.fitPanel(panel, 800, 74 + 8 * ROW + 22, body, 74, 4)
+
+local liked = {}
+local rows = {} -- [Player] = its row
+
+local function build(other: Player)
+	local card = make("Frame", { Name = other.Name, Size = UDim2.new(1, -32, 0, ROW - 8), BackgroundColor3 = if other == me then Ui.PAPER_DARK else Color3.fromRGB(250, 242, 220), BorderSizePixel = 0 }, body)
+	corner(card, 10)
+	stroke(card, Ui.PAPER_EDGE, 2)
+	local face = make("ImageLabel", { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = Ui.PAPER_EDGE, BorderSizePixel = 0, Image = "rbxthumb://type=AvatarHeadShot&id=" .. other.UserId .. "&w=48&h=48" }, card)
+	corner(face, 22)
+	label({ Size = UDim2.fromOffset(210, 24), Position = UDim2.fromOffset(62, 7), Font = Ui.TITLE_FONT, TextSize = 20, Text = other.DisplayName, RichText = false, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	local row = { card = card }
+	row.title = label({ Size = UDim2.fromOffset(210, 18), Position = UDim2.fromOffset(62, 31), TextSize = 14, TextColor3 = Ui.INK_SOFT, Text = "" }, card)
+	row.income = label({ Size = UDim2.fromOffset(150, 22), Position = UDim2.fromOffset(276, 8), FontFace = Ui.BODY_HEAVY, TextSize = 16, TextXAlignment = RIGHT, Text = "" }, card)
+	row.rebirths = label({ Size = UDim2.fromOffset(150, 18), Position = UDim2.fromOffset(276, 31), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextXAlignment = RIGHT, Text = "" }, card)
+	row.likes = label({ Size = UDim2.fromOffset(96, 24), Position = UDim2.fromOffset(436, 17), FontFace = Ui.BODY_HEAVY, TextSize = 16, TextXAlignment = CENTRE, Text = "" }, card)
+	if other == me then
+		label({ Size = UDim2.fromOffset(206, 24), Position = UDim2.new(1, -216, 0, 17), TextSize = 16, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, Text = "Your camp" }, card)
+	else
+		local visit = chunky(card, UDim2.fromOffset(98, 44), UDim2.new(1, -216, 0, 7), Ui.LEATHER, Ui.LEATHER_DARK)
+		label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = Ui.PAPER, Text = "Visit", TextXAlignment = CENTRE }, visit.button)
+		visit.button.Name = "Visit"
+		row.like = chunky(card, UDim2.fromOffset(98, 44), UDim2.new(1, -110, 0, 7), Ui.LEAF, Ui.LEAF_LIP)
+		row.likeText = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = WHITE, Text = "Like", TextXAlignment = CENTRE }, row.like.button)
+		row.like.button.Name = "Like"
+		visit.button.MouseButton1Click:Connect(function()
+			ActionRemote:FireServer("Visit", other.UserId)
+			shade.Visible = false
+			panel.Visible = false
+		end)
+		row.like.button.MouseButton1Click:Connect(function()
+			ActionRemote:FireServer("LikeCamp", other.UserId)
+		end)
+	end
+	return row
+end
+
+local function refresh()
+	for other, row in rows do
+		if other.Parent ~= Players then
+			row.card:Destroy()
+			rows[other] = nil
+		end
+	end
+	local list = Players:GetPlayers()
+	table.sort(list, function(a, b)
+		local x, y = a:GetAttribute("Income") or 0, b:GetAttribute("Income") or 0
+		return if x == y then a.UserId < b.UserId else x > y
+	end)
+	for i, other in list do
+		local row = rows[other] or build(other)
+		rows[other] = row
+		row.card.Position = UDim2.fromOffset(16, 12 + (i - 1) * ROW)
+		row.title.Text = other:GetAttribute("Title") or ""
+		row.income.Text = commas(other:GetAttribute("Income") or 0) .. " / " .. GameData.TICK_SECONDS .. " s"
+		local rebirths, likes = other:GetAttribute("Rebirths") or 0, other:GetAttribute("Likes") or 0
+		row.rebirths.Text = rebirths .. (if rebirths == 1 then " rebirth" else " rebirths")
+		row.likes.Text = commas(likes) .. (if likes == 1 then " Like" else " Likes")
+		if row.like then
+			local done = liked[tostring(other.UserId)] == true
+			row.likeText.Text = if done then "Liked" else "Like"
+			row.like.button.BackgroundColor3 = if done then Ui.IDLE else Ui.LEAF
+			row.like.holder.BackgroundColor3 = if done then Ui.IDLE_LIP else Ui.LEAF_LIP
+		end
+	end
+	body.CanvasSize = UDim2.fromOffset(0, 16 + #list * ROW)
+end
+
+local function setOpen(open: boolean)
+	shade.Visible = open
+	panel.Visible = open
+	if open then
+		refresh()
+	end
+end
+closeButton.MouseButton1Click:Connect(function()
+	setOpen(false)
+end)
+shade.MouseButton1Click:Connect(function()
+	setOpen(false)
+end)
+Ui.panel.Event:Connect(function(name: string)
+	setOpen(name == "camps" and not panel.Visible)
+end)
+StateRemote.OnClientEvent:Connect(function(state)
+	liked = state.liked or {}
+	if panel.Visible then
+		refresh()
+	end
+end)
+Players.PlayerRemoving:Connect(function()
+	task.defer(function()
+		if panel.Visible then
+			refresh()
+		end
+	end)
+end)

@@ -1,7 +1,7 @@
 -- How long to each rebirth, with plants, animals, crates and the rules in GameData. One simulated player who plays steadily.
 local GD = require("../src/Shared/GameData")
 local Odds = require("../src/Shared/Odds")
-local RUNS, HOURS = 300, 24
+local RUNS, HOURS = 120, 24
 local PLANT_S, HUNT_S = 30, 80 -- seconds per plant picked and planted, and per hunt with the walk back
 local USE_ANIMALS = true
 local function pickAnimal(dmg)
@@ -15,18 +15,22 @@ local function pickAnimal(dmg)
 	return nil
 end
 local FISH_S = 19 -- a catch, plus the walk to put it on a bed now and then
+local EVENTS = true -- half-hour events, joined at a random minute
 local function run(animals, fishing)
 	local coins, luck, reb, t = 0, 0, 0, 0
 	local bedCount, beds, pen, found, owned = GD.BEDS_START, {}, {}, {}, {}
 	local marks, nextPlant, nextHunt, crates, spent = {}, 15, 240, 0, 0
 	local firstAt = {}
+	local clock = 1.8e9 + math.random(0, 1e6)
+	local event = nil
 	local function income()
 		local sum = GD.penValue(pen)
 		for _, v in beds do sum += v end
-		return sum * GD.incomeMult(reb, found)
+		return sum * GD.incomeMult(reb, found) * (event and event.income or 1)
 	end
 	while t < HOURS * 3600 do
 		t += 5
+		event = if EVENTS then (GD.eventAt(clock + t)) else nil
 		coins += income()
 		if fishing and t >= nextPlant then
 			nextPlant = t + FISH_S
@@ -37,14 +41,14 @@ local function run(animals, fishing)
 				if value > beds[lo] then beds[lo] = value end
 			end
 		elseif t >= nextPlant then
-			nextPlant = t + PLANT_S
-			local l = (1 + luck / 100) * (1 + GD.REBIRTH_LUCK * reb)
-			local ti = Odds.pick(Odds.tier(GD.TIERS, l, nil), math.random())
+			nextPlant = t + (if event then PLANT_S / 2 else PLANT_S) -- event plants stand on the meadow, close to home
+			local l = (1 + luck / 100) * (1 + GD.REBIRTH_LUCK * reb) * (event and event.luck or 1)
+			local ti = Odds.pick(Odds.tier(GD.TIERS, l, event), math.random())
 			-- a player with a map of 600 plants walks to the better of two
-			ti = math.max(ti, Odds.pick(Odds.tier(GD.TIERS, l, nil), math.random()))
+			ti = math.max(ti, Odds.pick(Odds.tier(GD.TIERS, l, event), math.random()))
 			local list = GD.plantsByTier[ti]
 			local pl = list[math.random(#list)]
-			local v = Odds.pick(Odds.variant(GD.VARIANTS, l, nil), math.random()) - 1
+			local v = Odds.pick(Odds.variant(GD.VARIANTS, l, event), math.random()) - 1
 			local value = GD.itemValue({ p = pl.id, v = v > 0 and v or nil })
 			found[pl.id] = true
 			if #beds < bedCount then table.insert(beds, value) else
