@@ -1,0 +1,62 @@
+-- run: ./luau test/odds_test.luau   (plain Luau, no Roblox)
+local GameData = require("../src/Shared/GameData")
+local Odds = require("../src/Shared/Odds")
+local fails = 0
+local function check(name, ok, detail)
+	if not ok then fails += 1 end
+	print((ok and "ok   " or "FAIL ") .. name .. (detail and ("  " .. detail) or ""))
+end
+local function sum(t) local s = 0 for _, v in t do s += v end return s end
+local function near(a, b, tol) return math.abs(a - b) <= (tol or 1e-9) end
+local T, V = GameData.TIERS, GameData.VARIANTS
+
+check("tier odds in the data add up to 1", near(sum((function() local o = {} for i, t in T do o[i] = t.odds end return o end)()), 1))
+for _, luck in { 1, 1.25, 2, 3, 9 } do
+	local p = Odds.tier(T, luck, nil)
+	check("tiers sum to 1 at luck " .. luck, near(sum(p), 1))
+	local L = math.min(3, luck)
+	check("every tier above Common is exactly x" .. L, near(p[8] / T[8].odds, L) and near(p[2] / T[2].odds, L))
+end
+local ember = { id = "ember_night", tierBoost = 6, minTier = 4 }
+local comet = { id = "comet_night", tierBoost = 25, minTier = 6 }
+for _, luck in { 1, 2, 3 } do
+	local p = Odds.tier(T, luck, ember)
+	check("Ember Night lifts Legendary+ by exactly x6 at luck " .. luck, near(p[4] / T[4].odds / luck, 6) and near(p[8] / T[8].odds / luck, 6) and near(sum(p), 1))
+	p = Odds.tier(T, luck, comet)
+	check("Comet Night lifts Astral+ by exactly x25 at luck " .. luck, near(p[6] / T[6].odds / luck, 25) and near(sum(p), 1))
+end
+local huge = Odds.tier(T, 3, { id = "x", tierBoost = 500, minTier = 4 })
+check("an absurd boost still sums to 1 with nothing negative", near(sum(huge), 1) and huge[1] >= 0 and huge[2] >= 0)
+
+local v1 = Odds.variant(V, 1, nil)
+check("variants sum to 1", near(sum(v1), 1))
+check("event variants are 0 outside their event", v1[GameData.variantIndex.rainfed + 1] == 0 and v1[GameData.variantIndex.emberlit + 1] == 0)
+check("Abyssal is 1 in 15,000 at luck 1", near(v1[GameData.variantIndex.abyssal + 1], 1 / 15000))
+local v2 = Odds.variant(V, 2, { id = "monsoon" })
+check("Rainfed only during Monsoon", v2[GameData.variantIndex.rainfed + 1] > 0.15 and near(sum(v2), 1))
+local golden = Odds.variant(V, 1, { id = "golden_hour", variantBoost = { gilded = 12 } })
+check("Golden Hour makes Gilded about 12x likelier", near(golden[GameData.variantIndex.gilded + 1] / v1[GameData.variantIndex.gilded + 1], 12, 0.01))
+
+-- the dice match the table: 400,000 rolls each
+local function sample(chances, n)
+	local counts = table.create(#chances, 0)
+	math.randomseed(7)
+	local rnd = math.random
+	for _ = 1, n do local i = Odds.pick(chances, rnd()) counts[i] += 1 end
+	local worst = 0
+	for i, c in chances do
+		local sd = math.sqrt(math.max(1e-12, c * (1 - c) / n))
+		worst = math.max(worst, math.abs(counts[i] / n - c) / math.max(sd, 1 / n))
+	end
+	return worst
+end
+check("tier rolls match the table", sample(Odds.tier(T, 1.5, ember), 400000) < 4.5)
+check("variant rolls match the table", sample(Odds.variant(V, 1.5, { id = "monsoon" }), 400000) < 4.5)
+
+check("costs: first rebirth 40,000, second 140,000", GameData.rebirthCost(0) == 40000 and GameData.rebirthCost(1) == 140000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
+check("Gilded Coconut is 1 in " .. GameData.oneIn("coconut", GameData.variantIndex.gilded), GameData.oneIn("coconut", GameData.variantIndex.gilded) == 215)
+local seen = {}
+local dup = false
+for _, pl in GameData.PLANTS do if seen[pl.value] then dup = true end seen[pl.value] = true end
+check("no two plants earn the same", not dup)
+print(fails == 0 and "ALL PASSED" or (fails .. " FAILED"))

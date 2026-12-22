@@ -1,0 +1,652 @@
+-- The whole game runs here: who owns which camp, what grows where, what a gather rolls, what a bed earns.
+-- Clients only ask (through prompts and the Action remote) and are told the result.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameData = require(Shared:WaitForChild("GameData"))
+local Odds = require(Shared:WaitForChild("Odds"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+
+local rng = Random.new()
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local function remote(name: string): RemoteEvent
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local StateRemote = remote("State") -- server -> one client: their numbers
+local NotifyRemote = remote("Notify") -- server -> client(s): things to show
+local ActionRemote = remote("Action") -- client -> server: a button was pressed
+remotes.Parent = ReplicatedStorage
+
+local world = workspace:WaitForChild("World")
+local island = world:WaitForChild("Island")
+local ISLAND_RADIUS = world:GetAttribute("IslandRadius") or 280
+local plantsFolder = Instance.new("Folder")
+plantsFolder.Name = "Plants"
+plantsFolder.Parent = workspace
+
+local currentEvent = nil -- jungle events arrive in week 4; the odds functions already take one
+
+----------------------------------------------------------------------------------------------------
+-- numbers
+----------------------------------------------------------------------------------------------------
+local function luckOf(data): number
+	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth)
+end
+
+local function incomeOf(data): number
+	local sum = 0
+	for _, item in data.beds do
+		sum += GameData.itemValue(item)
+	end
+	return math.round(sum * (1 + GameData.REBIRTH_INCOME * data.rebirth))
+end
+
+local function bedsUsed(data): number
+	local n = 0
+	for _ in data.beds do
+		n += 1
+	end
+	return n
+end
+
+local function sendState(player: Player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Coins.Value = math.floor(data.coins)
+		stats.Rebirths.Value = data.rebirth
+	end
+	local nextBed = GameData.BED_COSTS[data.bedCount - GameData.BEDS_START + 1]
+	StateRemote:FireClient(player, {
+		coins = math.floor(data.coins),
+		income = incomeOf(data),
+		bag = #data.bag,
+		bagMax = GameData.BAG_MAX,
+		beds = bedsUsed(data),
+		bedCount = data.bedCount,
+		bedCost = if data.bedCount < GameData.BEDS_MAX then nextBed else nil,
+		luck = data.luck,
+		luckMult = luckOf(data),
+		luckCost = if data.luck < GameData.LUCK_MAX then GameData.luckCost(data.luck) else nil,
+		rebirth = data.rebirth,
+		rebirthCost = if data.rebirth < GameData.REBIRTH_MAX then GameData.rebirthCost(data.rebirth) else nil,
+		saving = not DataService.isMemoryOnly(),
+	})
+end
+
+local function toast(player: Player, text: string, kind: string?)
+	NotifyRemote:FireClient(player, { kind = "toast", text = text, tone = kind })
+end
+
+----------------------------------------------------------------------------------------------------
+-- what a plant looks like (grey-box: a stem and a head in the tier colour; real models come in week 2)
+----------------------------------------------------------------------------------------------------
+local function part(props): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	return p
+end
+
+local function billboard(adornee: BasePart, lines: { { text: string, color: Color3, size: number } }, height: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = adornee
+	gui.Size = UDim2.fromOffset(220, 22 * #lines + 6)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = 70
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	local layout = Instance.new("UIListLayout")
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = gui
+	for _, line in lines do
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, 0, 0, line.size + 4)
+		label.Font = Enum.Font.FredokaOne
+		label.TextSize = line.size
+		label.TextColor3 = line.color
+		label.TextStrokeTransparency = 0
+		label.TextStrokeColor3 = Color3.fromRGB(11, 26, 15)
+		label.Text = line.text
+		label.Parent = gui
+	end
+	gui.Parent = adornee
+	return gui
+end
+
+local function plantTitle(plant, variantIndex: number?): string
+	local variant = variantIndex and GameData.VARIANTS[variantIndex]
+	return if variant then variant.name .. " " .. plant.name else plant.name
+end
+
+local function buildPlant(plant, variantIndex: number?, scale: number): Model
+	local tier = GameData.TIERS[plant.tier]
+	local variant = variantIndex and GameData.VARIANTS[variantIndex]
+	local color = if variant then tier.color:Lerp(variant.color, 0.65) else tier.color
+	local model = Instance.new("Model")
+	model.Name = plant.id
+	local stem = part({ Name = "Stem", Size = Vector3.new(0.5, 2.2, 0.5) * scale, Color = Color3.fromRGB(58, 140, 70), Material = Enum.Material.Grass })
+	stem.CFrame = CFrame.new(0, 1.1 * scale, 0)
+	stem.Parent = model
+	local headSize = (1.6 + plant.tier * 0.22) * scale
+	local head = part({
+		Name = "Head",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * headSize,
+		Color = color,
+		Material = if plant.tier >= 5 or variant then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+	})
+	head.CFrame = CFrame.new(0, 2.2 * scale + headSize * 0.4, 0)
+	head.Parent = model
+	model.PrimaryPart = head
+	return model
+end
+
+----------------------------------------------------------------------------------------------------
+-- camps: eight fixed plots, one per player, handed out on join
+----------------------------------------------------------------------------------------------------
+local plots = {}
+for _, model in world:WaitForChild("Plots"):GetChildren() do
+	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {} })
+end
+table.sort(plots, function(a, b)
+	return a.model.Name < b.model.Name
+end)
+local plotOf = {} -- [Player] = plot
+
+local function setSign(plot, text: string)
+	local label = plot.model:FindFirstChild("SignText", true)
+	if label and label:IsA("TextLabel") then
+		label.Text = text
+	end
+end
+
+local function renderBed(plot, index: number)
+	local bed = plot.bedParts[index]
+	local old = bed:FindFirstChild("Display")
+	if old then
+		old:Destroy()
+	end
+	local owner = plot.owner
+	local data = owner and DataService.get(owner)
+	local locked = data == nil or index > data.bedCount
+	bed.Color = if locked then Color3.fromRGB(70, 62, 54) else Color3.fromRGB(104, 66, 38)
+	local item = data and data.beds[tostring(index)]
+	if not item then
+		return
+	end
+	local plant = GameData.plantById[item.p]
+	if not plant then
+		return
+	end
+	local display = buildPlant(plant, item.v, 1.5)
+	display.Name = "Display"
+	display:PivotTo(CFrame.new(bed.Position + Vector3.new(0, bed.Size.Y / 2 + 3.6, 0)))
+	local tier = GameData.TIERS[plant.tier]
+	local earns = math.round(GameData.itemValue(item) * (1 + GameData.REBIRTH_INCOME * data.rebirth))
+	billboard(display.PrimaryPart, {
+		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
+		{ text = "+" .. earns .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
+	}, 2.6)
+	display.Parent = bed
+end
+
+local function renderPlot(plot)
+	for index in plot.bedParts do
+		renderBed(plot, index)
+	end
+end
+
+local function moveToCamp(player: Player)
+	local plot = plotOf[player]
+	local character = player.Character
+	if plot and character then
+		local spawnPart = plot.model:FindFirstChild("Spawn", true)
+		if spawnPart then
+			character:PivotTo(spawnPart.CFrame + Vector3.new(0, 4, 0))
+		end
+	end
+end
+
+local function takePlot(player: Player): boolean
+	for _, plot in plots do
+		if not plot.owner then
+			plot.owner = player
+			plotOf[player] = plot
+			plot.model:SetAttribute("OwnerId", player.UserId)
+			setSign(plot, player.DisplayName .. "'s Camp")
+			renderPlot(plot)
+			return true
+		end
+	end
+	return false
+end
+
+local function freePlot(player: Player)
+	local plot = plotOf[player]
+	if plot then
+		plotOf[player] = nil
+		plot.owner = nil
+		plot.model:SetAttribute("OwnerId", nil)
+		setSign(plot, "Empty camp")
+		renderPlot(plot)
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- wild plants
+----------------------------------------------------------------------------------------------------
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+rayParams.FilterDescendantsInstances = { island }
+
+local function plotCenter(plot): Vector3
+	return plot.model:GetPivot().Position
+end
+
+-- a point on the island's ground: anywhere, or in a ring around `near`
+local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vector3?
+	for _ = 1, 40 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local x, z
+		if near then
+			local d = rng:NextNumber(minDist or 10, maxDist or 30)
+			x, z = near.X + math.cos(angle) * d, near.Z + math.sin(angle) * d
+		else
+			local d = ISLAND_RADIUS * math.sqrt(rng:NextNumber())
+			x, z = math.cos(angle) * d, math.sin(angle) * d
+		end
+		local fromHub = x * x + z * z
+		local ok = fromHub < (ISLAND_RADIUS - 8) ^ 2 and fromHub > 26 ^ 2
+		if ok then
+			for _, plot in plots do
+				local c = plotCenter(plot)
+				if (Vector3.new(x, c.Y, z) - c).Magnitude < 36 then
+					ok = false
+					break
+				end
+			end
+		end
+		if ok then
+			local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), rayParams)
+			if hit then
+				return hit.Position
+			end
+		end
+	end
+	return nil
+end
+
+local gather -- defined below
+
+local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?)
+	local choices = GameData.plantsByTier[tierIndex]
+	local plant = choices[rng:NextInteger(1, #choices)]
+	local tier = GameData.TIERS[tierIndex]
+	local model = buildPlant(plant, nil, 1)
+	model:PivotTo(CFrame.new(position + Vector3.new(0, model.PrimaryPart.Position.Y, 0)))
+	model:SetAttribute("PlantId", plant.id)
+	if ownerId then
+		model:SetAttribute("OwnerId", ownerId) -- a new player's first plants: nobody else can take them
+	end
+	billboard(model.PrimaryPart, {
+		{ text = plant.name, color = Color3.new(1, 1, 1), size = 16 },
+		{ text = tier.name, color = tier.color, size = 14 },
+	}, 2.2)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Pick"
+	prompt.ObjectText = plant.name
+	prompt.HoldDuration = 0.2
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = model.PrimaryPart
+	prompt.Triggered:Connect(function(player)
+		gather(player, model)
+	end)
+	model.Parent = plantsFolder
+	return model
+end
+
+local function regrow(luck: number)
+	local spot = findSpot()
+	if spot then
+		local chances = Odds.tier(GameData.TIERS, luck, currentEvent)
+		spawnPlant(Odds.pick(chances, rng:NextNumber()), spot)
+	end
+end
+
+function gather(player: Player, model: Model)
+	local data = DataService.get(player)
+	if not data or model.Parent ~= plantsFolder or model:GetAttribute("Taken") then
+		return
+	end
+	local ownerId = model:GetAttribute("OwnerId")
+	if ownerId and ownerId ~= player.UserId then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - model:GetPivot().Position).Magnitude > GameData.GATHER_RANGE then
+		return
+	end
+	if #data.bag >= GameData.BAG_MAX then
+		toast(player, "Your bag is full. Plant something at your camp first.", "bad")
+		return
+	end
+	local plant = GameData.plantById[model:GetAttribute("PlantId")]
+	if not plant then
+		return
+	end
+	model:SetAttribute("Taken", true)
+
+	-- the roll
+	local chances = Odds.variant(GameData.VARIANTS, luckOf(data), currentEvent)
+	local variantIndex: number? = Odds.pick(chances, rng:NextNumber()) - 1
+	if variantIndex == 0 then
+		variantIndex = nil
+	end
+	local isFirstEver = data.gathers == 0
+	if isFirstEver then
+		local floor = GameData.variantIndex[GameData.FIRST_GATHER_VARIANT]
+		if GameData.variantMult(variantIndex) < GameData.variantMult(floor) then
+			variantIndex = floor
+		end
+	end
+
+	table.insert(data.bag, { p = plant.id, v = variantIndex })
+	data.gathers += 1
+	local newSpecies = not data.found[plant.id]
+	data.found[plant.id] = true
+	local newVariant = false
+	if variantIndex then
+		local variantId = GameData.VARIANTS[variantIndex].id
+		data.foundVariants[plant.id] = data.foundVariants[plant.id] or {}
+		newVariant = not data.foundVariants[plant.id][variantId]
+		data.foundVariants[plant.id][variantId] = true
+	end
+	local oneIn = GameData.oneIn(plant.id, variantIndex)
+	data.bestOneIn = math.max(data.bestOneIn, oneIn)
+
+	local find = { kind = "find", plant = plant.id, variant = variantIndex, oneIn = oneIn, newSpecies = newSpecies, newVariant = newVariant }
+	NotifyRemote:FireClient(player, find)
+	if oneIn >= 100 then
+		-- the whole server hears about a big find
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				NotifyRemote:FireClient(other, { kind = "feed", who = player.DisplayName, plant = plant.id, variant = variantIndex, oneIn = oneIn })
+			end
+		end
+	end
+
+	model:Destroy()
+	if not ownerId then
+		local luck = luckOf(data)
+		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]), regrow, luck)
+	end
+	if isFirstEver then
+		-- inside the first minute: a Rare, close to the camp, for this player only
+		local plot = plotOf[player]
+		local spot = plot and findSpot(plotCenter(plot), 40, 58)
+		if spot then
+			spawnPlant(2, spot, player.UserId)
+		end
+	end
+	sendState(player)
+end
+
+----------------------------------------------------------------------------------------------------
+-- beds: plant the best thing in the bag, or take a plant back
+----------------------------------------------------------------------------------------------------
+local function useBed(player: Player, plot, index: number)
+	local data = DataService.get(player)
+	if not data or plot.owner ~= player then
+		return
+	end
+	local key = tostring(index)
+	local planted = data.beds[key]
+	if planted then
+		if #data.bag >= GameData.BAG_MAX then
+			toast(player, "Your bag is full.", "bad")
+			return
+		end
+		data.beds[key] = nil
+		table.insert(data.bag, planted)
+	elseif index > data.bedCount then
+		toast(player, "This bed is locked. Expand your camp to use it.", "bad")
+		return
+	elseif #data.bag == 0 then
+		toast(player, "Your bag is empty. Pick a plant out in the jungle first.")
+		return
+	else
+		local best, bestValue = 1, -1
+		for i, item in data.bag do
+			local value = GameData.itemValue(item)
+			if value > bestValue then
+				best, bestValue = i, value
+			end
+		end
+		data.beds[key] = table.remove(data.bag, best)
+	end
+	renderBed(plot, index)
+	sendState(player)
+end
+
+for _, plot in plots do
+	for _, bed in plot.model:WaitForChild("Beds"):GetChildren() do
+		local index = tonumber(bed.Name:match("%d+"))
+		if index and bed:IsA("BasePart") then
+			plot.bedParts[index] = bed
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Plant / Take"
+			prompt.ObjectText = "Bed " .. index
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 9
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = bed
+			prompt.Triggered:Connect(function(player)
+				useBed(player, plot, index)
+			end)
+		end
+	end
+	setSign(plot, "Empty camp")
+end
+
+----------------------------------------------------------------------------------------------------
+-- buttons
+----------------------------------------------------------------------------------------------------
+local lastAction = {} -- [Player] = os.clock()
+local actions = {}
+
+function actions.BuyLuck(player, data)
+	if data.luck >= GameData.LUCK_MAX then
+		return
+	end
+	local cost = GameData.luckCost(data.luck)
+	if data.coins < cost then
+		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		return
+	end
+	data.coins -= cost
+	data.luck += 1
+end
+
+function actions.ExpandBeds(player, data)
+	local cost = GameData.BED_COSTS[data.bedCount - GameData.BEDS_START + 1]
+	if data.bedCount >= GameData.BEDS_MAX or not cost then
+		return
+	end
+	if data.coins < cost then
+		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		return
+	end
+	data.coins -= cost
+	data.bedCount += 1
+	local plot = plotOf[player]
+	if plot then
+		renderBed(plot, data.bedCount)
+	end
+end
+
+function actions.Rebirth(player, data)
+	if data.rebirth >= GameData.REBIRTH_MAX then
+		return
+	end
+	local cost = GameData.rebirthCost(data.rebirth)
+	if data.coins < cost then
+		toast(player, "You need " .. math.ceil(cost - data.coins) .. " more coins.", "bad")
+		return
+	end
+	data.coins = 0
+	data.luck = 0
+	data.rebirth += 1
+	local plot = plotOf[player]
+	if plot then
+		renderPlot(plot) -- the labels show the new, higher income
+	end
+	NotifyRemote:FireClient(player, { kind = "rebirth", rebirth = data.rebirth })
+end
+
+ActionRemote.OnServerEvent:Connect(function(player, name)
+	local data = DataService.get(player)
+	local handler = type(name) == "string" and actions[name]
+	if not data or not handler then
+		return
+	end
+	local now = os.clock()
+	if now - (lastAction[player] or 0) < 0.15 then
+		return
+	end
+	lastAction[player] = now
+	handler(player, data)
+	sendState(player)
+end)
+
+----------------------------------------------------------------------------------------------------
+-- players
+----------------------------------------------------------------------------------------------------
+-- Phones can show an ad while the game loads: PlayerAdded fires long before the player can see anything.
+local function waitUntilPlayable(player: Player)
+	pcall(function()
+		while player.Parent and player.Presence ~= Enum.PlayerPresence.Connected do
+			player:GetPropertyChangedSignal("Presence"):Wait()
+		end
+	end)
+end
+
+local function grantOffline(player: Player, data)
+	if data.seen <= 0 then
+		return
+	end
+	local gone = os.time() - data.seen
+	local counted = math.min(GameData.OFFLINE_CAP_SECONDS, gone)
+	local earned = math.floor(counted / GameData.TICK_SECONDS * incomeOf(data) * GameData.OFFLINE_RATE)
+	if gone >= 60 and earned > 0 then
+		data.coins += earned
+		NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, capped = gone > counted })
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = stats
+	local rebirths = Instance.new("IntValue")
+	rebirths.Name = "Rebirths"
+	rebirths.Parent = stats
+	stats.Parent = player
+
+	player.CharacterAdded:Connect(function()
+		task.defer(moveToCamp, player)
+	end)
+
+	local data = DataService.load(player)
+	if not data then
+		if player.Parent then
+			player:Kick("We could not load your save, so nothing was changed. Please join again in a minute.")
+		end
+		return
+	end
+	if not player.Parent then
+		DataService.release(player)
+		return
+	end
+	if not takePlot(player) then
+		DataService.release(player)
+		player:Kick("This server is full. Please join again.")
+		return
+	end
+	moveToCamp(player)
+	waitUntilPlayable(player)
+	if not player.Parent then
+		return
+	end
+	grantOffline(player, data)
+	if data.gathers == 0 then
+		-- ten seconds to the first gather: a plant on the path right in front of the camp
+		local plot = plotOf[player]
+		local spawnPart = plot and plot.model:FindFirstChild("FirstPlant", true)
+		if spawnPart then
+			spawnPlant(1, spawnPart.Position, player.UserId)
+		end
+	end
+	sendState(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	for _, model in plantsFolder:GetChildren() do
+		if model:GetAttribute("OwnerId") == player.UserId then
+			model:Destroy()
+		end
+	end
+	lastAction[player] = nil
+	freePlot(player)
+	DataService.release(player)
+end)
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+-- the island starts full
+task.spawn(function()
+	for i = 1, GameData.PLANTS_ON_MAP do
+		regrow(1)
+		if i % 25 == 0 then
+			task.wait()
+		end
+	end
+end)
+
+-- income
+task.spawn(function()
+	while true do
+		task.wait(GameData.TICK_SECONDS)
+		for player, data in DataService.all() do
+			if plotOf[player] then
+				data.coins += incomeOf(data)
+				data.playSeconds += GameData.TICK_SECONDS
+				sendState(player)
+			end
+		end
+	end
+end)
