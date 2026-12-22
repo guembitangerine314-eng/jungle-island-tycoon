@@ -25,8 +25,8 @@ local ActionRemote = remote("Action") -- client -> server: a button was pressed
 remotes.Parent = ReplicatedStorage
 
 local world = workspace:WaitForChild("World")
-local island = world:WaitForChild("Island")
-local ISLAND_RADIUS = world:GetAttribute("IslandRadius") or 280
+local HUB: Vector3 = world:GetAttribute("Hub") or Vector3.zero
+local WORLD_HALF = 2304 -- the island data covers x and z from -2304 to 2304
 local plantsFolder = Instance.new("Folder")
 plantsFolder.Name = "Plants"
 plantsFolder.Parent = workspace
@@ -257,26 +257,25 @@ end
 ----------------------------------------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
-rayParams.FilterDescendantsInstances = { island }
+rayParams.FilterDescendantsInstances = { workspace.Terrain }
 
 local function plotCenter(plot): Vector3
 	return plot.model:GetPivot().Position
 end
 
 -- a point on the island's ground: anywhere, or in a ring around `near`
+local BARE = { [Enum.Material.Water] = true, [Enum.Material.CrackedLava] = true }
 local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vector3?
-	for _ = 1, 40 do
-		local angle = rng:NextNumber(0, math.pi * 2)
+	for _ = 1, 80 do
 		local x, z
 		if near then
+			local angle = rng:NextNumber(0, math.pi * 2)
 			local d = rng:NextNumber(minDist or 10, maxDist or 30)
 			x, z = near.X + math.cos(angle) * d, near.Z + math.sin(angle) * d
 		else
-			local d = ISLAND_RADIUS * math.sqrt(rng:NextNumber())
-			x, z = math.cos(angle) * d, math.sin(angle) * d
+			x, z = rng:NextNumber(-WORLD_HALF, WORLD_HALF), rng:NextNumber(-WORLD_HALF, WORLD_HALF)
 		end
-		local fromHub = x * x + z * z
-		local ok = fromHub < (ISLAND_RADIUS - 8) ^ 2 and fromHub > 26 ^ 2
+		local ok = (x - HUB.X) ^ 2 + (z - HUB.Z) ^ 2 > 26 ^ 2
 		if ok then
 			for _, plot in plots do
 				local c = plotCenter(plot)
@@ -287,8 +286,9 @@ local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vec
 			end
 		end
 		if ok then
-			local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), rayParams)
-			if hit then
+			-- dry, walkable ground only: not water, not the crater, not a cliff face
+			local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -470, 0), rayParams)
+			if hit and not BARE[hit.Material] and hit.Position.Y > 1.5 and hit.Normal.Y > 0.78 then
 				return hit.Position
 			end
 		end

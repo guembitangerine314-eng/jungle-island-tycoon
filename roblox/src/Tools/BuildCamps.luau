@@ -1,5 +1,6 @@
--- Run once in Edit mode. Builds the test island: ground, sea, hub and eight camps on stilts.
--- It refuses to run in a place that already has other work in it.
+-- Run in Edit mode after BuildTerrain. Builds the hub and eight camps on stilts on the camp meadow.
+-- Called with the meadow centre (x, z) and its ground height. It refuses to run in a place that has other work in it.
+local HUB_X, HUB_Y, HUB_Z = ...
 local Workspace = game:GetService("Workspace")
 
 local allowed = { Camera = true, Terrain = true, Baseplate = true, SpawnLocation = true, World = true }
@@ -15,7 +16,6 @@ for _, name in { "Baseplate", "SpawnLocation", "World" } do
 	end
 end
 
-local ISLAND_RADIUS = 290
 local PLOT_RING = 125
 local DECK_HEIGHT = 5
 
@@ -50,14 +50,7 @@ end
 
 local world = Instance.new("Folder")
 world.Name = "World"
-world:SetAttribute("IslandRadius", ISLAND_RADIUS)
 
-disc("Island", ISLAND_RADIUS, 8, 0, Color3.fromRGB(88, 160, 72), Enum.Material.Grass, world)
-disc("Beach", ISLAND_RADIUS + 34, 8, -0.6, Color3.fromRGB(232, 214, 160), Enum.Material.Sand, world)
-disc("Seabed", ISLAND_RADIUS + 400, 4, -3, Color3.fromRGB(196, 184, 140), Enum.Material.Sand, world)
-local sea = disc("Sea", ISLAND_RADIUS + 400, 1.6, -1.2, Color3.fromRGB(40, 150, 200), Enum.Material.Glass, world)
-sea.Transparency = 0.35
-sea.CanCollide = false
 disc("Hub", 20, 1, 1, Color3.fromRGB(150, 150, 150), Enum.Material.Cobblestone, world)
 local spawn = part({ ClassName = "SpawnLocation", Name = "HubSpawn", Size = Vector3.new(8, 1, 8), CFrame = CFrame.new(0, 1.5, 0), Transparency = 1, CanCollide = false, Neutral = true, Duration = 0 }, world)
 for _, child in spawn:GetChildren() do
@@ -156,4 +149,12 @@ for i = 1, 8 do
 	task.wait()
 end
 
-return "World built: island radius " .. ISLAND_RADIUS .. ", 8 camps, " .. #world:GetDescendants() .. " instances"
+-- everything above was laid out around the origin on flat ground at y = 0; move it onto the meadow
+local offset = Vector3.new(HUB_X, HUB_Y, HUB_Z)
+for _, inst in world:GetDescendants() do
+	if inst:IsA("BasePart") then
+		inst.CFrame += offset
+	end
+end
+world:SetAttribute("Hub", offset)
+return "Camps built at " .. tostring(offset) .. ": 8 camps, " .. #world:GetDescendants() .. " instances"

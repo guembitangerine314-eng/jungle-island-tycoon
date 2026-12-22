@@ -9,7 +9,7 @@ end
 GameData.TICK_SECONDS = 5 -- a plant's value is coins per tick
 GameData.GATHER_RANGE = 16
 GameData.BAG_MAX = 40
-GameData.PLANTS_ON_MAP = 150
+GameData.PLANTS_ON_MAP = 600 -- about one per 100 x 100 studs of land
 GameData.REGROW_SECONDS = { 15, 45 }
 
 GameData.BEDS_START = 8
