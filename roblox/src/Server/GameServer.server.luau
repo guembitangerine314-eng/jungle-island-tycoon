@@ -2,6 +2,7 @@
 -- Clients only ask (through prompts and the Action remote) and are told the result.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
@@ -419,6 +420,10 @@ local function useBed(player: Player, plot, index: number)
 	if not data or plot.owner ~= player then
 		return
 	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (root.Position - plot.bedParts[index].Position).Magnitude > GameData.GATHER_RANGE then
+		return
+	end
 	local key = tostring(index)
 	local planted = data.beds[key]
 	if planted then
@@ -650,3 +655,30 @@ task.spawn(function()
 		end
 	end
 end)
+
+----------------------------------------------------------------------------------------------------
+-- Studio only: lets a playtest set up a situation (coins, bag) without grinding to it. Never exists in a live server.
+----------------------------------------------------------------------------------------------------
+if RunService:IsStudio() then
+	local debug = Instance.new("BindableFunction")
+	debug.Name = "Debug"
+	debug.OnInvoke = function(player: Player, change)
+		local data = DataService.get(player)
+		if not data then
+			return "no data"
+		end
+		if change.coins then
+			data.coins = change.coins
+		end
+		for _, item in change.bag or {} do
+			table.insert(data.bag, { p = item.p, v = item.v and GameData.variantIndex[item.v] })
+		end
+		if change.seen then
+			data.seen = change.seen
+			grantOffline(player, data)
+		end
+		sendState(player)
+		return "coins " .. data.coins .. ", bag " .. #data.bag .. ", luck " .. data.luck .. ", beds " .. data.bedCount .. ", rebirth " .. data.rebirth .. ", saving " .. tostring(not DataService.isMemoryOnly())
+	end
+	debug.Parent = script
+end
