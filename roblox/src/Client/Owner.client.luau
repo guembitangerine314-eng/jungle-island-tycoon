@@ -12,7 +12,7 @@ local built = false
 local function build()
 	built = true
 	local _, root = Ui.screen("Owner", 6)
-	local open = Ui.chunky(root, UDim2.fromOffset(92, 38), UDim2.new(1, -108, 0, 140), Ui.INK, Color3.new(0, 0, 0))
+	local open = Ui.chunky(root, UDim2.fromOffset(92, 38), UDim2.new(1, -108, 0, 330), Ui.INK, Color3.new(0, 0, 0))
 	open.button.Name = "Open"
 	Ui.label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = Ui.PAPER, Text = "Owner", TextXAlignment = CENTRE }, open.button)
 	local panel = Ui.paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)

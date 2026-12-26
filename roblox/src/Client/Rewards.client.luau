@@ -19,7 +19,7 @@ local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Rewards")
 headLine.Text = "Six gifts for playing, one for every day you visit. New ones each day."
-local HEIGHT = 520
+local HEIGHT = 502
 local body = Ui.scroller(panel, 74, HEIGHT)
 Ui.fitPanel(panel, 900, 74 + HEIGHT + 4, body, 74, 4)
 

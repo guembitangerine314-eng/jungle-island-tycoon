@@ -118,6 +118,7 @@ for i, action in UPGRADES do
 	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
 	local dot = coin(b.button, 16, UDim2.fromOffset(14, 39))
 	local sub = label({ Size = UDim2.new(1, -44, 0, 20), Position = UDim2.fromOffset(36, 37), FontFace = BODY_HEAVY, TextSize = 16, TextColor3 = rgb(255, 244, 214), Text = "" }, b.button)
+	b.button.Name = action
 	b.button.MouseButton1Click:Connect(function()
 		ActionRemote:FireServer(action)
 	end)
@@ -155,6 +156,9 @@ local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextS
 homeButton.button.MouseButton1Click:Connect(function()
 	ActionRemote:FireServer("GoHome")
 end)
+for name, b in { Index = indexButton, Rewards = dailyButton, Supplies = suppliesButton, Camps = campsButton, Store = storeButton, ToCamp = homeButton } do
+	b.button.Name = name
+end
 local homeReadyAt = 0
 
 -- health and bag, above the tool bar
@@ -196,7 +200,7 @@ local function showHurt(dmg: number)
 		tween(f, 0.6, { BackgroundTransparency = 1 })
 	end
 end
-local saveLabel = label({ Size = UDim2.fromOffset(360, 20), Position = UDim2.new(1, -14, 1, -10), AnchorPoint = Vector2.new(1, 1), TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, TextXAlignment = Enum.TextXAlignment.Right, Text = "" }, root)
+local saveLabel = label({ Size = UDim2.fromOffset(360, 20), Position = UDim2.new(0, 14, 1, -10), AnchorPoint = Vector2.new(0, 1), TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, Text = "" }, root)
 
 ----------------------------------------------------------------------------------------------------
 -- messages
@@ -289,8 +293,8 @@ local function playFind(info)
 	end
 
 	local big = level >= 2
-	local width, height = if big then 520 else 420, if big then 300 else 132
-	local card = paper({ Size = UDim2.fromOffset(width, height), Position = UDim2.new(0.5, 0, if big then 0.44 else 0.2, 0), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 23 }, root)
+	local width, height = if big then 520 else 400, if big then 300 else 118
+	local card = paper({ Size = UDim2.fromOffset(width, height), Position = if big then UDim2.fromScale(0.5, 0.44) else UDim2.new(0.5, 0, 0, feed.Position.Y.Offset + 100), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 23 }, root)
 	local cardScale = make("UIScale", { Scale = 0.6 }, card)
 	tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	local view, aim
@@ -300,14 +304,14 @@ local function playFind(info)
 		label({ Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 176), Font = TITLE_FONT, TextSize = 34, TextColor3 = onPaper(shine), Text = name, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 24 }, card)
 		label({ Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 214), TextSize = 18, TextColor3 = onPaper(tier.color), Text = tier.name, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 24 }, card)
 	else
-		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(112, 112), UDim2.fromOffset(10, 10))
+		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(100, 100), UDim2.fromOffset(9, 9))
 		view.ZIndex = 24
-		label({ Size = UDim2.new(1, -140, 0, 34), Position = UDim2.fromOffset(130, 14), Font = TITLE_FONT, TextSize = 28, TextColor3 = onPaper(shine), Text = name, TextScaled = false, ZIndex = 24 }, card)
-		label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(131, 50), TextSize = 17, TextColor3 = onPaper(tier.color), Text = tier.name, ZIndex = 24 }, card)
+		label({ Size = UDim2.new(1, -140, 0, 34), Position = UDim2.fromOffset(120, 10), Font = TITLE_FONT, TextSize = 25, TextColor3 = onPaper(shine), Text = name, TextScaled = false, ZIndex = 24 }, card)
+		label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(121, 43), TextSize = 16, TextColor3 = onPaper(tier.color), Text = tier.name, ZIndex = 24 }, card)
 	end
 	local odds = label({
 		Size = if big then UDim2.new(1, 0, 0, 34) else UDim2.new(1, -140, 0, 30),
-		Position = if big then UDim2.fromOffset(0, 246) else UDim2.fromOffset(130, 82),
+		Position = if big then UDim2.fromOffset(0, 246) else UDim2.fromOffset(120, 74),
 		Font = TITLE_FONT,
 		TextSize = if big then 30 else 24,
 		Text = "1 in 1",
@@ -315,13 +319,13 @@ local function playFind(info)
 		ZIndex = 24,
 	}, card)
 	if isNew then
-		local stamp = label({ Size = UDim2.fromOffset(84, 34), Position = UDim2.new(1, -18, 0, 14), AnchorPoint = Vector2.new(1, 0), Rotation = 9, Font = TITLE_FONT, TextSize = 22, TextColor3 = STAMP, Text = "NEW", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 25 }, card)
+		local stamp = label({ Size = UDim2.fromOffset(74, 30), Position = if big then UDim2.new(1, -18, 0, 16) else UDim2.new(1, -14, 0, 74), AnchorPoint = Vector2.new(1, 0), Rotation = 8, Font = TITLE_FONT, TextSize = 19, TextColor3 = STAMP, Text = "NEW", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 25 }, card)
 		stroke(stamp, STAMP, 3).ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		corner(stamp, 6)
 	end
 
 	-- the odds count up, the picture turns, the rays wheel round
-	local hold = if level == 3 then 6 elseif level == 2 then 4.2 else 2.6
+	local hold = if level == 3 then 6 elseif level == 2 then 4.2 else 2.2
 	local countFor = if big then 1.1 else 0.5
 	local started = os.clock()
 	local spin = RunService.RenderStepped:Connect(function()
@@ -449,6 +453,7 @@ for _, r in REVEAL do
 	r.button.holder.Visible = false
 end
 local revealed = false -- after the first look everything that appears pops in
+local arrangeButtons = nil -- set with the layout, below
 local function reveal(s)
 	for _, r in REVEAL do
 		-- whoever goes their own way still gets every button after five minutes
@@ -460,6 +465,7 @@ local function reveal(s)
 			else
 				r.button.holder.Visible = true
 			end
+			arrangeButtons(revealed)
 		end
 	end
 	revealed = true
@@ -643,6 +649,7 @@ local function setIndex(open: boolean)
 	book.Visible = open
 	if open and lastState then
 		refreshIndex(lastState)
+		detail.Text = if Ui.isTouch() then "Tap a picture to read about it." else "Point at a picture to read about it."
 		if not lastState.indexSeen then
 			ActionRemote:FireServer("SeenIndex")
 		end
@@ -661,7 +668,7 @@ end)
 -- the glow of the rarest find, on or off
 local glowButton = chunky(book, UDim2.fromOffset(128, 40), UDim2.new(1, -148, 1, -54), LEATHER, LEATHER_DARK)
 glowButton.holder.ZIndex, glowButton.button.ZIndex = 12, 12
-local glowLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 17, TextColor3 = PAPER, Text = "Glow: on", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, glowButton.button)
+local glowLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 17, TextColor3 = PAPER, Text = "My glow: on", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, glowButton.button)
 glowButton.button.MouseButton1Click:Connect(function()
 	ActionRemote:FireServer("ToggleAura")
 end)
@@ -736,6 +743,15 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	elseif info.kind == "crateFeed" then
 		local w = GameData.WEAPONS[info.weapon][info.tier]
 		feedText(info.who .. ' pulled <font color="' .. hex(onPaper(GameData.WEAPON_TIERS[info.tier].color)) .. '">' .. w.name .. "</font> from a crate")
+	elseif info.kind == "grown" then
+		local plant = GameData.plantById[info.plant]
+		local tier = GameData.TIERS[plant.tier]
+		local where = GameData.ZONES[info.zone].name
+		if plant.tier >= 7 then
+			Ui.shout:Fire(GameData.withArticle(tier.name):gsub("^a", "A") .. " plant has grown", "It stands in the " .. where .. ", marked on everyone's map. First come, first served.", tier.color, 8)
+		else
+			feedText((GameData.withArticle(tier.name):gsub("^a", "A")) .. ' plant has grown: <font color="' .. hex(onPaper(tier.color)) .. '">' .. plant.name .. "</font>, " .. where .. ". See your map.")
+		end
 	elseif info.kind == "feedText" then
 		feedText(info.text)
 	elseif info.kind == "planted" then
@@ -776,26 +792,51 @@ task.spawn(function()
 	end)
 end)
 local showButtons = nil -- set below
-local small = { suppliesButton, indexButton, dailyButton, campsButton, storeButton, homeButton }
+local small = { indexButton, dailyButton, campsButton, storeButton, homeButton, suppliesButton } -- in the order the guide brings them in
+local compact = false
+function arrangeButtons(slide: boolean)
+	local function put(holder: GuiObject, at: UDim2)
+		if slide and holder.Visible then
+			tween(holder, 0.25, { Position = at })
+		else
+			holder.Position = at
+		end
+	end
+	local rows = 0
+	for i, action in UPGRADES do
+		local holder = buttons[action].holder
+		if compact then
+			put(holder, UDim2.new(1, -158, 0, (i - 1) * 58))
+		else
+			put(holder, UDim2.fromOffset(0, rows * 80))
+		end
+		rows += if holder.Visible then 1 else 0
+	end
+	local n = 0
+	for _, b in small do
+		local column, row = n % 2, n // 2
+		put(b.holder, if compact then UDim2.fromOffset(column * 100, row * 58) else UDim2.fromOffset(column * 119, rows * 80 + 8 + row * 60))
+		n += if b.holder.Visible then 1 else 0
+	end
+end
 Ui.onLayout(function(m)
 	local c = m.compact
 	stack.Position = if c then UDim2.fromOffset(12, 74) else UDim2.new(0, 16, 0.5, -184)
 	stack.Size = if c then UDim2.new(1, -24, 0, 190) else UDim2.fromOffset(230, 422)
-	for i, action in UPGRADES do
+	compact = c
+	for _, action in UPGRADES do
 		local b = buttons[action]
 		b.holder.Size = if c then UDim2.fromOffset(158, 52) else UDim2.fromOffset(230, 70)
-		b.holder.Position = if c then UDim2.new(1, -158, 0, (i - 1) * 58) else UDim2.fromOffset(0, (i - 1) * 80)
 		b.title.TextSize = if c then 17 else 22
 		b.title.Position = UDim2.fromOffset(if c then 11 else 14, if c then 3 else 9)
 		b.sub.TextSize = if c then 14 else 16
 		b.dot.Position = UDim2.fromOffset(if c then 11 else 14, if c then 26 else 39)
 		b.dot.Size = UDim2.fromOffset(if c then 14 else 16, if c then 14 else 16)
 	end
-	for i, b in small do
-		local column, row = (i - 1) % 2, (i - 1) // 2
+	for _, b in small do
 		b.holder.Size = if c then UDim2.fromOffset(94, 52) else UDim2.fromOffset(111, 52)
-		b.holder.Position = if c then UDim2.fromOffset(column * 100, row * 58) else UDim2.fromOffset(column * 119, 248 + row * 60)
 	end
+	arrangeButtons(false)
 	homeLabel.TextSize = if c then 16 else 19
 
 	plate.Size = if c then UDim2.fromOffset(212, 56) else UDim2.fromOffset(300, 78)
@@ -867,7 +908,7 @@ StateRemote.OnClientEvent:Connect(function(state)
 	saveLabel.Text = if state.saving then "" else "Test session: progress is not saved"
 	reveal(state)
 	refreshCampBar()
-	glowLabel.Text = if state.auraOff then "Glow: off" else "Glow: on"
+	glowLabel.Text = if state.auraOff then "My glow: off" else "My glow: on"
 	if book.Visible then
 		refreshIndex(state)
 	end

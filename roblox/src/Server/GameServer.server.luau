@@ -609,6 +609,7 @@ local function findSpot(near: Vector3, minDist: number, maxDist: number): Vector
 end
 
 local gather -- defined below
+local quietUntil = os.clock() + 25 -- the first plants of a new server are not news
 
 -- a thin column of light over a plant worth walking to
 local function beacon(model: Model, position: Vector3, color: Color3, height: number)
@@ -630,7 +631,10 @@ local function spawnPlant(tierIndex: number, position: Vector3, zone: number, ow
 		model:SetAttribute("Event", event.id) -- withers when the event ends
 		beacon(model, position, event.color, 26)
 	elseif tierIndex >= 4 then
-		beacon(model, position, tier.color, 30 + tierIndex * 6)
+		beacon(model, position, tier.color, if tierIndex >= 7 then 260 elseif tierIndex == 6 then 130 else 30 + tierIndex * 6)
+		if tierIndex >= GameData.GROWN_NEWS then
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- on every map, however far away
+		end
 	elseif ownerId then
 		beacon(model, position, Color3.fromRGB(255, 214, 110), 30)
 	end
@@ -662,7 +666,11 @@ local function regrow(zone: number, luck: number)
 	local spot = findSpot(HUB, math.max(ring.from, 45), if after then after.from else 2900)
 	if spot then
 		local chances = Odds.tier(GameData.TIERS, luck * ring.luck, currentEvent)
-		spawnPlant(Odds.pick(chances, rng:NextNumber()), spot, zone)
+		local model = spawnPlant(Odds.pick(chances, rng:NextNumber()), spot, zone)
+		local plant = GameData.plantById[model:GetAttribute("PlantId")]
+		if plant.tier >= GameData.GROWN_NEWS and #Players:GetPlayers() > 0 and os.clock() > quietUntil then
+			NotifyRemote:FireAllClients({ kind = "grown", plant = plant.id, zone = zone }) -- a race for whoever gets there first
+		end
 	end
 end
 

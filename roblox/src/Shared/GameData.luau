@@ -113,6 +113,8 @@ GameData.PLANTS = {
 	{ id = "big_bang_seed", name = "Big Bang Seed", tier = 8, value = 62000 },
 }
 
+GameData.GROWN_NEWS = 6 -- the whole server is told when a plant of this tier or rarer has grown
+
 -- A second roll on every gather. oneIn is at luck x1. `event` variants only roll while that event runs (week 4).
 GameData.VARIANTS = {
 	{ id = "dewy", name = "Dewy", mult = 2, oneIn = 25, color = rgb(210, 245, 255) },

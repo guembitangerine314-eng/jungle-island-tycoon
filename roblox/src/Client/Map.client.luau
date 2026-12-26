@@ -84,7 +84,7 @@ local function arrow(parent: Instance, size: number)
 		corner(back, 4)
 	end
 	for _, side in { -1, 1 } do
-		local front = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + side * 0.16, 0.5), Size = UDim2.fromScale(0.2, 0.78), Rotation = side * -24, BackgroundColor3 = Ui.BRASS, BorderSizePixel = 0, ZIndex = 10 }, a)
+		local front = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + side * 0.16, 0.5), Size = UDim2.fromScale(0.2, 0.78), Rotation = side * -24, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 10 }, a)
 		corner(front, 3)
 	end
 	return a
@@ -143,7 +143,8 @@ local function marks(parent: Instance, big: boolean)
 			local spec = GameData.plantById[plant:GetAttribute("PlantId") or ""]
 			local owner = plant:GetAttribute("OwnerId")
 			if spec and plant.PrimaryPart and not plant:GetAttribute("Taken") and (owner == player.UserId or (not owner and spec.tier >= 4)) then
-				dot(plant.PrimaryPart.Position, if big then 10 else 8, GameData.TIERS[spec.tier].color, rgb(40, 28, 20), false, if big then GameData.TIERS[spec.tier].name else nil)
+				-- the rarer, the bigger; God and Singularity are named
+				dot(plant.PrimaryPart.Position, (if big then 9 else 7) + (if spec.tier >= 6 then 3 else 0) + (if spec.tier >= 7 then 3 else 0), GameData.TIERS[spec.tier].color, rgb(40, 28, 20), false, if big and spec.tier >= 7 then GameData.TIERS[spec.tier].name else nil)
 			end
 		end
 		for _, bag in workspace:FindFirstChild("Dropped") and workspace.Dropped:GetChildren() or {} do
@@ -170,7 +171,7 @@ local sheet = make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, wind
 drawIsland(sheet)
 drawRings(sheet, 2)
 local drawMarks = marks(sheet, false)
-local me = arrow(window, 20)
+local me = arrow(window, 22)
 me.Position = UDim2.fromScale(0.5, 0.5)
 -- the ring you are in, and what it does to Luck
 local strip = make("Frame", { Name = "Strip", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1) }, frame)
@@ -200,9 +201,10 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- the whole island
 ----------------------------------------------------------------------------------------------------
-local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 20 }, root)
-local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 21 }, root)
-local head, headLine, closeButton = Ui.panelHead(panel, "Island Map", 21)
+local _, bigRoot = Ui.screen("BigMap", 6) -- over the HUD, like every other panel
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, bigRoot)
+local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, bigRoot)
+local head, headLine, closeButton = Ui.panelHead(panel, "Island Map")
 headLine.Text = "The further from camp, the more Luck, and the more danger."
 local BIG = 700
 local music = chunky(head, UDim2.fromOffset(120, 44), UDim2.new(1, -240, 0, 14), Ui.LEATHER_DARK, rgb(50, 30, 16))
@@ -227,7 +229,16 @@ local function buildBig()
 	drawIsland(bigSheet)
 	drawRings(bigSheet, 3)
 	drawBigMarks = marks(bigSheet, true)
-	bigMe = arrow(bigSheet, 26)
+	bigMe = arrow(bigSheet, 28)
+	-- what the coloured dots are
+	local legend = paper({ Name = "Legend", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(142, 24 * (#GameData.TIERS - 3) + 12), ZIndex = 11 }, bigWindow)
+	for i = 4, #GameData.TIERS do
+		local y = 6 + (i - 4) * 24
+		local d = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(18, y + 12), Size = UDim2.fromOffset(11, 11), BackgroundColor3 = GameData.TIERS[i].color, BorderSizePixel = 0, ZIndex = 12 }, legend)
+		corner(d, 11)
+		stroke(d, rgb(40, 28, 20), 2)
+		label({ Position = UDim2.fromOffset(34, y), Size = UDim2.fromOffset(104, 24), FontFace = Ui.BODY_HEAVY, TextSize = 15, Text = GameData.TIERS[i].name, ZIndex = 12 }, legend)
+	end
 	for _, place in PLACES do
 		label({ AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(Vector3.new(place.x, 0, place.z)), Size = UDim2.fromOffset(120, 18), Font = Ui.TITLE_FONT, TextSize = 15, TextColor3 = Ui.INK, TextStrokeColor3 = Ui.PAPER, TextStrokeTransparency = 0.45, TextXAlignment = CENTRE, Text = place.name, ZIndex = 5 }, bigSheet)
 	end

@@ -153,9 +153,21 @@ for _, item in GameData.STORE do
 	table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
 end
 local LIST_HEIGHT = 80
+-- where each card goes: the Starter Pack has a row to itself, the rest stand in pairs
 for _, section in SECTIONS do
 	section.y = LIST_HEIGHT
-	LIST_HEIGHT += 36 + math.ceil(#section.items / 2) * 138 + 8
+	section.places = {}
+	local n = 0
+	for i, item in section.items do
+		if item.key == "starter" then
+			section.places[i] = { 18, section.y + 34 + n // 2 * 138, 861 }
+			n += 2
+		else
+			section.places[i] = { 18 + n % 2 * 435, section.y + 34 + n // 2 * 138, 426 }
+			n += 1
+		end
+	end
+	LIST_HEIGHT += 36 + math.ceil(n / 2) * 138 + 8
 end
 local body = Ui.scroller(panel, 74, LIST_HEIGHT)
 Ui.fitPanel(panel, 900, 74 + LIST_HEIGHT + 6, body, 74, 4)
@@ -176,13 +188,22 @@ end)
 local cards = {}
 local openOdds -- defined below
 local SWITCH = { auto = { action = "ToggleAuto", off = "autoOff" }, gilded = { action = "ToggleGilded", off = "gildedOff" } } -- passes that can be turned off
-local function buildCard(item, x: number, y: number)
-	local card = make("Frame", { Name = item.key, Size = UDim2.fromOffset(426, 130), Position = UDim2.fromOffset(x, y), BackgroundColor3 = CARD, BorderSizePixel = 0 }, list)
+local function starterExtras(card: Frame)
+	for i, bit in { { "pen", GameData.STARTER.pen .. " pen slot" }, { "rush", GameData.STARTER.rushes .. " Coin Rushes" }, { "starter", "Banner" } } do
+		local x = 430 + (i - 1) * 88
+		local small = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(x, 14), BackgroundTransparency = 1 }, card)
+		make("UIScale", { Scale = 0.76 }, small)
+		picture(small, bit[1], UDim2.new())
+		label({ Size = UDim2.fromOffset(96, 18), Position = UDim2.fromOffset(x - 16, 84), FontFace = Ui.BODY_HEAVY, TextSize = 13, Text = bit[2], TextXAlignment = CENTRE }, card)
+	end
+end
+local function buildCard(item, x: number, y: number, width: number)
+	local card = make("Frame", { Name = item.key, Size = UDim2.fromOffset(width, 130), Position = UDim2.fromOffset(x, y), BackgroundColor3 = CARD, BorderSizePixel = 0 }, list)
 	corner(card, 10)
 	stroke(card, Ui.PAPER_EDGE, 2)
 	picture(card, item.key, UDim2.fromOffset(12, 23))
 	label({ Size = UDim2.new(1, -118, 0, 26), Position = UDim2.fromOffset(108, 8), Font = Ui.TITLE_FONT, TextSize = 22, Text = item.name }, card)
-	label({ Size = UDim2.new(1, -118, 0, 46), Position = UDim2.fromOffset(108, 34), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = item.text }, card)
+	local text = label({ Size = UDim2.new(1, -118, 0, 46), Position = UDim2.fromOffset(108, 34), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = item.text }, card)
 	local note = label({ Size = UDim2.fromOffset(140, 40), Position = UDim2.fromOffset(108, 83), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, card)
 	local buy = chunky(card, UDim2.fromOffset(158, 42), UDim2.new(1, -168, 1, -48), Ui.LEAF, Ui.LEAF_LIP)
 	buy.button.Name = "Buy"
@@ -200,11 +221,15 @@ local function buildCard(item, x: number, y: number)
 		end
 	end)
 	cards[item.key] = { card = card, note = note, buy = buy, word = word }
+	if width > 426 then
+		text.Size = UDim2.fromOffset(300, 60)
+		starterExtras(card)
+	end
 end
 for _, section in SECTIONS do
 	label({ Size = UDim2.fromOffset(400, 30), Position = UDim2.fromOffset(20, section.y), Font = Ui.TITLE_FONT, TextSize = 22, Text = section.title }, list)
 	for i, item in section.items do
-		buildCard(item, 18 + (i - 1) % 2 * 435, section.y + 34 + (i - 1) // 2 * 138)
+		buildCard(item, table.unpack(section.places[i]))
 	end
 end
 

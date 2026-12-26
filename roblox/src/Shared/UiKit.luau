@@ -3,6 +3,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Ui = {}
 Ui.sound = Instance.new("BindableEvent") -- fire the name of a sound; Client/Sounds plays it
+Ui.shout = Instance.new("BindableEvent") -- (title, text, colour, seconds): a big announcement; Client/Events shows it
 Ui.hint = Instance.new("BindableEvent") -- the guide names the button the player needs next; the HUD makes it glow
 
 -- is this player on a touch screen right now? (asked each time: a tablet can get a keyboard)
@@ -165,9 +166,10 @@ end
 
 -- A centred panel of a fixed design size: made smaller to fit the width, and cut in height with its body scrolling.
 -- `head`: height of the title bar. `foot`: space kept under the body.
+-- Returns a function that changes the design height later.
 function Ui.fitPanel(panel: Frame, width: number, height: number, body: ScrollingFrame?, head: number?, foot: number?)
 	local scale = make("UIScale", {}, panel)
-	Ui.onLayout(function(m)
+	local function fit(m)
 		local k = math.min(1, (m.width - 16) / width)
 		local h = math.min(height, (m.height - 14) / k)
 		scale.Scale = k
@@ -175,7 +177,12 @@ function Ui.fitPanel(panel: Frame, width: number, height: number, body: Scrollin
 		if body then
 			body.Size = UDim2.new(1, 0, 1, -(head or 74) - (foot or 6))
 		end
-	end)
+	end
+	Ui.onLayout(fit)
+	return function(newHeight: number)
+		height = newHeight
+		fit(metrics())
+	end
 end
 function Ui.scroller(parent: Instance, top: number, canvasHeight: number, z: number?)
 	return make("ScrollingFrame", {

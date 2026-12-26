@@ -22,7 +22,7 @@ local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), Anch
 local _, headLine, closeButton = Ui.panelHead(panel, "Camps")
 headLine.Text = "Visit a camp and Like it, once a day each. You both get coins."
 local body = Ui.scroller(panel, 74, 0)
-Ui.fitPanel(panel, 800, 74 + TOP + 8 * ROW + 22, body, 74, 4)
+local setHeight = Ui.fitPanel(panel, 800, 74 + TOP + 8 * ROW + 22, body, 74, 4)
 
 ----------------------------------------------------------------------------------------------------
 -- friends: each one on this server adds to your camp's income
@@ -118,6 +118,7 @@ local function refresh()
 		end
 	end
 	body.CanvasSize = UDim2.fromOffset(0, 16 + TOP + #list * ROW)
+	setHeight(74 + TOP + #list * ROW + 22)
 	friendsLine.Text = if friendsHere == 0 then "No friends on this server yet" else friendsHere .. (if friendsHere == 1 then " friend" else " friends") .. " here: +" .. math.round((GameData.friendMult(friendsHere) - 1) * 100) .. "% income"
 end
 

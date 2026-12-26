@@ -117,6 +117,11 @@ local function announce(name: string, text: string, color: Color3, seconds: numb
 	end)
 end
 
+Ui.shout.Event:Connect(function(name: string, text: string, color: Color3, seconds: number)
+	Ui.sound:Fire("epic")
+	announce(name, text, color, seconds)
+end)
+
 ----------------------------------------------------------------------------------------------------
 -- the sky
 ----------------------------------------------------------------------------------------------------

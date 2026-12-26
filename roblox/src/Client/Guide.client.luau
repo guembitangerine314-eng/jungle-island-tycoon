@@ -202,13 +202,27 @@ local function lay(which: string?)
 	if not which then
 		return
 	end
+	local points = {}
 	for _, list in if which == "lost" then { MapData.toDeep, MapData.toLost } else { MapData.toDeep } do
 		for i = 1, #list, 3 do
-			local dot = make("Part", {
-				Name = "Dot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2.6, 2.6), CFrame = CFrame.new(list[i], list[i + 1] + 0.35, list[i + 2]) * CFrame.Angles(0, 0, math.rad(90)),
-				Color = Color3.fromRGB(255, 208, 96), Material = Enum.Material.Neon, Transparency = 1, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
-			}, trail)
-			table.insert(dots, dot)
+			table.insert(points, Vector3.new(list[i], list[i + 1] + 0.35, list[i + 2]))
+		end
+	end
+	-- an arrow every 12 studs or so, lying on the slope and pointing on
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		if (b - a).Magnitude > 8 then
+			for k = 0, 0.5, 0.5 do
+				local at = CFrame.lookAt(a:Lerp(b, k), b)
+				local arrow = {}
+				for _, side in { -1, 1 } do
+					table.insert(arrow, make("Part", {
+						Name = "Arrow", Size = Vector3.new(0.6, 0.25, 2.5), CFrame = at * CFrame.Angles(0, math.rad(side * 42), 0) * CFrame.new(0, 0, 1.05),
+						Color = Color3.fromRGB(255, 208, 96), Material = Enum.Material.Neon, Transparency = 1, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+					}, trail))
+				end
+				table.insert(dots, arrow)
+			end
 		end
 	end
 end
@@ -219,10 +233,13 @@ task.spawn(function()
 		if #dots > 0 then
 			local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			n = (n + 1) % 6
-			for i, dot in dots do
+			for i, arrow in dots do
 				-- a wave of light runs outward; what lies far off or underfoot stays dark
-				local d = if body then (dot.Position - body.Position).Magnitude else 1e9
-				dot.Transparency = if d > 260 or d < 5 then 1 elseif i % 6 == n then 0 else 0.55
+				local d = if body then (arrow[1].Position - body.Position).Magnitude else 1e9
+				local clear = if d > 240 or d < 5 then 1 elseif i % 6 == n then 0 else 0.6
+				if arrow[1].Transparency ~= clear then
+					arrow[1].Transparency, arrow[2].Transparency = clear, clear
+				end
 			end
 		end
 	end
