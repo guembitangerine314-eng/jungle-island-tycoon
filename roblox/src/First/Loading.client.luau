@@ -21,17 +21,34 @@ make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKey
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, screen)
-local camera = workspace.CurrentCamera or workspace:WaitForChild("Camera")
-local view = camera.ViewportSize
-local k = math.clamp(math.min(view.Y / 900, view.X / 1500), 0.38, 1.4)
+-- everything is drawn for a screen 900 high and scaled to the real one, whenever its size becomes known or changes
+local scales = {}
+local closing = false
+local function resize()
+	local size = screen.AbsoluteSize
+	local k = math.clamp(math.min(size.Y / 900, size.X / 1500), 0.3, 1.6)
+	for _, s in scales do
+		s.Scale = k
+	end
+end
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	if not closing then
+		resize()
+	end
+end)
+local function scaled(frame: Instance)
+	local s = make("UIScale", {}, frame)
+	table.insert(scales, s)
+	return s
+end
 
 ----------------------------------------------------------------------------------------------------
--- leaves: a rib of dots is not needed, two rows of rounded leaflets already read as a frond
+-- leaves: two rows of rounded leaflets already read as a frond
 ----------------------------------------------------------------------------------------------------
 local fronds = {}
 local function frond(at: UDim2, turn: number, length: number, bend: number, dark: Color3, light: Color3, layer: number, away: Vector2)
 	local holder = make("Frame", { Position = at, Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Rotation = turn, ZIndex = layer }, root)
-	length *= k
+	scaled(holder)
 	local n = 17
 	local x, y, a = 0, 0, 0
 	for i = 1, n do
@@ -70,7 +87,7 @@ frond(UDim2.fromScale(1.03, 1.06), -48, 700, -30, L2, D2, 8, Vector2.new(0.45, 0
 -- the name, the bar and a line worth knowing
 ----------------------------------------------------------------------------------------------------
 local centre = make("Frame", { Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(900, 360), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 5 }, root)
-local scale = make("UIScale", { Scale = k }, centre)
+local scale = scaled(centre)
 local function word(text: string, size: number, y: number, color: Color3, edge: number)
 	local l = make("TextLabel", { Size = UDim2.new(1, 0, 0, size), Position = UDim2.fromOffset(0, y), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextSize = size, TextColor3 = color, Text = text, ZIndex = 5 }, centre)
 	make("UIStroke", { Color = rgb(46, 30, 18), Thickness = edge, LineJoinMode = Enum.LineJoinMode.Round }, l)
@@ -110,6 +127,7 @@ local function progress(): number
 	end
 	return p
 end
+resize()
 local started = os.clock()
 local shown = 0
 local sway = RunService.RenderStepped:Connect(function(dt)
@@ -131,6 +149,15 @@ repeat
 until progress() > 0.99 or os.clock() - started > LONGEST
 task.wait(0.35)
 sway:Disconnect()
+closing = true
+-- the first look: from behind the player, out over the front of the camp, with the first plant and the home tree ahead
+local character = game:GetService("Players").LocalPlayer.Character
+local body = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+local camera = workspace.CurrentCamera
+if body and camera then
+	local ahead = (body.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	camera.CFrame = CFrame.lookAt(body.Position - ahead * 13 + Vector3.new(0, 6.5, 0), body.Position + ahead * 12 + Vector3.new(0, 1, 0))
+end
 
 -- the leaves part
 local ease = TweenInfo.new(0.95, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
