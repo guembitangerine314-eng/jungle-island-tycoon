@@ -31,6 +31,7 @@ local function say(text: string, seconds: number)
 	end)
 end
 
+player.DevEnableMouseLock = false -- Roblox has its own lock on Left Shift; two of them would fight over the mouse
 local wanted = true -- the switch in Settings, and L
 local altHeld, zoomHeld = false, false
 local function mouseAndKeys(): boolean
