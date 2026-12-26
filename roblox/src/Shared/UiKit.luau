@@ -220,6 +220,14 @@ end
 
 -- Only one panel is open at a time, whichever script it lives in: fire the name of the panel that is opening.
 Ui.panel = Instance.new("BindableEvent")
+-- Roblox draws the tool bar over everything of ours and takes the clicks there, so it steps aside while a panel is open.
+local covering = {}
+function Ui.covering(name: string, open: boolean)
+	covering[name] = if open then true else nil
+	pcall(function()
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, next(covering) == nil)
+	end)
+end
 
 Ui.make = make
 Ui.corner = corner

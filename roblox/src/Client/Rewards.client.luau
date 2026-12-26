@@ -181,6 +181,7 @@ end
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
+	Ui.covering("rewards", open)
 	if open then
 		body.CanvasPosition = Vector2.zero
 		refresh()

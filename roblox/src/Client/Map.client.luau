@@ -259,6 +259,7 @@ end
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
+	Ui.covering("map", open)
 	if open then
 		if not drawBigMarks then
 			buildBig()

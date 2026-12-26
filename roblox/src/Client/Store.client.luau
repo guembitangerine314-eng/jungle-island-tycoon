@@ -456,6 +456,7 @@ end)
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
+	Ui.covering("store", open)
 	if open then
 		closeOdds()
 		body.CanvasPosition = Vector2.zero

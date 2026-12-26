@@ -140,6 +140,7 @@ end
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
+	Ui.covering("supplies", open)
 	if open then
 		refresh()
 	end
@@ -198,6 +199,7 @@ local function playDrop(info)
 	local tier = TIERS[info.tier]
 	local crate = GameData.CRATES[info.crate]
 	stage.Visible = true
+	Ui.covering("drop", true)
 	panel.Visible = false
 	tween(stage, 0.25, { BackgroundTransparency = 0.12 })
 
@@ -371,6 +373,7 @@ local function playDrop(info)
 	stage.BackgroundColor3 = rgb(20, 26, 22)
 	stage.BackgroundTransparency = 1
 	stage.Visible = false
+	Ui.covering("drop", false)
 	return choice
 end
 

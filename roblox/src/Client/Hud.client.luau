@@ -668,6 +668,7 @@ local function setIndex(open: boolean)
 	end
 	shade.Visible = open
 	book.Visible = open
+	Ui.covering("index", open)
 	if open and lastState then
 		refreshIndex(lastState)
 		detail.Text = if Ui.isTouch() then "Tap a picture to read about it." else "Point at a picture to read about it."
@@ -704,23 +705,24 @@ end)
 -- Rebirth: what goes, what stays, and one more press
 ----------------------------------------------------------------------------------------------------
 local askShade = make("TextButton", { Name = "AskShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 14 }, root)
-local ask = paper({ Name = "AskRebirth", Size = UDim2.fromOffset(440, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 15 }, root)
+local ask = paper({ Name = "AskRebirth", Size = UDim2.fromOffset(440, 296), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 15 }, root)
 local askTitle = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 14), Font = TITLE_FONT, TextSize = 32, Text = "Rebirth", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
 local askGain = label({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), Font = TITLE_FONT, TextSize = 25, TextColor3 = LEAF_LIP, Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
 local askLines = label({ Size = UDim2.new(1, -56, 0, 130), Position = UDim2.fromOffset(28, 100), TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, Text = "", ZIndex = 16 }, ask)
-local askYes = chunky(ask, UDim2.fromOffset(230, 60), UDim2.fromOffset(24, 250), LEAF, LEAF_LIP)
+local askYes = chunky(ask, UDim2.fromOffset(230, 60), UDim2.fromOffset(24, 214), LEAF, LEAF_LIP)
 askYes.button.Name = "Yes"
 local askYesText = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = Color3.new(1, 1, 1), Text = "Rebirth", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 }, askYes.button)
-local askNo = chunky(ask, UDim2.fromOffset(150, 60), UDim2.fromOffset(266, 250), LEATHER, LEATHER_DARK)
+local askNo = chunky(ask, UDim2.fromOffset(150, 60), UDim2.fromOffset(266, 214), LEATHER, LEATHER_DARK)
 askNo.button.Name = "No"
 label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = PAPER, Text = "Not yet", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 }, askNo.button)
 for _, b in { askYes, askNo } do
 	b.holder.ZIndex, b.button.ZIndex = 16, 16
 end
-Ui.fitPanel(ask, 440, 330)
+Ui.fitPanel(ask, 440, 296)
 local function setAsk(open: boolean)
 	ask.Visible = open
 	askShade.Visible = open
+	Ui.covering("ask", open)
 end
 local function fillAsk()
 	local s = lastState
@@ -731,7 +733,7 @@ local function fillAsk()
 	local canPay = s.coins >= s.rebirthCost
 	askTitle.Text = "Rebirth " .. s.rebirth + 1
 	askGain.Text = "Camp income x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth)) .. " to x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth + 1))
-	askLines.Text = "<b>You give</b> " .. commas(s.rebirthCost) .. " coins, and Luck starts over, " .. math.round(GameData.REBIRTH_LUCK * 100) .. "% higher than last time.\n<b>You keep</b> everything else: plants, beds, animals, weapons, Speed and your Index."
+	askLines.Text = "<b>You give</b> " .. commas(s.rebirthCost) .. " coins. Luck starts over, " .. math.round(GameData.REBIRTH_LUCK * 100) .. "% higher.\n<b>You keep</b> all plants, beds, animals, weapons, Speed and your Index."
 	askYesText.Text = if canPay then "Rebirth" else short(s.rebirthCost - s.coins) .. " to go"
 	askYes.button.BackgroundColor3 = if canPay then LEAF else IDLE
 	askYes.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP

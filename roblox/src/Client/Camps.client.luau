@@ -125,6 +125,7 @@ end
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
+	Ui.covering("camps", open)
 	if open then
 		refresh()
 	end
