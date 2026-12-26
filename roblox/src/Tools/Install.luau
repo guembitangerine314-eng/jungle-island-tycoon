@@ -17,6 +17,8 @@ local places = {
 	Client = game:GetService("StarterPlayer").StarterPlayerScripts,
 	First = game:GetService("ReplicatedFirst"),
 }
+-- Roblox has its own mouse lock on Left Shift; Client/Controls does that job here
+game:GetService("StarterPlayer").EnableMouseLockOption = false
 local report = {}
 for _, item in {
 	{ "Shared", "GameData" }, { "Shared", "Odds" }, { "Shared", "PlantModels" }, { "Shared", "AnimalModels" }, { "Shared", "WeaponModels" }, { "Shared", "UiArt1" }, { "Shared", "UiArt" }, { "Shared", "UiKit" }, { "Shared", "MapData" }, { "Shared", "Lava" }, { "Shared", "SoundBank" },
