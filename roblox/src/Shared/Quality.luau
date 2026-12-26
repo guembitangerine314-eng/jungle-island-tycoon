@@ -40,7 +40,15 @@ else
 	task.spawn(function()
 		task.wait(12) -- the first seconds are spent loading
 		local good, bad = 0, 0
+		local away = false -- a window in the background draws slowly on purpose: that says nothing about the device
+		UserInputService.WindowFocusReleased:Connect(function()
+			away = true
+		end)
+		UserInputService.WindowFocused:Connect(function()
+			away = false
+		end)
 		while true do
+			local skip = away
 			local frames, start = 0, os.clock()
 			local count = RunService.RenderStepped:Connect(function()
 				frames += 1
@@ -48,6 +56,10 @@ else
 			task.wait(3)
 			count:Disconnect()
 			local fps = frames / (os.clock() - start)
+			if skip or away then
+				good, bad = 0, 0
+				continue
+			end
 			bad = if fps < 44 then bad + 1 else 0
 			good = if fps > 56 then good + 1 else 0
 			if bad >= 2 and Quality.level > 1 then
