@@ -346,7 +346,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local plots = {}
 for _, model in world:WaitForChild("Plots"):GetChildren() do
-	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {}, bedPrompts = {}, penShown = {}, plain = nil })
+	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {}, bedPrompts = {}, penShown = {} })
 end
 table.sort(plots, function(a, b)
 	return a.model.Name < b.model.Name
@@ -381,6 +381,7 @@ local function renderBed(plot, index: number)
 	local locked = data == nil or index > data.bedCount
 	local nextUp = data ~= nil and index == data.bedCount + 1
 	bed.Color = if locked then Color3.fromRGB(70, 62, 54) else Color3.fromRGB(104, 66, 38)
+	bed:SetAttribute("Locked", locked)
 	local item = data and data.beds[tostring(index)]
 	local plant = item and GameData.itemById[item.p]
 	local prompt = plot.bedPrompts[index]
@@ -464,49 +465,10 @@ local function renderBanner(plot)
 	m.Parent = plot.model
 end
 
--- Gilded Camp: gold rails and posts, a marble deck, lanterns at the corners. Looks only.
-local GOLD, MARBLE, MARBLE_DARK = Color3.fromRGB(236, 178, 52), Color3.fromRGB(238, 232, 218), Color3.fromRGB(176, 164, 148)
-local GILDED = {
-	Deck = { MARBLE, Enum.Material.Marble }, Ramp = { MARBLE, Enum.Material.Marble }, Planter = { MARBLE_DARK, Enum.Material.Marble }, Stilt = { MARBLE_DARK, Enum.Material.Marble },
-	Post = { GOLD, Enum.Material.Metal }, Rail = { GOLD, Enum.Material.Metal }, SignPost = { GOLD, Enum.Material.Metal }, Gate = { GOLD, Enum.Material.Metal },
-}
+-- Gilded Camp: gold rails and posts, a marble deck. Looks only: each player's device draws it (Client/Scenery).
 local function dressCamp(plot)
 	local data = plot.owner and DataService.get(plot.owner)
-	local gilded = data ~= nil and data.passes.gilded == true and not data.gildedOff
-	if gilded == (plot.plain ~= nil) then
-		return
-	end
-	local old = plot.model:FindFirstChild("Lanterns")
-	if old then
-		old:Destroy()
-	end
-	if not gilded then
-		for p, look in plot.plain do
-			p.Color, p.Material = look[1], look[2]
-		end
-		plot.plain = nil
-		return
-	end
-	plot.plain = {}
-	for _, p in plot.model:GetDescendants() do
-		local look = p:IsA("BasePart") and GILDED[p.Name]
-		if look and not p:FindFirstAncestor("Lanterns") then
-			plot.plain[p] = { p.Color, p.Material }
-			p.Color, p.Material = look[1], look[2]
-		end
-	end
-	local m = Instance.new("Model")
-	m.Name = "Lanterns"
-	for _, at in { Vector3.new(-23, 4.2, -19), Vector3.new(23, 4.2, -19), Vector3.new(-23, 4.2, 19), Vector3.new(23, 4.2, 19) } do
-		local base = plot.model:GetPivot() * CFrame.new(at)
-		part({ Size = Vector3.new(1.3, 0.3, 1.3), CFrame = base * CFrame.new(0, -0.9, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
-		part({ Size = Vector3.new(1.5, 0.35, 1.5), CFrame = base * CFrame.new(0, 0.95, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
-		local lamp = part({ Size = Vector3.new(0.9, 1.5, 0.9), CFrame = base, Color = Color3.fromRGB(255, 220, 140), Material = Enum.Material.Neon, Parent = m })
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 206, 120), 16, 1.1
-		light.Parent = lamp
-	end
-	m.Parent = plot.model
+	plot.model:SetAttribute("Gilded", data ~= nil and data.passes.gilded == true and not data.gildedOff)
 end
 
 local function renderPlot(plot)
@@ -524,7 +486,24 @@ local function moveToCamp(player: Player)
 	if plot and character then
 		local spawnPart = plot.model:FindFirstChild("Spawn", true)
 		if spawnPart then
-			character:PivotTo(spawnPart.CFrame + Vector3.new(0, 4, 0))
+			local at = spawnPart.CFrame + Vector3.new(0, 4, 0)
+			-- coming home from far away: have the ground there before the feet
+			if (character:GetPivot().Position - at.Position).Magnitude > 300 then
+				local root = character.PrimaryPart
+				if root then
+					root.Anchored = true
+				end
+				pcall(function()
+					player:RequestStreamAroundAsync(at.Position, 3)
+				end)
+				if root then
+					root.Anchored = false
+				end
+				if player.Character ~= character or plotOf[player] ~= plot then
+					return
+				end
+			end
+			character:PivotTo(at)
 			lastSpot[player] = nil
 		end
 	end
@@ -615,12 +594,24 @@ end
 local gather -- defined below
 local quietUntil = os.clock() + 25 -- the first plants of a new server are not news
 
--- a thin column of light over a plant worth walking to
-local function beacon(model: Model, position: Vector3, color: Color3, height: number)
-	part({
-		Name = "Beacon", Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, 0.5, 0.5), Color = color, Material = Enum.Material.Neon, Transparency = 0.55,
-		CFrame = CFrame.new(position + Vector3.new(0, height / 2 + 5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Parent = model,
-	})
+-- a soft column of light over a plant worth walking to, fading out into the sky
+local function beacon(model: Model, color: Color3, height: number)
+	local head = model.PrimaryPart :: BasePart
+	local foot, top = Instance.new("Attachment"), Instance.new("Attachment")
+	foot.Name, top.Name = "Foot", "Top"
+	foot.Position, top.Position = Vector3.new(0, -2, 0), Vector3.new(0, height, 0)
+	foot.Parent, top.Parent = head, head
+	local wide = 1.5 + height / 60
+	local beam = Instance.new("Beam")
+	beam.Name = "Beacon"
+	beam.Attachment0, beam.Attachment1 = foot, top
+	beam.Width0, beam.Width1 = wide, wide * 0.55
+	beam.FaceCamera = true
+	beam.Segments = 1
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 1.6
+	beam.Color = ColorSequence.new(color)
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.12, 0.45), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	beam.Parent = head
 end
 
 local function spawnPlant(tierIndex: number, position: Vector3, zone: number, ownerId: number?, event)
@@ -633,14 +624,14 @@ local function spawnPlant(tierIndex: number, position: Vector3, zone: number, ow
 	model:SetAttribute("Zone", zone)
 	if event then
 		model:SetAttribute("Event", event.id) -- withers when the event ends
-		beacon(model, position, event.color, 26)
+		beacon(model, event.color, 34)
 	elseif tierIndex >= 4 then
-		beacon(model, position, tier.color, if tierIndex >= 7 then 260 elseif tierIndex == 6 then 130 else 30 + tierIndex * 6)
+		beacon(model, tier.color, if tierIndex >= 7 then 260 elseif tierIndex == 6 then 130 else 34 + tierIndex * 6)
 		if tierIndex >= GameData.GROWN_NEWS then
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- on every map, however far away
 		end
 	elseif ownerId then
-		beacon(model, position, Color3.fromRGB(255, 214, 110), 30)
+		beacon(model, Color3.fromRGB(255, 214, 110), 34)
 	end
 	if ownerId then
 		model:SetAttribute("OwnerId", ownerId) -- a new player's first plants: nobody else can take them

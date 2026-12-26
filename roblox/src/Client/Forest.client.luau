@@ -80,7 +80,7 @@ local function take(shape: string): BasePart
 	if not part then
 		part = MeshKit.clone(shape)
 		local last = shape:sub(-1)
-		part.CastShadow = last ~= "F" and (last ~= "M" or Quality.level == 3)
+		part.CastShadow = last ~= "F" and last ~= "M" -- only whole trees: the shadows further away cost much and show little
 		if part:GetAttribute("Solid") then
 			part.CanCollide = last ~= "M" and last ~= "F"
 		end

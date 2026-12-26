@@ -81,3 +81,18 @@ def litter():
     for i in range(9): a, r, t = rng.uniform(0, 6.28), 1.8 * np.sqrt(rng.uniform(0, 1)), rng.uniform(0, 6.28); d = V(np.cos(t), rng.uniform(0, .12), np.sin(t)); v, f, n, u, w = sheet(V(np.cos(a) * r, .06, np.sin(a) * r), d, UP, rng.uniform(.6, 1.0), .42, 2, 1, bend=14, both=False); c = [hexc('c8662e'), hexc('d99a3a'), hexc('8f5a2c'), hexc('a7a23c')][i % 4]; m.add(v, f, mix(c * .8, c * 1.1, u), n)
     return one(m, .6)
 UNDER = dict(Fern0=lambda: fern(0), Fern1=lambda: fern(1), BigLeaf0=lambda: bigleaf(0), BigLeaf1=lambda: bigleaf(1), Grass0=lambda: grass(0), GrassDry=lambda: grass(1), Grass2=lambda: grass(2), Flower0=lambda: flowers(0), Flower1=lambda: flowers(1), Flower2=lambda: flowers(2), Flower3=lambda: flowers(3), Bromeliad=bromeliad, Mushrooms=mushrooms, Pebbles=pebbles, Log=log, Reeds=reeds, LilyPads=lilypads, Shells=shells, Litter=litter)
+
+# ---------------------------------------------------------------- small living things: pale, tinted in the game
+def butterfly():  # one wing, hinge along Z at the origin, reaching to +X; seen from both sides
+    m = Mesh(); up = [(0, -.05), (.18, -.42), (.52, -.60), (.74, -.46), (.70, -.16), (.40, .02), (.0, .04)]; lo = [(0, .02), (.40, .04), (.58, .22), (.50, .46), (.26, .52), (.04, .22)]
+    for pts, k in ((up, 1.), (lo, .9)):
+        P = np.array(pts); c = P.mean(0); v = np.vstack([[c[0], .02, c[1]], np.stack([P[:, 0], np.zeros(len(P)), P[:, 1]], 1)]); f = np.array([[0, 1 + i, 1 + (i + 1) % len(P)] for i in range(len(P))]); r = np.linalg.norm(P, axis=1); col = np.vstack([V(1, 1, 1) * .95 * k, np.where((r > .5)[:, None], V(.16, .13, .13), V(1, 1, 1) * k)]); n = np.tile(UP, (len(v), 1)); fn = np.cross(v[f[0][1]] - v[0], v[f[0][2]] - v[0]); f = f if fn[1] > 0 else f[:, ::-1]; m.add(v, f, col, n); m.add(v, f[:, ::-1], col * .92, -n * V(1, 1, 1))
+    return m.clean()
+def birdbody():
+    m = Mesh(); v, f, n, t, a = tube(np.array([(0, 0, -1.0), (0, .05, -.7), (0, .0, -.2), (0, 0, .5), (0, .02, 1.0), (0, .03, 1.7)]), [.05, .20, .30, .22, .10, .02], 7, cap=True, cap0=True); m.add(v, f, mix(V(.62, .62, .62), V(1, 1, 1), n[:, 1] * .5 + .5), n); cone(m, V(0, .03, -.95), V(0, -.1, -1), .09, .32, 5, hexc('f0a81f'), hexc('8a5a10')); return m.clean()
+def birdwing():  # right wing, hinge along Z
+    m = Mesh(); P = np.array([(0, -.35), (.8, -.52), (1.7, -.38), (2.5, .10), (1.9, .12), (1.5, .30), (1.0, .28), (.6, .48), (.0, .42)]); v = np.vstack([[.7, .08, -.05], np.stack([P[:, 0], np.where(P[:, 0] > 1.4, .02, .04), P[:, 1]], 1)]); f = np.array([[0, 1 + i, 1 + (i + 1) % len(P)] for i in range(len(P))]); col = np.vstack([V(1, 1, 1), mix(np.tile(V(1, 1, 1) * .92, (len(P), 1)), V(.30, .30, .34), np.clip((P[:, 0] - 1.2) / 1.2, 0, 1))]); n = np.tile(UP, (len(v), 1)); fn = np.cross(v[f[0][1]] - v[0], v[f[0][2]] - v[0]); f = f if fn[1] > 0 else f[:, ::-1]; m.add(v, f, col, n); m.add(v, f[:, ::-1], col * .8, -n); return m.clean()
+def leaf1(): m = Mesh(); v, f, n, u, w = sheet(V(0, 0, -.4), V(0, 0, 1), UP, .85, .46, 3, 2, bend=24, cup=.12, both=True); m.add(v, f, mix(V(.72, .72, .72), V(1, 1, 1), 1 - np.abs(w)), n); return m.clean()
+def cone(m, b, d, r, L, sides, c0, c1):
+    F = frame(d); a = np.arange(sides) * 2 * np.pi / sides; ring_ = np.asarray(b) + r * (np.cos(a)[:, None] * F[:, 0] + np.sin(a)[:, None] * F[:, 1]); v = np.vstack([ring_, np.asarray(b) + F[:, 2] * L]); f = np.array([[i, (i + 1) % sides, sides] for i in range(sides)]); n = np.vstack([unit(ring_ - np.asarray(b) + F[:, 2] * r * .3), F[:, 2]]); fn = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]]); m.add(v, f if fn @ n[0] > 0 else f[:, ::-1], np.vstack([np.tile(c0, (sides, 1)), c1]), n)
+UNDER.update(Butterfly=butterfly, BirdBody=birdbody, BirdWing=birdwing, Leaf=leaf1)

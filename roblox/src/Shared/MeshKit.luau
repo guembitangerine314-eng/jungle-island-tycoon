@@ -2,15 +2,16 @@
 -- A part's attribute "Centre" is where its middle lies when the shape stands on the origin.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MeshKit = {}
-local folder: Instance = nil
+local folder: Instance = nil -- set once the whole set is there
 
 -- waits until the whole set is there (without uploaded art the server first has to build it)
 function MeshKit.wait(): Instance
-	folder = folder or ReplicatedStorage:WaitForChild("Meshes")
-	while (folder:GetAttribute("Count") or math.huge) > #folder:GetChildren() do
+	local found = ReplicatedStorage:WaitForChild("Meshes")
+	while (found:GetAttribute("Count") or math.huge) > #found:GetChildren() do
 		task.wait(0.1)
 	end
-	return folder
+	folder = found
+	return found
 end
 
 function MeshKit.get(name: string): MeshPart

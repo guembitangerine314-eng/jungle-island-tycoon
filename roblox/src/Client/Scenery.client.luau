@@ -1,0 +1,421 @@
+-- The camps, the hub and the signposts as players see them. The server's plain blocks stay what you stand on and bump into;
+-- this draws the real thing in their place, on this device only: everything near you, only the big pieces further away.
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local MeshKit = require(Shared:WaitForChild("MeshKit"))
+local Quality = require(Shared:WaitForChild("Quality"))
+
+MeshKit.wait()
+local rgb = Color3.fromRGB
+local M = Enum.Material
+local V3, CF = Vector3.new, CFrame.new
+local NEAR = { 70, 120, 175 } -- how close to a camp its small things appear, by quality level
+local DECK = 5
+
+local stage = Instance.new("Folder")
+stage.Name = "Scenery"
+stage.Parent = workspace
+local world = workspace:WaitForChild("World")
+local HUB = world:GetAttribute("Hub") :: Vector3
+
+-- one shape, standing on `at`. `scale`: a number or a Vector3
+local function put(parent: Instance, name: string, at: CFrame, scale: any, props: any?): MeshPart
+	local part = MeshKit.clone(name)
+	local middle = part:GetAttribute("Centre") :: Vector3
+	scale = scale or 1
+	part.Size *= scale
+	part.CFrame = at * CF(middle * scale)
+	part.CastShadow = false
+	for key, value in props or {} do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+local SHADOW = { CastShadow = true }
+local SOLID = { CastShadow = true, CanCollide = true }
+
+----------------------------------------------------------------------------------------------------
+-- flames and lamps
+----------------------------------------------------------------------------------------------------
+local FIRE = rgb(255, 160, 74)
+local function lamp(part: BasePart, range: number, power: number): PointLight
+	local light = Instance.new("PointLight")
+	light.Color = FIRE
+	light.Range = range
+	light.Brightness = power
+	light.Enabled = false
+	light.Parent = part
+	return light
+end
+local function sparks(part: BasePart, rate: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(rgb(255, 214, 110), rgb(255, 92, 30))
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Brightness = 3
+	e.Size = NumberSequence.new(0.16, 0.05)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.8, 1.7)
+	e.Speed = NumberRange.new(2, 5)
+	e.SpreadAngle = Vector2.new(22, 22)
+	e.Acceleration = V3(0.6, 1.5, 0.3)
+	e.Rate = rate
+	e.Parent = part
+end
+
+----------------------------------------------------------------------------------------------------
+-- a camp
+----------------------------------------------------------------------------------------------------
+local GOLD, MARBLE, MARBLE_DARK = rgb(246, 190, 56), rgb(236, 230, 218), rgb(176, 166, 152)
+local GILT = {
+	Deck = { MARBLE, M.Marble }, Ramp = { MARBLE, M.Marble }, Planter = { MARBLE_DARK, M.Marble }, Pillar = { MARBLE_DARK, M.Marble },
+	Post = { GOLD, M.Metal }, Rope = { GOLD, M.Metal }, Rail = { GOLD, M.Metal }, Fence = { GOLD, M.Metal }, Sign = { GOLD, M.Metal },
+}
+local HIDE = { Planter = true, Stilt = true, Post = true, Tent = true, Crate = true, SignPost = true, SignBoard = true, Rail = true, Gate = true }
+local UNDER = rgb(58, 40, 28) -- what shows between the boards
+
+local camps = {}
+local function restyle(block: Instance)
+	if not block:IsA("BasePart") then
+		return
+	end
+	if block.Name == "Deck" or block.Name == "Ramp" then
+		block.Color, block.Material = UNDER, M.Wood
+	elseif HIDE[block.Name] or block.Name:match("^Bed%d+$") then
+		block.LocalTransparencyModifier = 1
+		block.CastShadow = false
+	end
+end
+
+local function drawBed(camp, bed: BasePart)
+	local index = tonumber(bed.Name:match("%d+")) :: number
+	if camp.lids[index] then
+		camp.lids[index]:Destroy()
+		camp.lids[index] = nil
+	end
+	if bed:GetAttribute("Locked") then
+		camp.lids[index] = put(camp.far, "cLocked", bed.CFrame * CF(0, -1.1, 0), 1)
+	end
+end
+
+local function build(camp)
+	local plot = camp.plot
+	local deck = plot:FindFirstChild("Deck") :: BasePart?
+	if camp.far then
+		camp.far:Destroy()
+		camp.near:Destroy()
+	end
+	camp.far, camp.near, camp.lids, camp.flames, camp.lights = Instance.new("Folder"), Instance.new("Folder"), {}, {}, {}
+	if not deck then
+		return
+	end
+	local ground = deck.CFrame * CF(0, 0.5 - DECK, 0)
+	camp.at = ground.Position
+	local gilded = plot:GetAttribute("Gilded") == true
+	local function piece(parent: Instance, name: string, at: CFrame, scale: any, props: any?)
+		local look = gilded and GILT[name]
+		local part = put(parent, "c" .. name .. (if look then "N" else ""), at, scale, props)
+		if look then
+			part.Color, part.Material = look[1], look[2]
+		end
+		return part
+	end
+	local function flame(parent: Instance, name: string, at: CFrame, scale: number, range: number, power: number, rate: number)
+		local part = put(parent, name, at, scale)
+		table.insert(camp.flames, { part, part.CFrame, math.random() * 60 })
+		table.insert(camp.lights, { lamp(part, range, power), power })
+		if rate > 0 then
+			sparks(part, rate)
+		end
+	end
+	local far, near = camp.far, camp.near
+	-- what you see from anywhere on the meadow
+	piece(far, "Deck", ground * CF(0, DECK, 0), 1)
+	for _, block in plot:GetChildren() do
+		if block:IsA("BasePart") then
+			if block.Name == "Ramp" then
+				piece(far, "Ramp", block.CFrame * CF(0, 0.5, 0), 1)
+			elseif block.Name == "Stilt" then
+				piece(far, "Pillar", block.CFrame * CF(0, -block.Size.Y / 2, 0), 1, SHADOW)
+			elseif block.Name == "Planter" then
+				piece(far, "Planter", block.CFrame * CF(0, -0.5, 0), 1)
+				put(far, "cSoil", block.CFrame * CF(0, -0.5, 0), 1)
+			elseif block.Name == "Crate" then
+				put(far, "cCrate", block.CFrame * CF(0, -block.Size.Y / 2, 0), block.Size.Y / 4, SHADOW)
+			elseif block.Name == "SignBoard" then
+				piece(far, "Sign", block.CFrame, 1, SHADOW)
+			end
+		end
+	end
+	put(far, "cTent", ground * CF(-14, DECK + 0.05, 13.4), 0.84, SHADOW)
+	local pen = plot:FindFirstChild("Pen")
+	for _, block in if pen then pen:GetChildren() else {} do
+		if block.Name == "Post" or block.Name == "Gate" then
+			piece(far, "Fence", block.CFrame * CF(0, -block.Size.Y / 2, 0), block.Size.Y / 4.4)
+		elseif block.Name == "Rail" then
+			piece(far, "Rail", block.CFrame, V3(1, 1, block.Size.Z))
+		end
+	end
+	for _, bed in plot.Beds:GetChildren() do
+		if bed:IsA("BasePart") then
+			drawBed(camp, bed)
+		end
+	end
+	for _, x in { -8, 8 } do
+		put(far, "cTorch", ground * CF(x, DECK, -19), 1, SHADOW)
+		flame(far, "cTorchG", ground * CF(x, DECK, -19), 1, 20, 1.6, 5)
+	end
+	-- what you see when you are there
+	local function rope(x0: number, z0: number, x1: number, z1: number)
+		local a, b = (ground * CF(x0, DECK + 2.8, z0)).Position, (ground * CF(x1, DECK + 2.8, z1)).Position
+		piece(near, "Rope", CFrame.lookAt((a + b) / 2, b), V3(1, 0.9, (b - a).Magnitude))
+	end
+	for _, side in { -1, 1 } do
+		local x = side * 23
+		for i, z in { -19, -6.3, 6.3, 19 } do
+			piece(near, "Post", ground * CF(x, DECK, z), 1)
+			if i > 1 then
+				rope(x, ({ -19, -6.3, 6.3 })[i - 1], x, z)
+			end
+		end
+		rope(x, -19, side * 8, -19)
+		piece(near, "Post", ground * CF(side * 10, DECK, 19), 1)
+		rope(x, 19, side * 10, 19)
+		-- a lamp on each corner
+		for _, z in { -19, 19 } do
+			put(near, "cLantern", ground * CF(x, DECK + 3.45, z), 1)
+			flame(near, "cLanternG", ground * CF(x, DECK + 3.45, z), 1, 14, 1.1, 0)
+		end
+		put(near, "cPot", ground * CF(side * 12, DECK, -17.7) * CFrame.Angles(0, side, 0), 0.95, SHADOW)
+		put(near, "cHay", ground * CF(side * 29.5, 0, 71) * CFrame.Angles(0, side * 0.6, 0), 1, SOLID)
+	end
+	put(near, "cBarrel", ground * CF(12.4, DECK, 16.2), 0.9, SOLID)
+	put(near, "cBarrel", ground * CF(21, DECK, 16.8) * CFrame.Angles(0, 1, 0), 0.8, SOLID)
+	put(near, "cTable", ground * CF(5.6, DECK, 15.4), 0.95, SOLID)
+	put(near, "cTrough", ground * CF(0, 0, 71), 1, SOLID)
+	put(near, "cFire", ground * CF(17.5, 0.1, -29.5), 1, SHADOW)
+	flame(near, "cFireG", ground * CF(17.5, 0.1, -29.5), 1, 30, 2.2, 14)
+	camp.flags = put(near, "cFlags", ground * CF(0, DECK + 6.4, -19), V3(0.66, 0.9, 1))
+	camp.flagsAt = camp.flags.CFrame
+
+	far.Parent = stage
+	camp.shown = nil
+end
+
+local function follow(plot: Instance)
+	local camp = { plot = plot, dirty = true }
+	table.insert(camps, camp)
+	for _, block in plot:GetDescendants() do
+		restyle(block)
+	end
+	plot.DescendantAdded:Connect(function(block)
+		restyle(block)
+		if block:IsA("BasePart") and (block.Name == "Deck" or HIDE[block.Name] or block.Name == "Ramp" or block.Name:match("^Bed")) then
+			camp.dirty = true -- streamed in again
+		end
+	end)
+	plot.DescendantRemoving:Connect(function(block)
+		if block.Name == "Deck" then
+			camp.dirty = true
+		end
+	end)
+	plot:GetAttributeChangedSignal("Gilded"):Connect(function()
+		camp.dirty = true
+	end)
+	local beds = plot:WaitForChild("Beds")
+	local function watch(bed: Instance)
+		if bed:IsA("BasePart") then
+			bed:GetAttributeChangedSignal("Locked"):Connect(function()
+				if camp.far and not camp.dirty then
+					drawBed(camp, bed)
+				end
+			end)
+		end
+	end
+	beds.ChildAdded:Connect(watch)
+	for _, bed in beds:GetChildren() do
+		watch(bed)
+	end
+end
+local plots = world:WaitForChild("Plots")
+for _, plot in plots:GetChildren() do
+	task.spawn(follow, plot)
+end
+plots.ChildAdded:Connect(follow)
+
+----------------------------------------------------------------------------------------------------
+-- the hub, the boards and the signposts
+----------------------------------------------------------------------------------------------------
+local function dress(holder: Instance, name: string, shape: string, hide)
+	local function one(model: Instance)
+		task.spawn(function()
+			local board = model:WaitForChild("Board", 60)
+			if not board then
+				return
+			end
+			local function clean(block: Instance)
+				if block:IsA("BasePart") and hide[block.Name] then
+					block.LocalTransparencyModifier = 1
+					block.CastShadow = false
+				end
+			end
+			for _, block in model:GetChildren() do
+				clean(block)
+			end
+			model.ChildAdded:Connect(clean)
+			put(stage, shape, (board :: BasePart).CFrame, 1, SHADOW)
+		end)
+	end
+	holder.ChildAdded:Connect(one)
+	for _, model in holder:GetChildren() do
+		one(model)
+	end
+end
+task.spawn(function()
+	dress(world:WaitForChild("Boards"), "Boards", "cBoard", { Post = true, Beam = true })
+	dress(world:WaitForChild("Signs"), "Signs", "cWay", { Post = true, Cap = true })
+end)
+task.spawn(function()
+	local disc = world:WaitForChild("Hub", 60)
+	if disc then
+		disc.Color, disc.Material = rgb(84, 80, 66), M.SmoothPlastic
+	end
+end)
+put(stage, "cHub", CF(HUB + V3(0, 1, 0)), 1)
+
+-- the home tree: in flower all year, the one thing in the jungle that is this colour, so you can always find the way back
+local TREE = 1.55
+local tree = CF(HUB + V3(0, 1, 0)) * CFrame.Angles(0, 0.6, 0)
+put(stage, "BlossomT", tree * CF(0, -0.6, 0), TREE, SHADOW)
+local crown = put(stage, "BlossomC", tree * CF(0, -0.6, 0), TREE, { CastShadow = true, Color = rgb(255, 150, 196) })
+local trunk = Instance.new("Part")
+trunk.Name = "HomeTrunk"
+trunk.Shape = Enum.PartType.Cylinder
+trunk.Size = V3(24, 5, 5)
+trunk.CFrame = tree * CF(0, 12, 0) * CFrame.Angles(0, 0, math.pi / 2)
+trunk.Transparency = 1
+trunk.Anchored = true
+trunk.CanQuery = false
+trunk.Parent = stage
+-- petals: pale leaves turning down from the crown
+local petals = {}
+local petalMiddle = MeshKit.centre("uLeaf")
+for i = 1, 22 do
+	local p = put(stage, "uLeaf", CF(0, 30000, 0), 0.62, { Color = if i % 3 == 0 then rgb(255, 214, 230) else rgb(255, 160, 202) })
+	petals[i] = { p, math.random() * 40, math.random() * math.pi * 2, 4 + math.sqrt(math.random()) * 17 }
+end
+-- lamps hanging in the home tree
+local hubLights = {}
+for i = 0, 5 do
+	local a = i / 6 * math.pi * 2 + 0.3
+	local top = crown.Position.Y - crown.Size.Y * 0.36
+	local r = 10 + (i % 2) * 3.5
+	local at = CF(HUB.X + math.cos(a) * r, top - 6 - (i % 3) * 1.6, HUB.Z + math.sin(a) * r)
+	put(stage, "cLantern", at, 1.5)
+	local glow = put(stage, "cLanternG", at, 1.5)
+	put(stage, "cRopeN", at * CF(0, 6.4, 0) * CFrame.Angles(math.pi / 2, 0, 0), V3(0.5, 0.05, 9), { Color = rgb(150, 122, 78) })
+	table.insert(hubLights, { lamp(glow, 22, 1.5), 1.5 })
+end
+
+----------------------------------------------------------------------------------------------------
+-- the sea beyond the edge of the map, so the horizon is water and not the end of the world
+----------------------------------------------------------------------------------------------------
+local EDGE, WIDE = 2304, 6144
+for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
+	local slab = Instance.new("Part")
+	slab.Name = "FarSea"
+	slab.Anchored = true
+	slab.CanCollide, slab.CanQuery, slab.CanTouch, slab.CastShadow = false, false, false, false
+	slab.Material = M.SmoothPlastic
+	slab.Color = rgb(30, 112, 138)
+	slab.Reflectance = 0.05
+	slab.Size = V3(2048, 1, 2048)
+	-- the two long sides also fill the corners
+	local along = if side[1] == 0 then EDGE * 2 + WIDE * 2 else EDGE * 2
+	slab.CFrame = CF(side[1] * (EDGE + WIDE / 2), -1.4, side[2] * (EDGE + WIDE / 2)) * CFrame.Angles(0, if side[1] == 0 then 0 else math.pi / 2, 0)
+	local mesh = Instance.new("BlockMesh")
+	mesh.Scale = V3(along / 2048, 1, WIDE / 2048)
+	mesh.Parent = slab
+	slab.Parent = stage
+end
+
+----------------------------------------------------------------------------------------------------
+local moved, frames = {}, {}
+local nextLook, nextDance = 0, 0
+local dark = false
+RunService.RenderStepped:Connect(function()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local now = os.clock()
+	local eye = camera.CFrame.Position
+	if now > nextLook then
+		nextLook = now + 0.3
+		local reach = NEAR[Quality.level]
+		dark = Lighting.ClockTime < 6.4 or Lighting.ClockTime > 17.6
+		local built = false
+		for _, camp in camps do
+			if camp.dirty and not built then
+				built = true -- one camp at a time
+				camp.dirty = false
+				build(camp)
+			end
+			if camp.at then
+				local d = (camp.at - eye).Magnitude
+				local close = d < reach + (if camp.shown then 12 else 0)
+				if close ~= camp.shown then
+					camp.shown = close
+					camp.near.Parent = if close then stage else nil
+				end
+				camp.close = d < 150
+				for _, light in camp.lights do
+					light[1].Enabled = dark and close
+				end
+			end
+		end
+		for _, light in hubLights do
+			light[1].Enabled = dark and (HUB - eye).Magnitude < 260
+		end
+	end
+	if now < nextDance then
+		return
+	end
+	nextDance = now + 1 / 30
+	table.clear(moved)
+	table.clear(frames)
+	for _, camp in camps do
+		if camp.close and camp.flames then
+			for _, f in camp.flames do
+				local t = now * 9 + f[3]
+				table.insert(moved, f[1])
+				table.insert(frames, f[2] * CFrame.Angles(math.sin(t * 1.3) * 0.07, now * 2 + f[3], math.sin(t) * 0.07) * CF(0, math.sin(t * 1.7) * 0.05, 0))
+			end
+			if camp.shown and camp.flags then
+				table.insert(moved, camp.flags)
+				table.insert(frames, camp.flagsAt * CF(0, 0.8, 0) * CFrame.Angles(math.sin(now * 2.1) * 0.12 + math.sin(now * 3.7) * 0.05, 0, 0) * CF(0, -0.8, 0))
+			end
+			if dark then
+				for i, light in camp.lights do
+					light[1].Brightness = light[2] * (0.88 + 0.12 * math.sin(now * 11 + i * 2.3) * math.sin(now * 5.1 + i))
+				end
+			end
+		end
+	end
+	if (HUB - eye).Magnitude < 170 then
+		local top = crown.Position.Y - 2
+		for _, p in petals do
+			local t = now * 0.115 + p[2]
+			local fall = t % 1
+			local a = p[3] + math.floor(t) * 2.4 + fall * 1.5
+			local y = top + (HUB.Y + 1.1 - top) * fall
+			local r = p[4] * (0.75 + fall * 0.4)
+			table.insert(moved, p[1])
+			table.insert(frames, CF(HUB.X + math.cos(a) * r, y, HUB.Z + math.sin(a) * r) * CFrame.Angles(math.sin(now * 1.9 + p[2]) * 0.9, now + p[2], math.cos(now * 2.3 + p[2]) * 0.9) * CF(petalMiddle * 0.62))
+		end
+	end
+	workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end)
