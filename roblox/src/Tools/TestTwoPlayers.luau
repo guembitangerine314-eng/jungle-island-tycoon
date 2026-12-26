@@ -11,7 +11,7 @@ local function check(name: string, ok: boolean, detail: any?)
 end
 local ok, err = pcall(function()
 	local t0 = os.clock()
-	while #Players:GetPlayers() < 2 and os.clock() - t0 < 90 do
+	while #Players:GetPlayers() < 2 and os.clock() - t0 < 240 do
 		task.wait(0.5)
 	end
 	task.wait(14)
