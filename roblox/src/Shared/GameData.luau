@@ -495,7 +495,7 @@ GameData.GUIDE = {
 	{ id = "beds", coins = 300, done = function(d) return GameData.countOf(d.beds) >= 4 or d.rebirth >= 1 end },
 	{ id = "speed", coins = 300, done = function(d) return d.speed >= 1 end },
 	{ id = "deep", coins = 600, done = function(d) return d.deepFind or d.rebirth >= 1 end }, -- a Legendary plant of their own waits at the end of the trail
-	{ id = "home", coins = 900, done = function(d) -- "To Camp" is free this once
+	{ id = "home", coins = 800, done = function(d) -- "To Camp" is free this once
 		for _, item in d.beds do
 			if GameData.plantById[item.p] and GameData.plantById[item.p].tier >= 4 then
 				return true
@@ -503,7 +503,7 @@ GameData.GUIDE = {
 		end
 		return d.rebirth >= 1
 	end },
-	{ id = "crate", coins = 800, done = function(d) return d.cratesOpened >= 1 end },
+	{ id = "crate", coins = 700, done = function(d) return d.cratesOpened >= 1 end },
 	{ id = "animal", coins = 1500, done = function(d) return next(d.pen) ~= nil end },
 	{ id = "rebirth", rushes = 1, done = function(d) return d.rebirth >= 1 end },
 	-- what else there is, once the island is familiar

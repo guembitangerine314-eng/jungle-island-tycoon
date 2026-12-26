@@ -62,8 +62,9 @@ end
 -- runs `shot(t)` for t from 0 to 1 every frame. Returns early once `quit()` says so
 local function film(seconds: number, shot: (number, number) -> (), quit: (() -> boolean)?)
 	local t0 = os.clock()
+	local slow = RunService:IsStudio() and workspace:GetAttribute("IntroSlow") or 1 -- for looking at it frame by frame
 	while true do
-		local e = os.clock() - t0
+		local e = (os.clock() - t0) / slow
 		if e >= seconds or (quit and quit()) then
 			break
 		end

@@ -166,19 +166,19 @@ local function frond(at: UDim2, turn: number, length: number, bend: number, dark
 end
 local D1, L1, D2, L2 = rgb(8, 50, 38), rgb(14, 68, 46), rgb(24, 112, 54), rgb(70, 170, 66)
 -- behind: dark, against the light
-frond(UDim2.fromScale(0.1, 1.1), 14, 640, 26, D1, L1, 2, Vector2.new(-0.3, 0.6))
-frond(UDim2.fromScale(0.27, 1.14), -6, 500, -34, D1, L1, 2, Vector2.new(-0.1, 0.7))
-frond(UDim2.fromScale(0.73, 1.14), 6, 500, 34, D1, L1, 2, Vector2.new(0.1, 0.7))
-frond(UDim2.fromScale(0.9, 1.1), -14, 640, -26, D1, L1, 2, Vector2.new(0.3, 0.6))
-frond(UDim2.fromScale(0.2, -0.1), 158, 520, -30, D1, L1, 2, Vector2.new(-0.2, -0.6))
-frond(UDim2.fromScale(0.8, -0.1), -158, 520, 30, D1, L1, 2, Vector2.new(0.2, -0.6))
+frond(UDim2.fromScale(0.08, 1.12), 10, 520, 26, D1, L1, 2, Vector2.new(-0.3, 0.6))
+frond(UDim2.fromScale(0.26, 1.16), -4, 380, -30, D1, L1, 2, Vector2.new(-0.1, 0.7))
+frond(UDim2.fromScale(0.74, 1.16), 4, 380, 30, D1, L1, 2, Vector2.new(0.1, 0.7))
+frond(UDim2.fromScale(0.92, 1.12), -10, 520, -26, D1, L1, 2, Vector2.new(0.3, 0.6))
 -- in front, reaching in from the corners
-frond(UDim2.fromScale(-0.05, -0.06), 118, 700, -30, D2, L2, 8, Vector2.new(-0.5, -0.35))
-frond(UDim2.fromScale(-0.07, 0.36), 86, 470, 26, D2, L2, 7, Vector2.new(-0.6, 0))
-frond(UDim2.fromScale(1.05, -0.06), -118, 700, 30, L2, D2, 8, Vector2.new(0.5, -0.35))
-frond(UDim2.fromScale(1.07, 0.36), -86, 470, -26, L2, D2, 7, Vector2.new(0.6, 0))
-frond(UDim2.fromScale(-0.05, 1.08), 48, 660, 30, D2, L2, 8, Vector2.new(-0.5, 0.4))
-frond(UDim2.fromScale(1.05, 1.08), -48, 660, -30, L2, D2, 8, Vector2.new(0.5, 0.4))
+frond(UDim2.fromScale(-0.05, -0.08), 114, 520, -26, D2, L2, 8, Vector2.new(-0.5, -0.35))
+frond(UDim2.fromScale(0.1, -0.14), 146, 400, 24, D2, L2, 7, Vector2.new(-0.4, -0.4))
+frond(UDim2.fromScale(1.05, -0.08), -114, 520, 26, L2, D2, 8, Vector2.new(0.5, -0.35))
+frond(UDim2.fromScale(0.9, -0.14), -146, 400, -24, L2, D2, 7, Vector2.new(0.4, -0.4))
+frond(UDim2.fromScale(-0.06, 1.1), 40, 520, 30, D2, L2, 8, Vector2.new(-0.5, 0.4))
+frond(UDim2.fromScale(-0.08, 0.74), 66, 330, 20, D2, L2, 7, Vector2.new(-0.6, 0.1))
+frond(UDim2.fromScale(1.06, 1.1), -40, 520, -30, L2, D2, 8, Vector2.new(0.5, 0.4))
+frond(UDim2.fromScale(1.08, 0.74), -66, 330, -20, L2, D2, 7, Vector2.new(0.6, 0.1))
 
 ----------------------------------------------------------------------------------------------------
 -- the name: each letter on its own, along a gentle arch, standing on a dark edge
@@ -194,7 +194,7 @@ local function word(text: string, size: number, y: number, arch: number, top: Co
 	local widths, total = {}, 0
 	for i = 1, #text do
 		local ch = text:sub(i, i)
-		widths[i] = (if ch == " " then size * 0.3 else TextService:GetTextSize(ch, size, FONT, Vector2.new(1000, 1000)).X) + gap
+		widths[i] = (if ch == " " then size * 0.3 else TextService:GetTextSize(ch, 100, FONT, Vector2.new(1000, 1000)).X * size / 100) + gap
 		total += widths[i]
 	end
 	local x = -total / 2
@@ -204,24 +204,26 @@ local function word(text: string, size: number, y: number, arch: number, top: Co
 		x += widths[i]
 		if ch ~= " " then
 			local k = mid / (total / 2)
-			local cell = make("Frame", { Size = UDim2.fromOffset(size * 1.2, size * 1.2), Position = UDim2.new(0.5, mid, 0, y + arch * k * k), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = k * arch * 0.16, BackgroundTransparency = 1, ZIndex = 12 }, logo)
+			-- text stops growing at 100, so a letter is drawn at 100 and the frame round it is scaled
+			local cell = make("Frame", { Size = UDim2.fromOffset(130, 130), Position = UDim2.new(0.5, mid, 0, y + arch * k * k), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = k * arch * 0.16, BackgroundTransparency = 1, ZIndex = 12 }, logo)
+			local full = size / 100
 			local pop = make("UIScale", { Scale = 0 }, cell)
 			local function face(dy: number, z: number, thick: number, edgeColor: Color3)
-				local l = make("TextLabel", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, dy), BackgroundTransparency = 1, Font = FONT, TextSize = size, Text = ch, TextColor3 = Color3.new(1, 1, 1), ZIndex = z }, cell)
+				local l = make("TextLabel", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, dy), BackgroundTransparency = 1, Font = FONT, TextSize = 100, Text = ch, TextColor3 = Color3.new(1, 1, 1), ZIndex = z }, cell)
 				make("UIStroke", { Color = edgeColor, Thickness = thick, LineJoinMode = Enum.LineJoinMode.Round }, l)
 				return l
 			end
-			face(depth, 12, edge + 5, rgb(30, 18, 12)).TextColor3 = rgb(30, 18, 12) -- the side of the letter
-			local front = face(0, 13, edge, rgb(74, 40, 20))
+			face(depth / full, 12, (edge + 5) / full, rgb(30, 18, 12)).TextColor3 = rgb(30, 18, 12) -- the side of the letter
+			local front = face(0, 13, edge / full, rgb(74, 40, 20))
 			make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.42, top), ColorSequenceKeypoint.new(0.62, low), ColorSequenceKeypoint.new(1, low) }) }, front)
-			table.insert(letters, { cell = cell, pop = pop, rest = cell.Position })
+			table.insert(letters, { cell = cell, pop = pop, full = full, rest = cell.Position })
 		end
 	end
 end
 word("Loot the", 104, 74, 12, rgb(255, 252, 238), rgb(236, 222, 184), 8, 8, 1)
-word("Jungle", 228, 236, 20, rgb(255, 232, 110), rgb(246, 150, 34), 12, 14, 2)
+word("Jungle", 236, 232, 20, rgb(255, 232, 110), rgb(246, 150, 34), 12, 14, 2)
 for i, l in letters do
-	tween(l.pop, 0.5, { Scale = 1 }, Enum.EasingStyle.Back, nil, 0.15 + i * 0.045)
+	tween(l.pop, 0.5, { Scale = l.full }, Enum.EasingStyle.Back, nil, 0.15 + i * 0.045)
 end
 
 ----------------------------------------------------------------------------------------------------
