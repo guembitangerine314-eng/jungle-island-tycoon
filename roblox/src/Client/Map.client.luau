@@ -211,7 +211,7 @@ Ui.fitPanel(panel, BIG + 20, BIG + 94)
 Ui.onLayout(function(m)
 	-- on a phone the map keeps its full width and shows what fits in height, centred on the player when it opens
 	local k = math.min(1, (m.width - 72) / (BIG + 20))
-	local h = math.min(BIG + 94, (m.height - (if m.compact then 66 else 86)) / k) - 94
+	local h = math.min(BIG + 94, (m.height - (if m.compact then 74 else 92)) / k) - 94
 	local size = math.max(h, math.min(BIG, h * 1.35))
 	bigSheet.Size = UDim2.fromOffset(size, size)
 end)

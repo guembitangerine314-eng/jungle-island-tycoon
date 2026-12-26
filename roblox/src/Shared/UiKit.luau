@@ -359,7 +359,7 @@ function Ui.fitPanel(panel: Frame, width: number, height: number, body: Scrollin
 	local scale = make("UIScale", {}, panel)
 	local function fit(m)
 		-- room for the bamboo all round and for the sign on top
-		local above = if m.compact then 40 else 60
+		local above = if m.compact then 48 else 66
 		local k = math.min(1, (m.width - 72) / width)
 		local h = math.min(height, (m.height - above - 26) / k)
 		scale.Scale = k

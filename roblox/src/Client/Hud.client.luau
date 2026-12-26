@@ -467,6 +467,8 @@ local function refreshCampBar()
 	campButtons.PlantBest.holder.Visible = plant
 	campButtons.SellRest.holder.Visible = sell
 	campBar.Visible = plant or sell
+	-- above the two camp buttons while they are there
+	healthBar.Position = UDim2.new(0.5, 0, 1, if campBar.Visible then campBar.Position.Y.Offset - 66 else bagRow.Position.Y.Offset - bagRow.Size.Y.Offset - 5)
 	if plant then
 		campButtons.PlantBest.title.Text = "Plant best"
 		campButtons.PlantBest.sub.Text = "+" .. short(s.plantGain) .. " every " .. GameData.TICK_SECONDS .. " s"
@@ -1054,13 +1056,12 @@ Ui.onLayout(function(m)
 		one.text.TextSize = if c then 15 else 18
 	end
 	bagRow.Size = UDim2.fromOffset(500, if c then 28 else 34)
-	healthBar.Position = UDim2.new(0.5, 0, 1, bagRow.Position.Y.Offset - (if c then 32 else 40))
 	healthBar.Size = UDim2.fromOffset(if c then 260 else 330, 34)
 	-- on phones finds are announced under the guide: the right side belongs to the upgrade buttons
 	feed.AnchorPoint = Vector2.new(if c then 0.5 else 1, 0)
 	feed.Position = if c then UDim2.new(0.5, 0, 0, 118) else UDim2.new(1, -18, 0, 76)
 	campBar.Position = UDim2.new(0.5, 0, 1, bagRow.Position.Y.Offset - (if c then 34 else 44))
-	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 72)
+	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 106)
 	feedLayout.HorizontalAlignment = if c then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Right
 	saveLabel.Visible = not c
 	if showButtons then
