@@ -16,11 +16,11 @@ def bark_col(v, n, t, a, tone, moss=0., streak=.5, seed=0):
 REC = None
 def note(*a): REC is not None and REC.append(a)
 def trunk(m, path, r0, r1, sides=8, butt=0, fins=5, tone='warm', moss=6., n=7, seed=0, flare=1.):
-    note('path', path, r0, r1); p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
+    p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
     # more rings near the ground, where the roots flare
     p = curve(path, 24); y = p[:, 1]; want = np.concatenate([[path[0][1]], H * np.linspace(0, 1, n) ** 1.7]); n += 1; t = np.linspace(0, 1, n); idx = np.interp(want, y, np.arange(24)); p = np.stack([np.interp(idx, np.arange(24), p[:, k]) for k in range(3)], 1)
     up = np.maximum(want, 0); r = r0 + (r1 - r0) * (up / H) ** .8; r = r * (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6))
-    ph = np.random.RandomState(seed).uniform(0, 6)
+    note('path', p, r / (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6))); ph = np.random.RandomState(seed).uniform(0, 6)
     shp = (lambda t_, a: 1 + butt * np.exp(-np.interp(t_, t, up) / (2.2 + butt * 1.3)) * np.clip(np.cos((a + ph) * fins), 0, 1) ** 1.5) if butt else None
     v, f, nn, tt, a = tube(p, r, sides, shp, cap=False)
     m.add(v, f, bark_col(v, nn, tt, a, tone, moss, seed=seed), nn)
@@ -296,14 +296,15 @@ for _i in range(2): KINDS[f'Bush{_i}'] = (lambda lod, i=_i: bush(i, lod))
 for _i in range(3): KINDS[f'Rock{_i}'] = (lambda lod, i=_i: boulder(i, lod))
 REACH = dict(Bush0=3, Bush1=3, Rock0=4, Rock1=4, Rock2=4, Palm=5, TreeFern=4, Banana=4, Bamboo=5, Pine=4)
 TRUNKS = dict(Palm=([(0, -2, 0), (1.4, 7, 0), (3.4, 15, .2), (6.4, 24, .3)], .85, .45), TreeFern=([(0, -1.5, 0), (.3, 4, .2), (.1, 11, 0)], .5, .4), Banana=([(0, -1, 0), (.2, 3, 0), (0, 6.2, 0)], .5, .3), Mangrove=([(0, 3, 0), (.4, 8, .2), (0, 12, 0)], .7, .35), Pine=([(0, -1.5, 0), (0, 10, 0), (0, 25, 0)], .8, .15))
-LEAF_DARK, WOOD_DARK = rgb(24, 60, 34), rgb(52, 36, 28)
+LEAF_DARK, WOOD_DARK = rgb(24, 60, 34), rgb(96, 68, 48)
 def shade(kind):
     """the plain shape that throws a near tree's shadow; it hides inside the real one"""
     global REC
     REC = []; T, L = KINDS[kind](0); rec, REC = REC, None; m = Mesh(); add = lambda v, f, c, n: m.add(v, f, c, n)
     if kind.startswith('Rock'): L2 = KINDS[kind](1)[1]; L2.v = L2.v * V(.94, .93, .94); L2.c = L2.c * .8; return L2.clean()
-    paths = [r[1:] for r in rec if r[0] == 'path'] or ([TRUNKS[kind]] if kind in TRUNKS else [])
-    for path, r0, r1 in paths: v, f, n, t, a = tube(curve(path, 4), np.linspace(r0 * .82, r1 * .8, 4), 4, cap=False); add(v, f, WOOD_DARK, n)
+    for r in rec:
+        if r[0] == 'path': k = sorted({0, *range(0, len(r[1]), 2), len(r[1]) - 1}); v, f, n, t, a = tube(r[1][k], r[2][k] * .74, 4, cap=False); add(v, f, WOOD_DARK, n)
+    if kind in TRUNKS: path, r0, r1 = TRUNKS[kind]; v, f, n, t, a = tube(curve(path, 5), np.linspace(r0 * .72, r1 * .7, 5), 4, cap=False); add(v, f, WOOD_DARK, n)
     for r in rec:
         if r[0] == 'blob': v, f = ico(0); add(v * r[2] * .76 + r[1], f, LEAF_DARK, unit(v / r[2]))
         elif r[0] == 'frond':
