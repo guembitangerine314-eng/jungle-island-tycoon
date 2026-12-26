@@ -477,17 +477,84 @@ do
 	smoke.LightInfluence = 0.8
 	smoke.Parent = vent
 end
--- the server's plain versions of both
+
+----------------------------------------------------------------------------------------------------
+-- the Forgotten Temple, the shipwreck and the rowing boat
+----------------------------------------------------------------------------------------------------
+local TEMPLE = CF(-570, 96, -455)
+put(stage, "cTemple", TEMPLE, 1)
+put(stage, "cIdol", TEMPLE * CF(0, 21.8, 0), 1, { Color = rgb(255, 214, 110) })
+put(stage, "cIdolG", TEMPLE * CF(0, 21.8, 0), 1)
+local hearths = {} -- { flame, its frame, seed, light }
+for _, at in { V3(6.2, 10.3, 52), V3(-6.2, 10.3, 52), V3(17.5, 15.1, 17.5), V3(-17.5, 15.1, 17.5), V3(17.5, 15.1, -17.5), V3(-17.5, 15.1, -17.5) } do
+	put(stage, "cBrazier", TEMPLE * CF(at), 1)
+	local flame = put(stage, "cBrazierG", TEMPLE * CF(at), 1)
+	sparks(flame, 9)
+	table.insert(hearths, { flame, flame.CFrame, at.X + at.Z, lamp(flame, 30, 2) })
+end
+put(stage, "cWreck", CF(-779.114, 4.805, 77.911) * CFrame.Angles(0.3, 0.7, 0.06) * CF(0, 4.5, 0), 1, { CastShadow = true })
+put(stage, "cChest", CF(-767.68, 9.4, 85.28) * CFrame.Angles(0, 0.4 + math.pi, 0), 1.1, { CastShadow = true })
+local boat = put(stage, "cRowboat", CF(488.64, 0.95, 1226.3) * CFrame.Angles(0, -0.951, 0), 1, { CastShadow = true })
+local boatAt = boat.CFrame
+
+-- the server's plain blocks of all these: hidden, or kept as the dark inside the stonework
 task.spawn(function()
 	local landmarks = world:WaitForChild("Landmarks")
+	local laid = {}
+	local function once(block: BasePart): boolean
+		local key = tostring(block.Position)
+		local new = not laid[key]
+		laid[key] = true
+		return new
+	end
+	local function hide(block: BasePart)
+		block.LocalTransparencyModifier = 1
+		block.CastShadow = false
+	end
+	local function like(size: Vector3, x: number, y: number, z: number): boolean
+		return (size - V3(x, y, z)).Magnitude < 0.05
+	end
 	local function clean(block: Instance)
 		local model = block.Parent
-		if not model or not block:IsA("BasePart") then
+		if not model or not block:IsA("Part") then
 			return
 		end
-		if model.Name == "Waterfall" and (block.Name == "Water" or block.Name == "Foam") or model.Name == "VolcanoCrater" and block.Material == M.Neon then
-			block.LocalTransparencyModifier = 1
-			block.CastShadow = false
+		local size = block.Size
+		if model.Name == "Waterfall" then
+			if block.Name == "Water" or block.Name == "Foam" then
+				hide(block)
+			end
+		elseif model.Name == "VolcanoCrater" then
+			if block.Material == M.Neon then
+				hide(block)
+			end
+		elseif model.Name == "Shipwreck" then
+			hide(block)
+		elseif model.Name == "Dock" then
+			if like(size, 11, 1.5, 4.2) or like(size, 11.6, 0.5, 0.5) or like(size, 1.2, 0.4, 4) then
+				hide(block)
+			end
+		elseif model.Name == "Temple" then
+			if block.Shape == Enum.PartType.Cylinder then
+				hide(block)
+				if size.Y > 3 and once(block) then
+					put(stage, "cColumn", block.CFrame * CF(-size.X / 2, 0, 0) * CFrame.Angles(0, 0, -math.pi / 2), V3(1, size.X / 9, 1), { CastShadow = true })
+				end
+			elseif like(size, 4.4, 1, 4.4) then
+				hide(block)
+				if once(block) then
+					put(stage, "cPlinth", block.CFrame * CF(0, -0.5, 0), 1)
+				end
+			elseif like(size, 2.6, 2.4, 2.6) then
+				hide(block)
+				if once(block) then
+					put(stage, "cRubble", block.CFrame, 1, { CastShadow = true })
+				end
+			elseif block.Material == M.Grass or block.Material == M.Foil then
+				hide(block)
+			elseif block.Material == M.Cobblestone then
+				block.Color, block.Material = rgb(58, 56, 46), M.SmoothPlastic
+			end
 		end
 	end
 	landmarks.DescendantAdded:Connect(clean)
@@ -534,6 +601,9 @@ RunService.RenderStepped:Connect(function()
 		for _, light in hubLights do
 			light[1].Enabled = dark and (HUB - eye).Magnitude < 260
 		end
+		for _, h in hearths do
+			h[4].Enabled = dark and (TEMPLE.Position - eye).Magnitude < 300
+		end
 		local wet = (FALL - eye).Magnitude < 420
 		-- far ground is drawn in big rough triangles: lift both sights clear of it
 		local clear = math.clamp(((FALL - eye).Magnitude - 380) / 300, 0, 1) * 7
@@ -579,6 +649,17 @@ RunService.RenderStepped:Connect(function()
 			table.insert(moved, p[1])
 			table.insert(frames, CF(HUB.X + math.cos(a) * r, y, HUB.Z + math.sin(a) * r) * CFrame.Angles(math.sin(now * 1.9 + p[2]) * 0.9, now + p[2], math.cos(now * 2.3 + p[2]) * 0.9) * CF(petalMiddle * 0.62))
 		end
+	end
+	if (TEMPLE.Position - eye).Magnitude < 420 then
+		for _, h in hearths do
+			local t = now * 8 + h[3]
+			table.insert(moved, h[1])
+			table.insert(frames, h[2] * CFrame.Angles(math.sin(t * 1.3) * 0.06, now * 1.7 + h[3], math.sin(t) * 0.06))
+		end
+	end
+	if (boatAt.Position - eye).Magnitude < 300 then
+		table.insert(moved, boat)
+		table.insert(frames, boatAt * CF(0, math.sin(now * 0.9) * 0.16, 0) * CFrame.Angles(math.sin(now * 0.8) * 0.035, 0, math.sin(now * 0.63) * 0.02))
 	end
 	if (FALL - eye).Magnitude < 420 then
 		table.insert(moved, foam)

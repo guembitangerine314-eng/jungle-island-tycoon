@@ -16,7 +16,7 @@ for k in KINDS:
 for k in KINDS: M[k + 'S'] = shade(k)
 for k, f in UNDER.items(): M['u' + k] = f()
 X['uLog'] = dict(m='Rock', h=1); X['uPebbles'] = dict(m='Rock')
-for name in ('animals', 'plants', 'weapons', 'props', 'landart'):
+for name in ('animals', 'plants', 'weapons', 'props', 'landart', 'landmarks'):
     try: mod = importlib.import_module(name)
     except ModuleNotFoundError: continue
     a, b = mod.shapes(); M.update(a); X.update(b)
