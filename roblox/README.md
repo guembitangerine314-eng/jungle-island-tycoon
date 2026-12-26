@@ -29,6 +29,8 @@ loadstring(game:GetService("HttpService"):GetAsync(root .. "src/Tools/Install.lu
   `Client/Forest` (7,114 trees, four levels of detail), `Undergrowth` (grass, ferns, flowers round the camera), `Scenery` (camps, hub,
   temple, wreck, waterfall, volcano, far sea), `Life` (birds, butterflies, leaves, sun shafts), `Animals`.
 - `Shared/Quality` follows the frame rate: three levels of detail, and as a last resort no shadows, bloom, sun rays or clouds.
+- Animals, birds, flames and petals are moved only as often as you can see them move (`Shared/Eye`): every frame up close, a few
+  times a second when small or behind the camera.
 - Until the art is uploaded, the server builds the shapes from the pack each time it starts (`Server/MeshBuilder`, about 4 s).
   In a published place that needs Game Settings > Security > Allow Mesh / Image APIs, or run `Tools/UploadArt` once instead.
 
