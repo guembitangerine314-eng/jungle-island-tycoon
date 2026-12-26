@@ -201,7 +201,7 @@ local function paper(props, parent: Instance?, kind: string?)
 		f.BackgroundColor3 = CARD
 		Ui.tile(f)
 	else
-		skin(f, "panel", if kind == "small" then 0.46 else 0.62, if kind == "small" then 18 else 25, false)
+		skin(f, "panel", if kind == "small" then 0.495 else 0.667, if kind == "small" then 25 else 34, false)
 	end
 	return f
 end
@@ -386,13 +386,13 @@ end
 function Ui.panelHead(panel: Frame, title: string, z: number?)
 	local layer = z or 1
 	local head = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 74), BackgroundTransparency = 1, ZIndex = layer + 1 }, panel)
-	local sign = make("Frame", { Name = "Sign", Size = UDim2.fromOffset(150 + #title * 19, 104), Position = UDim2.new(0.5, 0, 0, -14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = LEATHER, BackgroundTransparency = 1, ZIndex = layer + 1 }, head)
-	pic(sign, "plank", { Size = UDim2.fromScale(1, 1), ZIndex = layer + 1 }, 0.8)
-	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 28), Font = TITLE_FONT, TextSize = 38, Text = title, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = layer + 2 }, sign), 3)
+	local sign = make("Frame", { Name = "Sign", Size = UDim2.fromOffset(190 + #title * 19, 110), Position = UDim2.new(0.5, 0, 0, -17), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = LEATHER, BackgroundTransparency = 1, ZIndex = layer + 1 }, head)
+	pic(sign, "plank", { Size = UDim2.fromScale(1, 1), ZIndex = layer + 1 }, 0.907)
+	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 34), Font = TITLE_FONT, TextSize = 38, Text = title, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = layer + 2 }, sign), 3)
 	Ui.onLayout(function(m)
 		local small = sign:FindFirstChildOfClass("UIScale") or make("UIScale", {}, sign)
 		small.Scale = if m.compact then 0.74 else 1
-		sign.Position = UDim2.new(0.5, 0, 0, if m.compact then -8 else -14)
+		sign.Position = UDim2.new(0.5, 0, 0, if m.compact then -10 else -17)
 	end)
 	local sub = label({ Size = UDim2.new(1, -110, 0, 24), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), TextSize = 16, TextColor3 = INK_SOFT, Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = layer + 1 }, head)
 	local close = chunky(head, UDim2.fromOffset(54, 56), UDim2.new(1, -36, 0, -22), STAMP, rgb(130, 36, 26))

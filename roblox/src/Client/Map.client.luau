@@ -18,12 +18,12 @@ local WIDTH = MapData.WORLD_HALF * 2
 local HUB: Vector3 = workspace:WaitForChild("World"):GetAttribute("Hub") or Vector3.zero
 
 local COLORS = {
-	[0] = rgb(150, 184, 180), rgb(180, 206, 194), rgb(238, 220, 172), rgb(202, 208, 136), rgb(140, 172, 108),
-	rgb(176, 166, 150), rgb(112, 104, 98), rgb(156, 148, 106), rgb(230, 112, 58),
+	[0] = rgb(34, 116, 148), rgb(78, 182, 190), rgb(246, 218, 148), rgb(178, 204, 82), rgb(66, 154, 70),
+	rgb(152, 146, 138), rgb(82, 72, 74), rgb(146, 134, 86), rgb(255, 104, 40),
 }
 local PLACES = {
 	{ name = "Dock", x = 480, z = 1250 }, { name = "Shipwreck", x = -778, z = 80 }, { name = "Waterfall", x = -300, z = -320 },
-	{ name = "Temple", x = -563, z = -443 }, { name = "Volcano", x = 610, z = -570 },
+	{ name = "Temple", x = -563, z = -610 }, { name = "Volcano", x = 610, z = -760 },
 }
 
 -- from the island to the map, 0 to 1

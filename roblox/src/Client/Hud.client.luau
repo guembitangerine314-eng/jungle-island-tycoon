@@ -599,7 +599,7 @@ function showUpgrades(home: boolean)
 	end
 	if changed or home ~= upgradesHome then
 		upgradesHome = home
-		arrangeButtons(false)
+		arrangeButtons(true)
 	end
 end
 local pointAt = nil -- "Plant best" gets the arrow too while the player is new; set below
@@ -697,6 +697,7 @@ local function buildPage(page)
 		corner(cell, 11)
 		Ui.tile(cell)
 		local edge = stroke(cell, OUTLINE, 2)
+		edge.Enabled = false
 		local plants = page.name == "Plants"
 		local view = portrait(cell, thing.id, nil, if plants then UDim2.fromOffset(74, 74) else UDim2.fromOffset(112, 82), if plants then UDim2.new(0.5, -37, 0, 2) else UDim2.new(0.5, -56, 0, 2), true)
 		view.ZIndex = 13
@@ -713,10 +714,12 @@ local function buildPage(page)
 		end
 		cell.MouseEnter:Connect(function()
 			edge.Color = WHITE
+			edge.Enabled = true
 			describeCell(page, thing)
 		end)
 		cell.MouseLeave:Connect(function()
 			edge.Color = if lastState and lastState[page.have][thing.id] then onPaper(tier.color) else OUTLINE
+			edge.Enabled = lastState ~= nil and lastState[page.have][thing.id] == true
 		end)
 		cell.MouseButton1Click:Connect(function()
 			describeCell(page, thing)
@@ -756,8 +759,9 @@ local function refreshIndex(state)
 		c.view.ImageTransparency = if found then 0 else 0.45
 		c.name.Text = if found then thing.name else "Not found"
 		c.name.TextColor3 = if found then INK else INK_SOFT
-		c.cell.BackgroundColor3 = if found then CARD:Lerp(c.tier.color, 0.35) else PAPER_DARK
+		c.cell.BackgroundColor3 = if found then CARD:Lerp(c.tier.color, 0.35) else rgb(28, 78, 58)
 		c.edge.Color = if found then onPaper(c.tier.color) else OUTLINE
+		c.edge.Enabled = found
 		local mine = state.foundVariants[thing.id] or {}
 		for id, dot in c.dots do
 			dot.BackgroundColor3 = if mine[id] then onPaper(GameData.VARIANTS[GameData.variantIndex[id]].color) else PAPER_EDGE

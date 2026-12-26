@@ -103,9 +103,9 @@ end
 ----------------------------------------------------------------------------------------------------
 local function announce(name: string, text: string, color: Color3, seconds: number)
 	local card = make("Frame", { Name = "Announcement", BackgroundTransparency = 1, Size = UDim2.fromOffset(560, 190), Position = UDim2.new(0.5, 0, 0, -200), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 5 }, root)
-	local sign = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(math.max(360, 150 + #name * 19), 104), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2 }, card)
-	Ui.pic(sign, "plank", { Size = UDim2.fromScale(1, 1) }, 0.8)
-	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 28), Font = Ui.TITLE_FONT, TextSize = 38, TextColor3 = onPaper(color), Text = name, TextXAlignment = CENTRE, ZIndex = 2 }, sign), 3)
+	local sign = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(math.max(400, 190 + #name * 19), 110), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2 }, card)
+	Ui.pic(sign, "plank", { Size = UDim2.fromScale(1, 1) }, 0.907)
+	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 34), Font = Ui.TITLE_FONT, TextSize = 38, TextColor3 = onPaper(color), Text = name, TextXAlignment = CENTRE, ZIndex = 2 }, sign), 3)
 	Ui.edge(label({ Size = UDim2.new(1, -20, 0, 52), Position = UDim2.fromOffset(10, 108), Font = Ui.TITLE_FONT, TextSize = 19, TextWrapped = true, Text = text, TextXAlignment = CENTRE, TextYAlignment = Enum.TextYAlignment.Top }, card), 2.5)
 	tween(card, 0.5, { Position = UDim2.new(0.5, 0, 0, if layout.compact then 96 else 130) }, Enum.EasingStyle.Back)
 	task.delay(seconds, function()

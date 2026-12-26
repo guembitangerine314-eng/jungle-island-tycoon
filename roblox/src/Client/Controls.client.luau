@@ -17,7 +17,9 @@ local CENTRE = Enum.TextXAlignment.Center
 
 local _, root = Ui.screen("Controls", 4)
 -- where a swing goes
-local dot = Ui.pic(root, "glow", { Name = "Dot", Size = UDim2.fromOffset(14, 14), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false })
+local dot = Ui.make("Frame", { Name = "Dot", Size = UDim2.fromOffset(6, 6), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false }, root)
+Ui.corner(dot, 6)
+Ui.stroke(dot, Ui.OUTLINE, 1.5).Transparency = 0.3
 local words = Ui.edge(label({ Name = "Words", Size = UDim2.fromOffset(700, 26), Position = UDim2.new(0.5, 0, 1, -128), AnchorPoint = Vector2.new(0.5, 1), Font = Ui.TITLE_FONT, TextSize = 19, Text = "", TextXAlignment = CENTRE, Visible = false }, root), 2.5)
 local saying = 0
 local function say(text: string, seconds: number)

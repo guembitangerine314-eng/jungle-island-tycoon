@@ -450,7 +450,8 @@ local function offer()
 	offered = true
 	ActionRemote:FireServer("OfferSeen")
 	local phone = workspace.CurrentCamera.ViewportSize.Y < 500 or workspace:GetAttribute("TestView") ~= nil
-	local away, there = UDim2.new(1, 350, 0.5, 40), UDim2.new(1, -34, 0.5, 70)
+	-- under the pictures on the left; the right side belongs to the upgrades and the map
+	local away, there = UDim2.new(0, -40, 1, -146), UDim2.new(0, 368, 1, -146)
 	if phone then
 		away, there = UDim2.new(0.5, 165, 0, -110), UDim2.new(0.5, 165, 0, 236)
 	end
@@ -478,6 +479,15 @@ local function offer()
 	no.button.MouseButton1Click:Connect(leave)
 	look.button.MouseButton1Click:Connect(function()
 		ActionRemote:FireServer("Buy", "starter")
+		leave()
+	end)
+	-- mouse look keeps the pointer away from the buttons, so say how to get there
+	if not Ui.isTouch() then
+		label({ Size = UDim2.new(1, -120, 0, 20), Position = UDim2.fromOffset(110, 96), FontFace = Ui.BODY_HEAVY, TextSize = 14, TextColor3 = Ui.INK_SOFT, Text = "Hold Alt for the mouse, or G for the Store." }, card)
+	end
+	local opened
+	opened = Ui.panel.Event:Connect(function()
+		opened:Disconnect()
 		leave()
 	end)
 	task.delay(25, leave)
@@ -524,6 +534,7 @@ local function welcome(info)
 	local function leave()
 		if not gone then
 			gone = true
+			Ui.covering("welcome", false)
 			tween(grow, 0.18, { Scale = 0.6 })
 			task.wait(0.16)
 			card:Destroy()
@@ -542,6 +553,7 @@ local function welcome(info)
 			leave()
 		end)
 	end
+	Ui.covering("welcome", true)
 	lastPanel = os.clock() -- the Starter Pack card waits its turn
 	task.delay(40, leave)
 end

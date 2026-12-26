@@ -7,8 +7,8 @@ def fit(im, w, h):  # premultiplied, so that no dark or white halo creeps in
     f = im.astype(np.float32); f[..., :3] *= f[..., 3:] / 255; f = cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA); a = np.maximum(f[..., 3:], 1e-3); f[..., :3] = f[..., :3] * 255 / a; return f.clip(0, 255).round().astype(np.uint8)
 names = [os.path.basename(p)[:-4] for p in sorted(glob.glob('out/*.png')) if not os.path.basename(p).startswith('_')]
 for i, n in enumerate(names): put(n, fit(cv2.imread(f'out/{n}.png', -1), 126, 126), i % 8 * 128 + 1, i // 8 * 128 + 1)
-put('panel', fit(cv2.imread('out/_panel.png', -1), 382, 382), 1, 641, [118, 118, 264, 264]); put('ring', fit(cv2.imread('out/_ring.png', -1), 254, 254), 385, 641)
-pl = cv2.imread('out/_plank.png', -1); ys = np.where(pl[..., 3].max(1) > 0)[0]; pl = pl[ys[0]:ys[-1]+1]; ph = round(380 * pl.shape[0] / pl.shape[1]); put('plank', fit(pl, 380, ph), 641, 641, [92, 60, 288, ph - 22])
+put('panel', fit(cv2.imread('out/_panel.png', -1), 382, 382), 1, 641, [123, 123, 259, 259]); put('ring', fit(cv2.imread('out/_ring.png', -1), 254, 254), 385, 641)
+pl = cv2.imread('out/_plank.png', -1); ys = np.where(pl[..., 3].max(1) > 0)[0]; pl = pl[ys[0]:ys[-1]+1]; ph = round(380 * pl.shape[0] / pl.shape[1]); put('plank', fit(pl, 380, ph), 641, 641, [103, 60, 277, ph - 22])
 # drawn from exact distances: rounded boxes with soft edges
 S = 4
 def sdf(w, h, r, x0=0, y0=0, x1=None, y1=None):
@@ -34,7 +34,7 @@ b = new(62, 62); d, X, Y = sdf(62, 62, 30, 1, 1, 61, 61); over(b, np.float32([26
 # a soft round glow
 b = new(62, 62); Yg, Xg = np.mgrid[0:62*S, 0:62*S] / S; r = np.hypot(Xg - 31, Yg - 31) / 30; over(b, [1] * 3, (np.clip(1 - r, 0, 1) ** 2).astype(np.float32)); put('glow', done(b), 705, y1)
 # arrow head for the small map
-b = new(62, 62); P = np.float32([[31, 4], [56, 55], [31, 43], [6, 55]]) * S; m = np.zeros(b.shape[:2], np.uint8); cv2.fillPoly(m, [P.astype(np.int32)], 255); di = cv2.distanceTransform(255 - m, cv2.DIST_L2, 5) / S; over(b, np.float32([14, 30, 18]) / 255, cov(di - 4)); over(b, [1] * 3, cov(di)); m2 = m.copy(); m2[:, :31*S] = 0; over(b, np.float32([206, 206, 206]) / 255, cv2.GaussianBlur(m2, (0, 0), 1) / 255.); put('arrow', done(b), 769, y1)
+b = new(62, 62); P = np.float32([[31, 4], [56, 55], [31, 43], [6, 55]]) * S; m = np.zeros(b.shape[:2], np.uint8); cv2.fillPoly(m, [P.astype(np.int32)], 255); di = cv2.distanceTransform(255 - m, cv2.DIST_L2, 5) / S; over(b, np.float32([14, 30, 18]) / 255, cov(di - 4)); over(b, [1] * 3, m / 255.); m2 = m.copy(); m2[:, :31*S] = 0; over(b, np.float32([206, 206, 206]) / 255, cv2.GaussianBlur(m2, (0, 0), 1) / 255.); put('arrow', done(b), 769, y1)
 cv2.imwrite('atlas.png', A)
 # colours: 256 of them for each piece
 pal, idx = [], np.zeros((1024, 1024), np.uint8); tiles = {}

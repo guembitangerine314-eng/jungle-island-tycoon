@@ -34,10 +34,10 @@ local function wordsFor(id: string): string
 		deep = "A Legendary plant! Follow the arrows into the jungle.",
 		home = "Got it! " .. (if touch then "Tap To Camp" else "Press Y") .. " to go home, then plant it.",
 		crate = (if touch then "Open Supplies" else "Press U") .. " and drop a Field Crate for a better weapon.",
-		animal = "Beat an animal: " .. click .. " to swing. Then carry it to the pen behind your camp.",
-		rebirth = "Save up for a Rebirth. Your camp then earns " .. math.round(GameData.REBIRTH_INCOME * 100) .. "% more, for good.",
-		fish = "Catch a fish. Stand by water, take out your rod and " .. click .. ". When the float goes under, " .. click .. " again.",
-		lost = "Follow the lights to the Lost Lands. Luck is x" .. GameData.ZONES[4].luck .. " there, and so is the danger.",
+		animal = "Beat an animal: " .. click .. " to swing. Then carry it to your pen.",
+		rebirth = "Save up for a Rebirth. Your camp earns " .. math.round(GameData.REBIRTH_INCOME * 100) .. "% more, for good.",
+		fish = "Hold your rod by the water and " .. click .. ". When the float sinks, " .. click .. " again.",
+		lost = "Follow the arrows to the Lost Lands. Luck there is x" .. GameData.ZONES[4].luck .. ". Watch out!",
 		species = "Find 10 different plants. The Index shows which ones are missing.",
 	} :: any)[id] or ""
 end
@@ -60,11 +60,12 @@ corner(done, 99)
 Ui.skin(done, "button", 0.6)
 local doneText = Ui.edge(label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE, ZIndex = 6 }, done), 2.5)
 
+local isCompact = false
 Ui.onLayout(function(m)
 	local c = m.compact
 	card.Position = UDim2.new(0.5, 0, 0, if c then 60 else 84)
 	card.Size = UDim2.fromOffset(if c then math.clamp(m.width - 2 * 190, 300, 480) else 560, if c then 48 else 56)
-	words.TextSize = if c then 16 else 20
+	isCompact = c
 	words.Size = UDim2.new(1, -170, 1, -8)
 	words.Position = UDim2.fromOffset(66, 0)
 end)
@@ -92,6 +93,7 @@ local function draw()
 		tween(make("UIScale", { Scale = 0.4 }, new), 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 	words.Text = wordsFor(step.id)
+	words.TextSize = (if isCompact then 16 else 20) - (if #words.Text > 46 then 3 else 0)
 	payCoin.Visible = step.coins ~= nil
 	payText.Text = if step.coins then "+" .. GameData.short(step.coins) else "x2 Rush"
 	tween(fill, 0.3, { Size = UDim2.fromScale((state.guide - 1 - from) / (to - from), 1) })
@@ -101,9 +103,9 @@ end
 -- the marker
 ----------------------------------------------------------------------------------------------------
 -- drawn on the screen, not in the world: nothing ever stands in front of it
-local marker = make("Frame", { Name = "Marker", Size = UDim2.fromOffset(260, 66), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false }, root)
+local marker = make("Frame", { Name = "Marker", Size = UDim2.fromOffset(260, 70), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false }, root)
 local markAt, markOn = nil :: BasePart?, false
-Ui.pic(marker, "arrow", { Size = UDim2.fromOffset(38, 38), Position = UDim2.new(0.5, 0, 1, -20), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 180, ImageColor3 = Color3.fromRGB(255, 214, 40) })
+Ui.pic(marker, "arrow", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0.5, 0, 1, -18), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 180, ImageColor3 = Color3.fromRGB(255, 214, 40) })
 local markerText = Ui.edge(label({ Size = UDim2.new(1, 0, 0, 24), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE }, marker), 2.5)
 
 local function myPlot(): Instance?

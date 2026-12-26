@@ -121,15 +121,16 @@ local function refresh()
 		local color = onPaper(TIERS[tier].color)
 		for k, view in c.views do
 			view.Visible = k == kind
-			view.ImageColor3 = if level then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
-			view.ImageTransparency = if level then 0 else 0.55
+			view.ImageColor3 = if level then Color3.new(1, 1, 1) else rgb(150, 160, 156)
+			view.ImageTransparency = if level then 0 else 0.2
 		end
 		c.name.Text = stats.name
-		c.name.TextColor3 = if level then color else Ui.INK_SOFT
+		c.name.TextColor3 = color
 		c.line.Text = if kind == "rod" then string.format("%.1f", stats.bite * 100):gsub("%.0$", "") .. "% bite chance" else stats.powerText
 		c.note.Text = if not level then "Not owned" elseif level == 0 then "Owned" else "Sharpened " .. level .. " of " .. GameData.SHARPEN_MAX
-		c.card.BackgroundColor3 = if level then Ui.CARD:Lerp(TIERS[tier].color, 0.3) else Ui.PAPER_DARK
+		c.card.BackgroundColor3 = if level then Ui.CARD:Lerp(TIERS[tier].color, 0.3) else rgb(28, 78, 58):Lerp(TIERS[tier].color, 0.12)
 		c.edge.Color = if tier == best then Ui.LEAF_LIP elseif level then color else Ui.OUTLINE
+		c.edge.Enabled = level ~= nil
 		c.edge.Thickness = if tier == best then 4 else 2
 	end
 	for i, buy in crateCards do
