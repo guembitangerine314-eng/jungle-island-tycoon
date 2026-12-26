@@ -15,8 +15,8 @@ local player = Players.LocalPlayer
 MeshKit.wait()
 local trees = Forest.load()
 
--- how far whole trees, simple trees and far trees reach, by quality level
-local REACH = { { 80, 260, 1000 }, { 110, 380, 1500 }, { 145, 520, 2200 } }
+-- how far each level of detail reaches, by quality level: whole trees, simple trees with a shadow, simple trees, far trees
+local REACH = { { 80, 110, 260, 1000 }, { 110, 200, 380, 1500 }, { 145, 290, 520, 2200 } }
 local SINK = 0.7 -- the ground is not quite where the height map says
 local AWAY = CFrame.new(0, 30000, 0)
 
@@ -121,7 +121,7 @@ local function put(out, i: number, shape: string, tint: Color3, base: CFrame, gr
 	table.insert(out, part)
 end
 local WHITE = Color3.new(1, 1, 1)
--- draws tree i at a level of detail (1 whole, 2 simple, 3 far) and returns { shape, part, shape, part }
+-- draws tree i at a level of detail (1 whole, 2 simple with a shadow, 3 simple, 4 far) and returns { shape, part, shape, part }
 local function drawTree(i: number, level: number, base: CFrame?, grow: number?)
 	local out, shape = {}, shapeOf[i]
 	local at, g = base or placeOf(i), grow or 1
@@ -132,7 +132,10 @@ local function drawTree(i: number, level: number, base: CFrame?, grow: number?)
 		put(out, i, shape .. "C", tintOf[i], at, g)
 		put(out, i, shape .. "S", WHITE, at, g)
 	else
-		put(out, i, shape .. (if level == 2 then "M" else "F"), tintOf[i], at, g)
+		put(out, i, shape .. (if level == 4 then "F" else "M"), tintOf[i], at, g)
+		if level == 2 then
+			put(out, i, shape .. "S", WHITE, at, g)
+		end
 	end
 	return out
 end
@@ -181,7 +184,7 @@ local function levelFor(cell, eye: Vector3, reach): (number, number)
 	local half = Forest.CELL / 2
 	local dx, dz = math.max(math.abs(eye.X - cell.x) - half, 0), math.max(math.abs(eye.Z - cell.z) - half, 0)
 	local d = math.sqrt(dx * dx + dz * dz)
-	for level = 1, 3 do
+	for level = 1, 4 do
 		-- a square keeps its level a little longer than it takes to reach it, so nothing flickers at the edge
 		if d < reach[level] + (if cell.level > 0 and cell.level <= level then 14 else 0) then
 			return level, d

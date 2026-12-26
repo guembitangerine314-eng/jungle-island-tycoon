@@ -164,7 +164,7 @@ local function build(camp)
 				put(far, "cCrate", block.CFrame * CF(0, -full / 2, 0), full / 4)
 			elseif block.Name == "SignBoard" then
 				piece(far, "Sign", block.CFrame, 1)
-				core(far, block.CFrame * CF(0, -2.4, 0.08), V3(10.6, 8, 0.12))
+				core(far, block.CFrame * CF(0, 0, 0.08), V3(10.6, 3, 0.12))
 			end
 		end
 	end
