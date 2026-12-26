@@ -280,6 +280,7 @@ end)
 ----------------------------------------------------------------------------------------------------
 StateRemote.OnClientEvent:Connect(function(state)
 	music.Volume = if state.musicOff then 0 else 1
+	effects.Volume, ambience.Volume = if state.sfxOff then 0 else 1, if state.sfxOff then 0 else 1
 end)
 task.spawn(function()
 	task.wait(4)

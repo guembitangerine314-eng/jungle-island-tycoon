@@ -45,6 +45,9 @@ local function newProfile()
 		bestFind = false, -- { p, v } of the rarest find: the glow a player wears
 		auraOff = false,
 		musicOff = false,
+		sfxOff = false,
+		lowGfx = false,
+		badges = {}, -- [badge key] = true: badges Roblox has given them
 		guide = 1, -- the next step of GameData.GUIDE
 		visited = {}, -- [zone id] = true
 		dropped = false, -- { items, x, y, z, left }: the bag of a player who was knocked out, until they fetch it

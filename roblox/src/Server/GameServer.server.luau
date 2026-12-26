@@ -22,6 +22,7 @@ local FriendService = require(script.Parent:WaitForChild("FriendService"))
 local RewardService = require(script.Parent:WaitForChild("RewardService"))
 local OwnerService = require(script.Parent:WaitForChild("OwnerService"))
 local Track = require(script.Parent:WaitForChild("Track"))
+local BadgeKeeper = require(script.Parent:WaitForChild("BadgeKeeper"))
 
 local rng = Random.new()
 
@@ -203,6 +204,7 @@ local function sendState(player: Player)
 		return
 	end
 	checkGuide(player, data)
+	BadgeKeeper.check(player, data)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Coins.Value = math.floor(data.coins)
@@ -253,6 +255,8 @@ local function sendState(player: Player)
 		bestFind = data.bestFind,
 		auraOff = data.auraOff,
 		musicOff = data.musicOff,
+		sfxOff = data.sfxOff,
+		lowGfx = data.lowGfx,
 		tierSets = GameData.tierSets(data.found),
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
@@ -1110,13 +1114,16 @@ function actions.ToggleGilded(player, data)
 	end
 end
 
-function actions.ToggleMusic(_player, data)
-	data.musicOff = not data.musicOff
-end
-
-function actions.ToggleAura(player, data)
-	data.auraOff = not data.auraOff
-	showTitle(player)
+-- the switches in Settings
+local SWITCHES = { musicOff = true, sfxOff = true, lowGfx = true, auraOff = true }
+function actions.Toggle(player, data, field)
+	if type(field) ~= "string" or not SWITCHES[field] then
+		return
+	end
+	data[field] = not data[field]
+	if field == "auraOff" then
+		showTitle(player)
+	end
 end
 
 -- hands over a gift, a day's reward or a code: coins, Coin Rushes, or one plant of a known tier and variant
@@ -1468,9 +1475,9 @@ TreeService.start(function(player: Player, tree: number, t, weapon, felled: bool
 end)
 
 AnimalService.start(HUB, world, {
-	boss = function(what: string, by: Player?)
+	boss = function(what: string, by: Player?, others: number?)
 		if os.clock() > quietUntil then
-			NotifyRemote:FireAllClients({ kind = "boss", what = what, who = by and by.DisplayName })
+			NotifyRemote:FireAllClients({ kind = "boss", what = what, who = by and by.DisplayName, others = others })
 		end
 	end,
 	-- animals that attack on sight leave newcomers alone
@@ -1489,18 +1496,22 @@ AnimalService.start(HUB, world, {
 	hit = function(player: Player, at: Vector3, dmg: number)
 		NotifyRemote:FireClient(player, { kind = "hit", at = at, dmg = dmg })
 	end,
-	killed = function(player: Player, spec)
+	-- `share`: how much of the pay they earned. `most`: they did the most damage, the animal is theirs to carry
+	killed = function(player: Player, spec, share: number, most: boolean, hunters: number)
 		local data = DataService.get(player)
 		if not data then
 			return
 		end
-		local coins = GameData.KILL_COINS[spec.tier]
+		local coins = math.ceil(GameData.KILL_COINS[spec.tier] * share)
 		data.coins += coins
 		data.kills += 1
 		Track.coins(player, coins, "animal")
 		local first = not data.foundAnimals[spec.id]
-		data.foundAnimals[spec.id] = true
-		toast(player, "You beat " .. GameData.withArticle(spec.name) .. "  +" .. GameData.commas(coins) .. " coins." .. (if first then " Carry it to your pen to keep it." else ""), "good")
+		if most or share >= 1 then
+			data.foundAnimals[spec.id] = true
+		end
+		toast(player, (if most and hunters == 1 then "You beat " elseif most then "You led the fight and beat " else "You helped beat ") .. GameData.withArticle(spec.name) .. "  +" .. GameData.commas(coins) .. " coins."
+			.. (if most and (first or hunters > 1) then " Carry it to your pen to keep it." else ""), "good")
 		sendState(player)
 	end,
 	carry = function(player: Player, spec, owner: Player?, owned: boolean): boolean
@@ -1638,6 +1649,7 @@ Players.PlayerRemoving:Connect(function(player)
 		Track.flush(player, leavingData.coins)
 	end
 	AnimalService.forget(player)
+	BadgeKeeper.forget(player)
 	StoreService.forget(player)
 	FishingService.forget(player)
 	freePlot(player)
@@ -1972,6 +1984,9 @@ if RunService:IsStudio() then
 		end
 		if change.receipt then
 			return StoreService.debugReceipt(player, change.receipt.key, change.receipt.purchase)
+		end
+		if change.badges then -- what this save has earned
+			return BadgeKeeper.earned(data)
 		end
 		if change.boards then
 			BoardService.refresh()

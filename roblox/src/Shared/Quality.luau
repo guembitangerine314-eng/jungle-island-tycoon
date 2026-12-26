@@ -5,7 +5,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local changed = Instance.new("BindableEvent")
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-local Quality = { level = if touch then 1 else 3, best = if touch then 2 else 3, changed = changed.Event, isLean = false }
+local START, BEST = if touch then 1 else 3, if touch then 2 else 3
+local Quality = { level = START, best = BEST, changed = changed.Event, isLean = false, held = false }
 
 local function set(level: number)
 	if level ~= Quality.level then
@@ -15,22 +16,36 @@ local function set(level: number)
 end
 
 -- the last resort, for a device that cannot keep up even at level 1: sky and lighting are then the bigger half of the work
-function Quality.lean()
-	if Quality.isLean then
+local function setLean(lean: boolean)
+	if Quality.isLean == lean then
 		return
 	end
-	Quality.isLean = true
+	Quality.isLean = lean
 	local Lighting = game:GetService("Lighting")
-	Lighting.GlobalShadows = false
+	Lighting.GlobalShadows = not lean
 	for _, effect in Lighting:GetChildren() do
 		if effect:IsA("SunRaysEffect") or effect:IsA("BloomEffect") then
-			effect.Enabled = false
+			effect.Enabled = not lean
 		end
 	end
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
-		clouds.Enabled = false
+		clouds.Enabled = not lean
 	end
+end
+function Quality.lean()
+	setLean(true)
+end
+
+-- the player's own choice in Settings: everything at its lightest, and it stays there. Off: back to following the frame rate
+function Quality.hold(low: boolean)
+	if low == Quality.held then
+		return
+	end
+	Quality.held = low
+	setLean(low)
+	Quality.best = BEST
+	set(if low then 1 else START)
 end
 
 local forced = workspace:GetAttribute("TestQuality") -- Studio: hold one level while looking at it
@@ -56,7 +71,7 @@ else
 			task.wait(3)
 			count:Disconnect()
 			local fps = frames / (os.clock() - start)
-			if skip or away then
+			if skip or away or Quality.held then
 				good, bad = 0, 0
 				continue
 			end

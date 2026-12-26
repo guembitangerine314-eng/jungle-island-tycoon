@@ -531,6 +531,13 @@ GameData.PEN_SLOTS = 6
 GameData.HOME_COOLDOWN = 360
 -- one of these always lives in its ring. Beaten, it is back after `back` seconds, near `near`.
 GameData.BOSS = { id = "trex", zone = 4, back = 600, name = "The T-Rex", near = { -430, -520 }, radius = 230 }
+-- everyone who helped is paid. A tenth of its health earns the full coins and the Index entry; less earns less, but never under a tenth.
+-- Whoever did the most may carry it home.
+GameData.KILL_FULL_SHARE = 0.1
+function GameData.killShare(dealt: number, health: number): number
+	return math.clamp(dealt / (health * GameData.KILL_FULL_SHARE), 0.1, 1)
+end
+GameData.BOSS_CALL_SECONDS = 180 -- news of a fight with the T-Rex again only after this long without a hit
 GameData.KILL_COINS = { 15, 45, 120, 350, 1000, 3000, 9000, 30000 }
 
 -- mood: "flee" runs away, "calm" fights back when hit, "hunt" attacks on sight
@@ -807,5 +814,38 @@ function GameData.oneIn(plantId: string, variantIndex: number?): number
 	local variant = variantIndex and GameData.VARIANTS[variantIndex]
 	return math.round(n * (if variant then variant.oneIn else 1))
 end
+
+----------------------------------------------------------------------------------------------------
+-- Roblox badges. `id`: filled in once the badge has been made on the Creator Dashboard. `done` reads the save.
+----------------------------------------------------------------------------------------------------
+GameData.BADGES = {
+	{ key = "lost", id = 0, name = "Lost Lands", text = "Reach the Lost Lands.", done = function(d) return d.visited.lost == true end },
+	{ key = "legendary", id = 0, name = "Legendary Find", text = "Find a Legendary plant or better.", done = function(d)
+		for id in d.found do
+			if GameData.plantById[id] and GameData.plantById[id].tier >= 4 then
+				return true
+			end
+		end
+		return false
+	end },
+	{ key = "rebirth", id = 0, name = "Born Again", text = "Rebirth for the first time.", done = function(d) return d.rebirth >= 1 end },
+	{ key = "trex", id = 0, name = "T-Rex Down", text = "Beat the T-Rex, alone or with others.", done = function(d) return d.foundAnimals[GameData.BOSS.id] == true end },
+	{ key = "index", id = 0, name = "Full Index", text = "Find every plant, animal and fish.", done = function(d)
+		if GameData.foundCount(d.found) < #GameData.PLANTS then
+			return false
+		end
+		for _, animal in GameData.ANIMALS do
+			if not d.foundAnimals[animal.id] then
+				return false
+			end
+		end
+		for _, fish in GameData.FISH do
+			if not d.foundFish[fish.id] then
+				return false
+			end
+		end
+		return true
+	end },
+}
 
 return GameData

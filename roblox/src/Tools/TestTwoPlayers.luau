@@ -54,6 +54,33 @@ local ok, err = pcall(function()
 	debug:Invoke(b, { receipt = { key = "party", purchase = "two-1" } })
 	debug:Invoke(a, {})
 	check("b's Party Rush doubles a's camp too", math.abs(a:GetAttribute("Income") - alone * 2.2) <= 2, a:GetAttribute("Income"))
+	-- one animal, two hunters
+	do
+		local AnimalService = require(script.Parent.Server.AnimalService)
+		b.Character:PivotTo(a.Character:GetPivot() * CFrame.new(4, 0, 0))
+		task.wait(0.4)
+		debug:Invoke(a, { coins = 0, set = { foundAnimals = {} }, animal = { id = "wildboar", offset = Vector3.new(0, 0, -5) } })
+		debug:Invoke(b, { coins = 0, set = { foundAnimals = {} } })
+		local function swing(who: Player, dmg: number)
+			for _, x in workspace.Animals:GetChildren() do
+				if x:GetAttribute("Species") == "wildboar" and x:GetAttribute("State") ~= "dead" and x:GetAttribute("State") ~= "pen" and (x.Position - who.Character:GetPivot().Position).Magnitude < 40 then
+					who.Character:PivotTo(CFrame.lookAt(who.Character:GetPivot().Position, Vector3.new(x.Position.X, who.Character:GetPivot().Position.Y, x.Position.Z)))
+				end
+			end
+			AnimalService.swing(who, { cooldown = 0, dmg = dmg, range = 40 })
+		end
+		local lastA, lastB = debug:Invoke(a, { peek = "coins" }), debug:Invoke(b, { peek = "coins" })
+		swing(b, 13) -- a twentieth of its 260 health: half pay
+		swing(a, 400)
+		local gainA, gainB = debug:Invoke(a, { peek = "coins" }) - lastA, debug:Invoke(b, { peek = "coins" }) - lastB
+		check("both hunters are paid: 120 and 60", gainA == 120 and gainB == 60, gainA .. " and " .. gainB)
+		local theirs = false
+		for _, x in workspace.Animals:GetChildren() do
+			theirs = theirs or (x:GetAttribute("State") == "dead" and x:GetAttribute("Hunter") == a.UserId)
+		end
+		check("it is a's to carry, since a did the most", theirs)
+		check("the Index entry takes a tenth of its health", debug:Invoke(a, { peek = "foundAnimals" }).wildboar == true and debug:Invoke(b, { peek = "foundAnimals" }).wildboar == nil)
+	end
 	a.Character:PivotTo(CFrame.new(110, 18, 809))
 	task.wait(1.5)
 	debug:Invoke(a, { bag = { { p = "durian" } }, set = { gathers = 30 } })

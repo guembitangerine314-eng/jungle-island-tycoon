@@ -161,6 +161,42 @@ task.wait(5.2)
 check("and x2.4 with Double Income and VIP", near(player:GetAttribute("Income"), all * 4 * 2.4, 2), player:GetAttribute("Income"))
 set({ passes = {}, rushLeft = 0 })
 
+-- the switches
+set({ musicOff = false, sfxOff = false, lowGfx = false })
+for _, field in { "musicOff", "sfxOff", "lowGfx" } do
+	act("Toggle", field)
+end
+check("Settings are kept", peek("musicOff") and peek("sfxOff") and peek("lowGfx"))
+local rebirths = peek("rebirth")
+act("Toggle", "rebirth")
+act("Toggle", 5)
+check("Settings change nothing else", peek("rebirth") == rebirths)
+set({ musicOff = false, sfxOff = false, lowGfx = false })
+
+-- badges, and pay for helping
+local function earned(fields)
+	set(fields)
+	local n = 0
+	local got = debug:Invoke(player, { badges = true })
+	for _ in got do
+		n += 1
+	end
+	return got, n
+end
+local keepFound, keepVisited = peek("found"), peek("visited")
+local _, none0 = earned({ found = { coconut = true }, visited = { meadow = true }, rebirth = 0, foundAnimals = {}, foundFish = {} })
+check("a new save has earned no badge", none0 == 0, none0)
+local every, animals, fish = {}, {}, {}
+for _, p in GameData.PLANTS do every[p.id] = true end
+for _, a in GameData.ANIMALS do animals[a.id] = true end
+for _, f in GameData.FISH do fish[f.id] = true end
+local got, n = earned({ found = every, foundAnimals = animals })
+check("a full Index without the fish is not full", not got.index and got.legendary and got.trex, n)
+_, n = earned({ foundFish = fish, visited = { meadow = true, lost = true }, rebirth = 1 })
+check("all five badges", n == 5, n)
+set({ found = keepFound, visited = keepVisited, rebirth = rebirths, foundAnimals = {}, foundFish = {} })
+check("pay for helping: full from a tenth, never under a tenth", GameData.killShare(1600, 16000) == 1 and GameData.killShare(800, 16000) == 0.5 and GameData.killShare(1, 16000) == 0.1)
+
 -- away
 set({ coins = 0 })
 debug:Invoke(player, { seen = os.time() - 30 * 3600 })

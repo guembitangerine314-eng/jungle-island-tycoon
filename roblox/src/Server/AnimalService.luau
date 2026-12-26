@@ -374,20 +374,24 @@ end
 -- players hitting animals
 ----------------------------------------------------------------------------------------------------
 local function die(record)
-	local best, most = nil, 0
+	local helpers = {}
 	for player, amount in record.damage do
-		if player.Parent and amount > most then
-			best, most = player, amount
+		if player.Parent then
+			table.insert(helpers, { player = player, dealt = amount })
 		end
 	end
+	table.sort(helpers, function(a, b)
+		return a.dealt > b.dealt
+	end)
+	local best = helpers[1] and helpers[1].player
 	wild[record.part] = nil
 	record.part:Destroy()
 	AnimalService.dropCarcass(record.spec, record.pos, record.yaw, best)
-	if best then
-		hooks.killed(best, record.spec)
+	for i, h in helpers do
+		hooks.killed(h.player, record.spec, GameData.killShare(h.dealt, record.spec.hp), i == 1, #helpers)
 	end
 	if record.boss then
-		hooks.boss("beaten", best)
+		hooks.boss("beaten", best, math.max(#helpers - 1, 0))
 		task.delay(GameData.BOSS.back, bossArrives)
 	end
 	if record.zone then
@@ -425,8 +429,14 @@ function AnimalService.swing(player: Player, weapon): (BasePart?, number)
 	end)
 	for i = 1, math.min(#hitList, 3) do -- a swing cuts through at most three animals
 		local record = hitList[i].record
+		record.damage[player] = (record.damage[player] or 0) + math.min(weapon.dmg, record.hp)
 		record.hp -= weapon.dmg
-		record.damage[player] = (record.damage[player] or 0) + weapon.dmg
+		if record.boss then
+			if now - (record.lastHit or -1e9) > GameData.BOSS_CALL_SECONDS and record.hp > 0 then
+				hooks.boss("fight", player)
+			end
+			record.lastHit = now
+		end
 		hooks.hit(player, record.pos + Vector3.new(0, record.spec.r * 1.4, 0), weapon.dmg)
 		if record.hp <= 0 then
 			die(record)

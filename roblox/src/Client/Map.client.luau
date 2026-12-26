@@ -213,15 +213,9 @@ end)
 local _, bigRoot = Ui.screen("BigMap", 6) -- over the HUD, like every other panel
 local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, bigRoot)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, bigRoot)
-local head, headLine, closeButton = Ui.panelHead(panel, "Island Map")
+local _, headLine, closeButton = Ui.panelHead(panel, "Island Map")
 headLine.Text = "The further from camp, the more Luck, and the more danger."
 local BIG = 700
-local music = chunky(head, UDim2.fromOffset(120, 44), UDim2.new(1, -240, 0, 14), Ui.LEATHER_DARK, rgb(50, 30, 16))
-music.button.Name = "Music"
-local musicWord = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = Ui.PAPER, Text = "Music: on", TextXAlignment = CENTRE }, music.button)
-music.button.MouseButton1Click:Connect(function()
-	ActionRemote:FireServer("ToggleMusic")
-end)
 local bigWindow = make("Frame", { Name = "Window", Position = UDim2.fromOffset(10, 84), Size = UDim2.new(1, -20, 1, -94), BackgroundColor3 = COLORS[0], BorderSizePixel = 0, ClipsDescendants = true }, panel)
 local bigSheet = make("Frame", { Name = "Sheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(BIG, BIG), BackgroundTransparency = 1 }, bigWindow)
 local drawBigMarks = nil -- built the first time the map is opened
@@ -301,7 +295,6 @@ for i, step in GameData.GUIDE do
 end
 local shownOnce = false
 StateRemote.OnClientEvent:Connect(function(state)
-	musicWord.Text = if state.musicOff then "Music: off" else "Music: on"
 	local due = state.guide >= mapStep or state.playSeconds >= 300 or state.rebirth > 0
 	if due and not frame.Visible then
 		frame.Visible = true

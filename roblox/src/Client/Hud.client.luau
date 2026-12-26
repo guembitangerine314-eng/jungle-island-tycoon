@@ -691,14 +691,6 @@ shade.MouseButton1Click:Connect(function()
 	setIndex(false)
 end)
 
--- the glow of the rarest find, on or off
-local glowButton = chunky(book, UDim2.fromOffset(128, 40), UDim2.new(1, -148, 1, -54), LEATHER, LEATHER_DARK)
-glowButton.holder.ZIndex, glowButton.button.ZIndex = 12, 12
-local glowLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 17, TextColor3 = PAPER, Text = "My glow: on", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, glowButton.button)
-glowButton.button.MouseButton1Click:Connect(function()
-	ActionRemote:FireServer("ToggleAura")
-end)
-detail.Size = UDim2.new(1, -180, 0, 48)
 Ui.panel.Event:Connect(function(name: string)
 	if name ~= "index" then
 		setIndex(false)
@@ -846,8 +838,11 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		local where = GameData.ZONES[GameData.BOSS.zone].name
 		if info.what == "back" then
 			feedText(GameData.BOSS.name .. " is back in the " .. where .. ". See your map.")
+		elseif info.what == "fight" then
+			feedText((info.who or "Someone") .. " is fighting the T-Rex in the " .. where .. ". Everyone who helps gets coins.")
 		else
-			feedText((info.who or "Someone") .. " beat " .. GameData.BOSS.name:gsub("^The", "the") .. ".")
+			local others = info.others or 0
+			feedText((info.who or "Someone") .. (if others > 0 then " and " .. others .. (if others == 1 then " other" else " others") else "") .. " beat " .. GameData.BOSS.name:gsub("^The", "the") .. ".")
 		end
 	elseif info.kind == "feedText" then
 		feedText(info.text)
@@ -1011,7 +1006,6 @@ StateRemote.OnClientEvent:Connect(function(state)
 	if ask.Visible then
 		fillAsk()
 	end
-	glowLabel.Text = if state.auraOff then "My glow: off" else "My glow: on"
 	if book.Visible then
 		refreshIndex(state)
 	end
