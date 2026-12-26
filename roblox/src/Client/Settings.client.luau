@@ -15,6 +15,9 @@ local _, root = Ui.screen("Settings", 6)
 ----------------------------------------------------------------------------------------------------
 local gear = make("TextButton", { Name = "Gear", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0) }, root)
 local wheel = Ui.pic(gear, "gear", { Name = "Wheel", Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5) })
+-- its key, right under it
+local gearKey = Ui.keyCap(gear, "P", 22, UDim2.new(0.5, 0, 1, 2))
+gearKey.AnchorPoint = Vector2.new(0.5, 0)
 gear.MouseEnter:Connect(function()
 	tween(wheel, 0.3, { Rotation = 45 }, Enum.EasingStyle.Back)
 end)
@@ -25,6 +28,7 @@ Ui.onLayout(function(m)
 	-- in the corner, beside the clocks
 	local s = if m.compact then 40 else 46
 	gear.Size = UDim2.fromOffset(s, s)
+	gearKey.Position = UDim2.new(0.5, 0, 1, if m.compact then -14 else 2) -- a small window has the map right below
 	gear.Position = UDim2.new(1, if m.compact then -8 else -14, 0, if m.compact then 4 else 11)
 end)
 

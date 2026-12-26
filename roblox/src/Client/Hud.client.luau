@@ -1059,7 +1059,7 @@ Ui.onLayout(function(m)
 	healthBar.Size = UDim2.fromOffset(if c then 260 else 330, 34)
 	-- on phones finds are announced under the guide: the right side belongs to the upgrade buttons
 	feed.AnchorPoint = Vector2.new(if c then 0.5 else 1, 0)
-	feed.Position = if c then UDim2.new(0.5, 0, 0, 118) else UDim2.new(1, -18, 0, 76)
+	feed.Position = if c then UDim2.new(0.5, 0, 0, 118) else UDim2.new(1, -18, 0, 90)
 	campBar.Position = UDim2.new(0.5, 0, 1, bagRow.Position.Y.Offset - (if c then 34 else 44))
 	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 106)
 	feedLayout.HorizontalAlignment = if c then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Right
