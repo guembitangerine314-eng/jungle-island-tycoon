@@ -25,14 +25,15 @@ local function wordsFor(id: string): string
 	local use = if touch then "tap its button" else "hold E"
 	local click = if touch then "tap" else "click"
 	return ({
-		pick = "Pick the plant in front of your camp: walk up to it and " .. use .. ".",
-		plant = "Take it home. On your deck, press Plant best.",
-		rare = "A rare plant has come up beside your camp. Pick it and plant it too.",
-		luck = "Buy Luck. Rare plants and shiny variants turn up more often.",
-		beds = "Fill 4 beds. Every planted bed pays coins every " .. GameData.TICK_SECONDS .. " seconds.",
-		speed = "Buy Speed. A faster run gets you further out, and away from teeth.",
-		deep = "Follow the lights to the Deep Jungle. Luck is x" .. GameData.ZONES[3].luck .. " out there.",
-		crate = "Open Supplies and drop a Field Crate. There is a better weapon inside.",
+		pick = "Walk to the plant and " .. use .. ".",
+		plant = "Plant it at your camp. Plants earn coins.",
+		rare = "An Epic plant just grew. Go and get it!",
+		luck = "Buy Luck to find rarer plants.",
+		beds = "Fill 4 beds. More plants, more coins.",
+		speed = "Buy Speed. You are going to need it.",
+		deep = "A Legendary plant! Follow the arrows into the jungle.",
+		home = "Got it! Go home and plant it.",
+		crate = "Open Supplies and drop a Field Crate for a better weapon.",
 		animal = "Beat an animal: " .. click .. " to swing. Then carry it to the pen behind your camp.",
 		rebirth = "Save up for a Rebirth. Your camp then earns " .. math.round(GameData.REBIRTH_INCOME * 100) .. "% more, for good.",
 		fish = "Catch a fish. Stand by water, take out your rod and " .. click .. ". When the float goes under, " .. click .. " again.",
@@ -62,7 +63,7 @@ Ui.onLayout(function(m)
 	local c = m.compact
 	card.Position = UDim2.new(0.5, 0, 0, if c then 72 else 102)
 	card.Size = UDim2.fromOffset(if c then math.clamp(m.width - 2 * 218, 300, 520) else 560, 58)
-	words.TextSize = if c then 13 else 16
+	words.TextSize = if c then 15 else 19
 	words.Size = UDim2.new(1, -150, 0, 44)
 	words.Position = UDim2.fromOffset(60, if c then 2 else 4)
 end)
@@ -106,12 +107,12 @@ local function myPlot(): Instance?
 end
 -- the nearest plant to `at`; only the player's own special ones if `mine`. Looks again every other second, or once the last one is gone
 local lastPlant, lastMine, looked = nil :: BasePart?, false, 0
-local function nearestPlant(at: Vector3, mine: boolean): BasePart?
+local function nearestPlant(at: Vector3, mine: boolean, reach: number?): BasePart?
 	if lastPlant and mine == lastMine and os.clock() - looked < 2 and lastPlant:IsDescendantOf(workspace) and not (lastPlant.Parent :: Instance):GetAttribute("Taken") then
 		return lastPlant
 	end
 	lastMine, looked = mine, os.clock()
-	local best, bestAt = nil, 420
+	local best, bestAt = nil, reach or 420
 	for _, plant in workspace:FindFirstChild("Plants") and workspace.Plants:GetChildren() or {} do
 		local owner = plant:GetAttribute("OwnerId")
 		if not plant:GetAttribute("Taken") and plant.PrimaryPart and ((mine and owner == player.UserId) or (not mine and (not owner or owner == player.UserId))) then
@@ -153,8 +154,10 @@ local function target(at: Vector3): (BasePart?, string)
 	local deck = plot and plot:FindFirstChild("Deck") :: BasePart?
 	if step.id == "pick" or step.id == "rare" then
 		return nearestPlant(at, true), "Pick this"
-	elseif step.id == "plant" then
+	elseif step.id == "plant" or step.id == "home" then
 		return deck, "Your camp"
+	elseif step.id == "deep" then
+		return nearestPlant(at, true, 2000), "Legendary"
 	elseif step.id == "beds" then
 		if state.bag > 0 then
 			return deck, "Your camp"
@@ -177,6 +180,19 @@ local function target(at: Vector3): (BasePart?, string)
 	end
 	return nil, ""
 end
+local leadTo: Vector3? = nil
+-- the nearest point of the trail to the Deep Jungle, while the player is not on it yet
+local function trailStart(at: Vector3): Vector3?
+	local list, best, bestAt = MapData.toDeep, nil, 1e9
+	for i = 1, #list, 3 do
+		local p = Vector3.new(list[i], list[i + 1], list[i + 2])
+		local d = (p - at).Magnitude
+		if d < bestAt then
+			best, bestAt = p, d
+		end
+	end
+	return if bestAt > 26 then best else nil
+end
 task.spawn(function()
 	while true do
 		local character = player.Character
@@ -189,9 +205,15 @@ task.spawn(function()
 		if part and body then
 			local studs = math.floor((part.Position - body.Position).Magnitude)
 			markerText.Text = text .. "  " .. studs .. " studs"
-			marker.Enabled = studs > 10
+			marker.Enabled = studs > 10 or (step ~= nil and step.id == "pick")
+			-- the first steps also get arrows on the ground, straight to the thing; the far trail has its own
+			leadTo = if state and state.guide <= 8 and studs > 12 and step.id ~= "deep" then part.Position else nil
 		else
 			marker.Enabled = false
+			leadTo = nil
+		end
+		if step and step.id == "deep" and body then
+			leadTo = trailStart(body.Position)
 		end
 		task.wait(0.3)
 	end
@@ -251,6 +273,62 @@ task.spawn(function()
 				if arrow[1].Transparency ~= clear then
 					arrow[1].Transparency, arrow[2].Transparency = clear, clear
 				end
+			end
+		end
+	end
+end)
+
+-- up to eight arrows on the ground from the player to what the guide wants, a wave of light running along them
+local leads = {}
+for i = 1, 8 do
+	local pair = {}
+	for _, side in { -1, 1 } do
+		table.insert(pair, make("Part", {
+			Name = "Lead", Size = Vector3.new(0.7, 0.25, 2.8), Color = Color3.fromRGB(255, 208, 96), Material = Enum.Material.Neon, Transparency = 1,
+			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, CFrame = CFrame.new(0, -400, 0),
+		}, workspace))
+	end
+	leads[i] = pair
+end
+task.spawn(function()
+	local n, resting = 0, true
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.IgnoreWater = true
+	while true do
+		task.wait(0.12)
+		local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local goal = leadTo
+		if goal and body then
+			resting = false
+			n = (n + 1) % 4
+			local world = workspace:FindFirstChild("World")
+			rp.FilterDescendantsInstances = { workspace.Terrain, world and world:FindFirstChild("Plots") }
+			local way = (goal - body.Position) * Vector3.new(1, 0, 1)
+			local far = way.Magnitude
+			local dir = if far > 0.1 then way.Unit else Vector3.zAxis
+			-- they keep their places as the player walks past them
+			local first = far % 7 + 5
+			for i, pair in leads do
+				local d = first + (i - 1) * 7
+				local clear = 1
+				if d < far - 3 then
+					local p = body.Position + dir * d
+					local hit = workspace:Raycast(Vector3.new(p.X, body.Position.Y + 14, p.Z), Vector3.new(0, -50, 0), rp)
+					if hit then
+						local flat = dir - hit.Normal * dir:Dot(hit.Normal)
+						local at = CFrame.lookAt(hit.Position + hit.Normal * 0.2, hit.Position + hit.Normal * 0.2 + flat, hit.Normal)
+						pair[1].CFrame = at * CFrame.Angles(0, math.rad(-42), 0) * CFrame.new(0, 0, 1.2)
+						pair[2].CFrame = at * CFrame.Angles(0, math.rad(42), 0) * CFrame.new(0, 0, 1.2)
+						clear = if (math.round((far - d) / 7) + n) % 4 == 0 then 0 else 0.5
+					end
+				end
+				pair[1].Transparency, pair[2].Transparency = clear, clear
+			end
+		elseif not resting then
+			resting = true
+			for _, pair in leads do
+				pair[1].Transparency, pair[2].Transparency = 1, 1
 			end
 		end
 	end

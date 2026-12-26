@@ -34,6 +34,17 @@ local function giveStarter(data)
 	end
 end
 
+-- the All-Access Pass is every pass it includes
+local function unpackPasses(data)
+	for _, item in GameData.STORE do
+		if item.includes and data.passes[item.key] then
+			for _, key in item.includes do
+				data.passes[key] = true
+			end
+		end
+	end
+end
+
 -- hands over one product. Never waits: it runs between reading a receipt and saving it.
 local function grant(player: Player, data, item)
 	if item.key == "pen" then
@@ -87,6 +98,7 @@ local function passOwned(player: Player, data, item)
 		return
 	end
 	data.passes[item.key] = true
+	unpackPasses(data)
 	giveStarter(data)
 	Track.event(player, "Bought_" .. item.key)
 	hooks.say(player, item.name .. " is yours. Thank you for supporting the island.", "good")
@@ -120,6 +132,7 @@ function StoreService.load(player: Player, data)
 			end
 		end
 	end
+	unpackPasses(data) -- after the loop: it clears passes not bought on their own
 	giveStarter(data)
 	if player.Parent and DataService.get(player) == data then
 		hooks.changed(player, data)
@@ -147,6 +160,15 @@ function StoreService.buy(player: Player, data, key)
 	end
 	if item.kind == "pass" and data.passes[key] then
 		return
+	end
+	if item.includes then
+		local all = true
+		for _, one in item.includes do
+			all = all and data.passes[one] == true
+		end
+		if all then
+			return -- nothing left in it for them
+		end
 	end
 	if key == "pen" and data.penBought >= GameData.PEN_BUY_MAX then
 		hooks.say(player, "Your pen is as big as it gets.")

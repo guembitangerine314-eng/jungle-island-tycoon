@@ -237,6 +237,7 @@ end
 Ui.panel = Instance.new("BindableEvent")
 -- Roblox draws the tool bar over everything of ours and takes the clicks there, so it steps aside while a panel is open.
 local covering = {}
+Ui.open = covering -- [panel name] = true
 function Ui.covering(name: string, open: boolean)
 	covering[name] = if open then true else nil
 	pcall(function()

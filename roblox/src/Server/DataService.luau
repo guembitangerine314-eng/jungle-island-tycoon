@@ -49,6 +49,8 @@ local function newProfile()
 		lowGfx = false,
 		badges = {}, -- [badge key] = true: badges Roblox has given them
 		guide = 1, -- the next step of GameData.GUIDE
+		deepFind = false, -- they have picked the Legendary plant at the end of the first trail
+		introSeen = false,
 		visited = {}, -- [zone id] = true
 		dropped = false, -- { items, x, y, z, left }: the bag of a player who was knocked out, until they fetch it
 		seen = 0, -- os.time() of the last save, for offline income

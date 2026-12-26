@@ -9,6 +9,7 @@ local GameData = require(Shared:WaitForChild("GameData"))
 local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Odds = require(Shared:WaitForChild("Odds"))
 local Lava = require(Shared:WaitForChild("Lava"))
+local MapData = require(Shared:WaitForChild("MapData"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnimalService = require(script.Parent:WaitForChild("AnimalService"))
 local TreeService = require(script.Parent:WaitForChild("TreeService"))
@@ -193,10 +194,13 @@ local function checkGuide(player: Player, data)
 		data.coins += step.coins or 0
 		data.rushes += step.rushes or 0
 		Track.coins(player, step.coins or 0, "guide")
-		Track.step(player, data.guide - 1, step.id)
+		Track.step(player, data.guide + 1, step.id) -- 1 is joining, 2 the opening
 		NotifyRemote:FireClient(player, { kind = "step", id = step.id, coins = step.coins, rushes = step.rushes })
 	end
 end
+
+local deepFinds = {} -- [Player] = that plant's model
+local placeDeepFind -- the plant at the end of the first trail; defined with the plants
 
 local function sendState(player: Player)
 	local data = DataService.get(player)
@@ -204,6 +208,7 @@ local function sendState(player: Player)
 		return
 	end
 	checkGuide(player, data)
+	placeDeepFind(player, data)
 	BadgeKeeper.check(player, data)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -665,6 +670,22 @@ local function spawnPlant(tierIndex: number, position: Vector3, zone: number, ow
 end
 
 -- one plant grows somewhere in a ring. `luck`: of the player whose picking made room for it, before the ring's own
+-- the Legendary plant at the end of the first trail: it stands there for its player for as long as they need it
+function placeDeepFind(player: Player, data)
+	local step = GameData.GUIDE[data.guide]
+	if not step or step.id ~= "deep" or data.deepFind or (deepFinds[player] and deepFinds[player].Parent) then
+		return
+	end
+	local list = MapData.toDeep
+	local spot = findSpot(Vector3.new(list[#list - 2], list[#list - 1], list[#list]), 9, 30)
+	if spot then
+		local model = spawnPlant(GameData.DEEP_FIND_TIER, spot, 3, player.UserId)
+		model:SetAttribute("Gift", "deep")
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the marker points at it from the camp
+		deepFinds[player] = model
+	end
+end
+
 local function regrow(zone: number, luck: number)
 	local ring, after = GameData.ZONES[zone], GameData.ZONES[zone + 1]
 	local spot = findSpot(HUB, math.max(ring.from, 45), if after then after.from else 2900)
@@ -681,7 +702,8 @@ end
 -- A plant goes into the bag: the Index, the best-find record, the find moment and the server feed.
 -- `counts`: it was picked in the jungle. What the game hands out goes in the bag and the Index, but it is no find:
 -- it sets no record, lights no glow and is not told to the server.
-local function collect(player: Player, data, plant, variantIndex: number?, counts: boolean)
+-- `gift`: the two plants every new player is led to. They were bound to get them, so no record and no news; but it is a big moment.
+local function collect(player: Player, data, plant, variantIndex: number?, counts: boolean, gift: boolean?)
 	table.insert(data.bag, { p = plant.id, v = variantIndex })
 	if counts then
 		data.gathers += 1
@@ -696,7 +718,7 @@ local function collect(player: Player, data, plant, variantIndex: number?, count
 		data.foundVariants[plant.id][variantId] = true
 	end
 	local oneIn = GameData.oneIn(plant.id, variantIndex)
-	if counts then
+	if counts and not gift then
 		noteBest(player, data, plant.id, variantIndex, oneIn)
 	end
 	if newSpecies then
@@ -722,9 +744,9 @@ local function collect(player: Player, data, plant, variantIndex: number?, count
 		end
 	end
 
-	local find = { kind = "find", plant = plant.id, variant = variantIndex, oneIn = oneIn, newSpecies = newSpecies, newVariant = newVariant }
+	local find = { kind = "find", plant = plant.id, variant = variantIndex, oneIn = oneIn, newSpecies = newSpecies, newVariant = newVariant, big = gift }
 	NotifyRemote:FireClient(player, find)
-	if counts and oneIn >= 100 then
+	if counts and not gift and oneIn >= 100 then
 		-- the whole server hears about a big find
 		for _, other in Players:GetPlayers() do
 			if other ~= player then
@@ -775,7 +797,11 @@ function gather(player: Player, model: Model)
 		end
 	end
 
-	collect(player, data, plant, variantIndex, true)
+	local gift = model:GetAttribute("Gift")
+	if gift == "deep" then
+		data.deepFind = true
+	end
+	collect(player, data, plant, variantIndex, true, gift ~= nil)
 
 	local fromEvent = model:GetAttribute("Event") ~= nil
 	model:Destroy()
@@ -784,11 +810,11 @@ function gather(player: Player, model: Model)
 		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]) / (currentEvent and currentEvent.regrow or 1), regrow, zone, luck)
 	end
 	if isFirstEver then
-		-- inside the first minute: a Rare, close to the camp, for this player only
+		-- inside the first minute: an Epic, close to the camp, for this player only
 		local plot = plotOf[player]
 		local spot = plot and findSpot(plotCenter(plot), 40, 58)
 		if spot then
-			spawnPlant(2, spot, 1, player.UserId)
+			spawnPlant(GameData.FIRST_FIND_TIER, spot, 1, player.UserId):SetAttribute("Gift", "first")
 		end
 	end
 	sendState(player)
@@ -983,16 +1009,28 @@ function actions.SeenIndex(_player, data)
 	data.indexSeen = true
 end
 
+function actions.IntroDone(player, data, skipped)
+	if not data.introSeen then
+		data.introSeen = true
+		Track.step(player, 2, "opening")
+		if skipped == true then
+			Track.event(player, "OpeningSkipped")
+		end
+	end
+end
+
 function actions.GoHome(player, data)
+	local step = GameData.GUIDE[data.guide]
+	local free = step ~= nil and step.id == "home"
 	local wait = (homeAt[player] or 0) - os.clock()
-	if wait > 0 then
+	if wait > 0 and not free then
 		return
 	end
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 or not plotOf[player] then
 		return
 	end
-	homeAt[player] = os.clock() + (if data.passes.travel then GameData.HOME_COOLDOWN_PASS else GameData.HOME_COOLDOWN)
+	homeAt[player] = if free then 0 else os.clock() + (if data.passes.travel then GameData.HOME_COOLDOWN_PASS else GameData.HOME_COOLDOWN)
 	moveToCamp(player)
 end
 
@@ -1598,6 +1636,11 @@ local function onPlayerAdded(player: Player)
 		DataService.release(player)
 		return
 	end
+	-- the loading screen waits for this: a first-time player gets the opening
+	player:SetAttribute("Newcomer", data.gathers == 0 and not data.introSeen)
+	if data.gathers == 0 then
+		Track.step(player, 1, "joined")
+	end
 	showTitle(player)
 	giveWeapons(player) -- the character may have arrived before the save did
 	if not takePlot(player) then
@@ -1634,6 +1677,7 @@ Players.PlayerRemoving:Connect(function(player)
 		end
 	end
 	lastAction[player] = nil
+	deepFinds[player] = nil
 	carrying[player] = nil
 	homeAt[player] = nil
 	lastHurtBy[player] = nil

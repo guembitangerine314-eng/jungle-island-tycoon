@@ -161,6 +161,18 @@ set({ passes = { double = true, vip = true } })
 task.wait(5.2)
 check("and x2.4 with Double Income and VIP", near(player:GetAttribute("Income"), all * 4 * 2.4, 2), player:GetAttribute("Income"))
 set({ passes = {}, rushLeft = 0 })
+local bundle = 0
+for _, key in GameData.storeByKey.all.includes do
+	bundle += GameData.storeByKey[key].plan
+end
+check("the All-Access Pass costs about half of its six passes", GameData.storeByKey.all.plan < bundle * 0.55, GameData.storeByKey.all.plan .. " of " .. bundle)
+act("Buy", "all") -- in Studio nothing is charged
+local has = 0
+for _, key in GameData.storeByKey.all.includes do
+	has += if peek("passes")[key] then 1 else 0
+end
+check("and it gives all six", has == 6, has)
+set({ passes = {}, rushLeft = 0 })
 
 -- the switches
 set({ musicOff = false, sfxOff = false, lowGfx = false })

@@ -185,6 +185,7 @@ for name, b in { Index = indexButton, Rewards = dailyButton, Supplies = supplies
 	b.button.Name = name
 end
 local homeReadyAt = 0
+local giftDue = nil
 
 -- health and bag, above the tool bar
 local bagPlate = paper({ Size = UDim2.fromOffset(420, 62), Position = UDim2.new(0.5, 0, 1, -84), AnchorPoint = Vector2.new(0.5, 1) }, root)
@@ -285,7 +286,7 @@ local function playFind(info)
 	local shine = if variant then variant.color else tier.color
 	local name = (if variant then variant.name .. " " else "") .. plant.name
 	local isNew = info.newSpecies or info.newVariant
-	local level = if info.oneIn >= 100000 then 3 elseif info.oneIn >= 1000 then 2 elseif info.oneIn >= 25 then 1 else 0
+	local level = if info.big then 2 elseif info.oneIn >= 100000 then 3 elseif info.oneIn >= 1000 then 2 elseif info.oneIn >= 25 then 1 else 0
 
 	if level == 0 then
 		toast("+1 " .. name .. '  <font color="' .. hex(onPaper(tier.color)) .. '">' .. tier.name .. "</font>" .. (if isNew then '  <font color="' .. hex(STAMP) .. '">New</font>' else ""), nil, 2.4)
@@ -466,7 +467,7 @@ local REVEAL = {
 	{ button = indexButton, step = "luck" },
 	{ button = dailyButton, step = "beds" },
 	{ button = campsButton, step = "speed" },
-	{ button = homeButton, step = "deep" },
+	{ button = homeButton, step = "home" },
 	{ button = storeButton, step = "deep" },
 	{ button = suppliesButton, step = "crate" },
 }
@@ -493,20 +494,54 @@ local function reveal(s)
 			arrangeButtons(revealed)
 		end
 	end
+	-- health and bag mean nothing before the first plant is in the ground
+	bagPlate.Visible = s.guide >= 3 or s.playSeconds >= 300 or s.rebirth > 0
+	newcomer = s.guide <= GameData.GUIDE_FIRST and s.rebirth == 0
 	revealed = true
 end
 -- the button the guide is talking about glows
-local HINTS = { luck = buttons.BuyLuck, speed = buttons.BuySpeed, rebirth = buttons.Rebirth, crate = suppliesButton }
+local HINTS = { luck = buttons.BuyLuck, speed = buttons.BuySpeed, rebirth = buttons.Rebirth, crate = suppliesButton, home = homeButton }
+-- and an arrow beside it that will not keep still, for the first steps
+local arrow = make("Frame", { Name = "Arrow", Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 30, Visible = false }, root)
+for _, back in { true, false } do
+	for _, side in { -1, 1 } do
+		-- two bars meeting in a point on the left
+		local b = make("Frame", { Size = UDim2.fromOffset(if back then 36 else 28, if back then 18 else 10), Position = UDim2.fromOffset(15, 17 + side * 8), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * 42, BackgroundColor3 = if back then LEATHER_DARK else BRASS, BorderSizePixel = 0, ZIndex = if back then 30 else 31 }, arrow)
+		corner(b, 9)
+	end
+end
+local hinted = nil
 local glow = stroke(buttons.BuyLuck.holder, BRASS, 0)
 glow.Parent = nil
 Ui.hint.Event:Connect(function(id: string)
-	local b = HINTS[id]
-	glow.Parent = if b then b.holder else nil
+	hinted = HINTS[id]
+	glow.Parent = if hinted then hinted.holder else nil
+end)
+local pointAt = nil -- "Plant best" gets the arrow too while the player is new; set below
+local newcomer = false
+local arrowScale = nil
+Ui.onLayout(function(m)
+	arrowScale = m.scale
 end)
 task.spawn(function()
 	while true do
-		glow.Thickness = 2.5 + 2 * math.sin(os.clock() * 5)
-		task.wait(1 / 20)
+		local t = os.clock()
+		glow.Thickness = 2.5 + 2 * math.sin(t * 5)
+		local own = pointAt and pointAt()
+		local at: GuiObject? = own or (hinted and hinted.holder)
+		arrow.Visible = newcomer and at ~= nil and at.Visible and next(Ui.open) == nil
+		if arrow.Visible and at then
+			local p, s = (at.AbsolutePosition - root.AbsolutePosition) / arrowScale, at.AbsoluteSize / arrowScale
+			local hop = 7 + 7 * math.sin(t * 7)
+			if own then
+				arrow.Rotation, arrow.Position = -90, UDim2.fromOffset(p.X + s.X / 2, p.Y - 24 - hop)
+			elseif p.X + s.X / 2 < root.AbsoluteSize.X / arrowScale / 2 then
+				arrow.Rotation, arrow.Position = 0, UDim2.fromOffset(p.X + s.X + 26 + hop, p.Y + s.Y / 2)
+			else
+				arrow.Rotation, arrow.Position = 180, UDim2.fromOffset(p.X - 26 - hop, p.Y + s.Y / 2)
+			end
+		end
+		task.wait(1 / 30)
 	end
 end)
 
@@ -1009,12 +1044,27 @@ StateRemote.OnClientEvent:Connect(function(state)
 	if book.Visible then
 		refreshIndex(state)
 	end
+	-- the first gift comes two minutes in: say so once
+	local gift = state.gifts[1]
+	if giftDue == nil then
+		giftDue = not gift.taken and gift.wait > 0
+	elseif giftDue and gift.wait <= 0 then
+		giftDue = false
+		if not gift.taken then
+			toast("Your first gift is ready. Open Rewards.", "good", 5)
+			Ui.sound:Fire("step")
+		end
+	end
 	local waiting = state.daily.canClaim
 	for _, gift in state.gifts do
 		waiting = waiting or (not gift.taken and gift.wait <= 0)
 	end
 	dailyDot.Visible = waiting
 end)
+
+pointAt = function(): GuiObject?
+	return if campBar.Visible and campButtons.PlantBest.holder.Visible and (lastState and lastState.guide <= 8) then campButtons.PlantBest.holder else nil
+end
 
 -- the wait on Return to Camp, counted down here between server messages
 task.spawn(function()

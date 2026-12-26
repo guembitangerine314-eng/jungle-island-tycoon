@@ -407,20 +407,24 @@ GameData.OFFLINE_RATE_PASS = 1 / 2
 GameData.HOME_COOLDOWN_PASS = 60
 GameData.PEN_BUY_MAX = 5
 GameData.STARTER = { pen = 1, rushes = 3 }
+-- The main offer is "all": six passes for the price of two. The passes one by one are priced as single things, so that it is plainly
+-- the better buy. The Store adds up the real prices itself and says so only while it is true for that player.
 GameData.STORE = {
+	{ key = "all", kind = "pass", id = 0, plan = 599, name = "All-Access Pass", includes = { "double", "vip", "auto", "offline", "travel", "gilded" },
+		text = "Six passes in one, yours for good." },
 	{ key = "starter", kind = "pass", id = 0, plan = 49, name = "Starter Pack",
 		text = "1 more pen slot, 3 Coin Rushes and an expedition banner for your camp. One per player." },
 	{ key = "double", kind = "pass", id = 0, plan = 299, name = "Double Income",
 		text = "Your camp earns x2 for good, online and offline." },
-	{ key = "vip", kind = "pass", id = 0, plan = 249, name = "VIP",
+	{ key = "vip", kind = "pass", id = 0, plan = 299, name = "VIP",
 		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head and in chat." },
-	{ key = "auto", kind = "pass", id = 0, plan = 149, name = "Auto Gather",
+	{ key = "auto", kind = "pass", id = 0, plan = 199, name = "Auto Gather",
 		text = "Picks every plant within 12 studs of you as you walk. Turn it on and off here." },
 	{ key = "offline", kind = "pass", id = 0, plan = 199, name = "Night Shift",
 		text = "While you are away your camp earns 1/2 instead of 1/3, for up to 24 hours instead of 12." },
-	{ key = "travel", kind = "pass", id = 0, plan = 79, name = "Fast Travel",
+	{ key = "travel", kind = "pass", id = 0, plan = 99, name = "Fast Travel",
 		text = "To Camp works every 1 minute instead of every 6." },
-	{ key = "gilded", kind = "pass", id = 0, plan = 149, name = "Gilded Camp",
+	{ key = "gilded", kind = "pass", id = 0, plan = 199, name = "Gilded Camp",
 		text = "Gold rails, a marble deck and lanterns. Looks only. Turn it on and off here." },
 	-- products can be bought again and again. `more` is the bigger pack of the same thing, about a quarter cheaper; it shares the card.
 	{ key = "rush", kind = "product", id = 0, plan = 49, name = "Coin Rushes", label = "3 rushes", rushes = 3, more = "rush12",
@@ -486,11 +490,19 @@ end
 GameData.GUIDE = {
 	{ id = "pick", coins = 50, done = function(d) return d.gathers >= 1 end },
 	{ id = "plant", coins = 100, done = function(d) return next(d.beds) ~= nil or d.gathers >= 4 end },
-	{ id = "rare", coins = 150, done = function(d) return d.gathers >= 2 end },
+	{ id = "rare", coins = 250, done = function(d) return d.gathers >= 2 end }, -- an Epic plant comes up beside the camp. With these coins Luck can be bought at once
 	{ id = "luck", coins = 150, done = function(d) return d.luck >= 1 or d.rebirth >= 1 end },
 	{ id = "beds", coins = 300, done = function(d) return GameData.countOf(d.beds) >= 4 or d.rebirth >= 1 end },
 	{ id = "speed", coins = 300, done = function(d) return d.speed >= 1 end },
-	{ id = "deep", coins = 600, done = function(d) return d.visited.deep == true or d.visited.lost == true end },
+	{ id = "deep", coins = 600, done = function(d) return d.deepFind or d.rebirth >= 1 end }, -- a Legendary plant of their own waits at the end of the trail
+	{ id = "home", coins = 900, done = function(d) -- "To Camp" is free this once
+		for _, item in d.beds do
+			if GameData.plantById[item.p] and GameData.plantById[item.p].tier >= 4 then
+				return true
+			end
+		end
+		return d.rebirth >= 1
+	end },
 	{ id = "crate", coins = 800, done = function(d) return d.cratesOpened >= 1 end },
 	{ id = "animal", coins = 1500, done = function(d) return next(d.pen) ~= nil end },
 	{ id = "rebirth", rushes = 1, done = function(d) return d.rebirth >= 1 end },
@@ -499,7 +511,9 @@ GameData.GUIDE = {
 	{ id = "lost", rushes = 1, done = function(d) return d.visited.lost == true end },
 	{ id = "species", rushes = 1, done = function(d) return GameData.foundCount(d.found) >= 10 end },
 }
-GameData.GUIDE_FIRST = 10 -- the steps up to the first Rebirth; the rest are shown as goals
+GameData.FIRST_FIND_TIER = 3 -- the plant that comes up beside a new camp
+GameData.DEEP_FIND_TIER = 4 -- and the one at the end of the first trail
+GameData.GUIDE_FIRST = 11 -- the steps up to the first Rebirth; the rest are shown as goals
 
 ----------------------------------------------------------------------------------------------------
 -- the glow of a player's rarest find, worn for everyone to see: stronger at each of these odds

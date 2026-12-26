@@ -89,8 +89,9 @@ local function run(opt)
 	-- the guided first minute
 	pass(15) pick(1, 1, GD.variantIndex.gilded) coins += 50
 	pass(8) home() coins += 100
-	pass(12) pick(1, 2) coins += 150 pass(8) home() coins += 150
-	local bonus = 2500 + 1200 -- the rest of the guide's coins, spread over the first trips
+	pass(12) pick(1, 3) coins += 250 pass(8) home() coins += 150
+	pass(55) pick(3, 4) coins += 600 pass(8) home() coins += 900 -- the Legendary at the end of the first trail
+	local bonus = 2500 -- the rest of the guide's coins, spread over the first trips
 	while t < HOURS * 3600 do
 		spend()
 		local sword = GD.bestWeapon(owned)

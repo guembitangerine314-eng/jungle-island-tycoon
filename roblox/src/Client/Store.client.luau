@@ -150,11 +150,13 @@ headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins
 -- what is bought once and kept, then what runs for a while or can be bought again
 local SECTIONS = { { title = "Yours for good", items = {} }, { title = "Boosts and more", items = {} } }
 for _, item in GameData.STORE do
-	if not item.of then
+	if not item.of and not item.includes then
 		table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
 	end
 end
-local LIST_HEIGHT = 80
+local MAIN = GameData.storeByKey.all
+local MAIN_HEIGHT = 204
+local LIST_HEIGHT = 80 + MAIN_HEIGHT + 14
 -- where each card goes: the Starter Pack has a row to itself, the rest stand in pairs
 for _, section in SECTIONS do
 	section.y = LIST_HEIGHT
@@ -248,6 +250,32 @@ local function buildCard(item, x: number, y: number, width: number)
 		text.Size = UDim2.fromOffset(300, 60)
 		starterExtras(card)
 	end
+end
+-- the main offer: across the whole width, on top, with everything it holds laid out
+local mainSum, mainRibbon
+do
+	local card = make("Frame", { Name = MAIN.key, Size = UDim2.fromOffset(861, MAIN_HEIGHT), Position = UDim2.fromOffset(18, 80), BackgroundColor3 = rgb(255, 238, 186), BorderSizePixel = 0 }, list)
+	corner(card, 12)
+	stroke(card, Ui.BRASS, 4)
+	label({ Size = UDim2.fromOffset(330, 36), Position = UDim2.fromOffset(20, 12), Font = Ui.TITLE_FONT, TextSize = 31, Text = MAIN.name }, card)
+	label({ Size = UDim2.fromOffset(400, 22), Position = UDim2.fromOffset(21, 48), FontFace = Ui.BODY_HEAVY, TextSize = 17, Text = MAIN.text }, card)
+	mainRibbon = make("Frame", { Name = "Ribbon", Size = UDim2.fromOffset(118, 30), Position = UDim2.fromOffset(300, 15), BackgroundColor3 = Ui.STAMP, BorderSizePixel = 0, Visible = false }, card)
+	corner(mainRibbon, 8)
+	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = WHITE, Text = "Best value", TextXAlignment = CENTRE }, mainRibbon)
+	local short = { double = "Income x2", vip = "VIP", auto = "Auto Gather", offline = "Night Shift", travel = "Fast Travel", gilded = "Gilded Camp" }
+	for i, key in MAIN.includes do
+		local small = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(20 + (i - 1) * 96, 82), BackgroundTransparency = 1 }, card)
+		picture(small, key, UDim2.new())
+		label({ Size = UDim2.fromOffset(96, 20), Position = UDim2.fromOffset(-6, 91), FontFace = Ui.BODY_HEAVY, TextSize = 14, Text = short[key], TextXAlignment = CENTRE }, small)
+	end
+	mainSum = label({ Size = UDim2.fromOffset(236, 60), Position = UDim2.fromOffset(608, 48), TextSize = 16, TextWrapped = true, Text = "", TextXAlignment = CENTRE }, card)
+	local buy = chunky(card, UDim2.fromOffset(236, 66), UDim2.fromOffset(608, 118), Ui.LEAF, Ui.LEAF_LIP)
+	buy.button.Name = "Buy"
+	local text = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 27, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, buy.button)
+	buy.button.MouseButton1Click:Connect(function()
+		ActionRemote:FireServer("Buy", MAIN.key)
+	end)
+	cards[MAIN.key] = { card = card, note = label({ Visible = false, Text = "" }, card), buy = buy, word = text }
 end
 for _, section in SECTIONS do
 	label({ Size = UDim2.fromOffset(400, 30), Position = UDim2.fromOffset(20, section.y), Font = Ui.TITLE_FONT, TextSize = 22, Text = section.title }, list)
@@ -375,10 +403,40 @@ local function mmss(seconds: number): string
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
+-- The six passes one by one against all of them together, in the prices this player really pays. Never a claim that is not true for them:
+-- what they own already is left out of the sum.
+local function compareMain()
+	local sum, left, known = 0, 0, true
+	for _, key in MAIN.includes do
+		if not state.passes[key] then
+			left += 1
+			local p = prices[key] or (RunService:IsStudio() and GameData.storeByKey[key].plan) or nil
+			if p then
+				sum += p
+			else
+				known = false
+			end
+		end
+	end
+	local price = prices[MAIN.key] or (RunService:IsStudio() and MAIN.plan) or nil
+	mainRibbon.Visible = false
+	if state.passes[MAIN.key] or left == 0 then
+		mainSum.Text = "You have all six. Thank you!"
+	elseif not known or not price then
+		mainSum.Text = ""
+	elseif sum > price then
+		mainRibbon.Visible = true
+		mainSum.Text = (if left == #MAIN.includes then "One by one: " else "The " .. left .. " you do not have: ") .. "<b>" .. GameData.commas(sum) .. "</b> Robux\nTogether: <b>" .. GameData.commas(price) .. "</b> Robux"
+	else
+		mainSum.Text = "You own most of these. The rest costs <b>" .. GameData.commas(sum) .. "</b> Robux one by one, which is less."
+	end
+end
+
 function refresh()
 	if not state then
 		return
 	end
+	compareMain()
 	rushText.Text = "<b>Coin Rush</b>: your camp earns x" .. GameData.RUSH_MULT .. " for " .. GameData.RUSH_SECONDS / 60 .. " minutes. You have <b>" .. state.rushes .. "</b>." .. (if state.rushLeft > 0 then " Running now, " .. mmss(state.rushLeft) .. " left." else "")
 	useRush.button.BackgroundColor3 = if state.rushes > 0 then Ui.LEAF else Ui.IDLE
 	useRush.holder.BackgroundColor3 = if state.rushes > 0 then Ui.LEAF_LIP else Ui.IDLE_LIP
@@ -388,6 +446,12 @@ function refresh()
 			continue
 		end
 		local owned = item.kind == "pass" and state.passes[item.key] == true
+		if item.includes and not owned then
+			owned = true
+			for _, key in item.includes do
+				owned = owned and state.passes[key] == true
+			end
+		end
 		local full = item.key == "pen" and state.penBought >= GameData.PEN_BUY_MAX
 		local blocked = item.random and state.restricted
 		local price = priceText(item)
