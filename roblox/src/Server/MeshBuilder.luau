@@ -1,20 +1,22 @@
--- Run in Edit mode. Reads the art made in roblox/art (a pack: one JSON line, one line of base64 zstd) and returns
--- { [name] = MeshPart }, each standing where it was modelled: its centre is kept in the attribute "Centre".
+-- The art of the game comes out of roblox/art as one pack. Uploaded, it is simply a folder of MeshParts in ReplicatedStorage.Meshes.
+-- Until then the server makes that folder itself when it starts, from the pack in ServerStorage.MeshPack.
 local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Import = {}
+local Builder = {}
 
-function Import.read(text: string)
+-- a pack is text: one line of JSON (the list), one line of base64 (the shapes, zstd)
+function Builder.read(text: string)
 	local cut = assert(text:find("\n"), "not a pack")
 	local head = HttpService:JSONDecode(text:sub(1, cut - 1))
 	local zipped = EncodingService:Base64Decode(buffer.fromstring((text:sub(cut + 1):gsub("%s", ""))))
 	return head, EncodingService:DecompressBuffer(zipped, Enum.CompressionAlgorithm.Zstd)
 end
 
--- one shape out of the pack as an EditableMesh, centred on the origin
-function Import.mesh(raw: buffer, at: number)
+-- one shape as an EditableMesh, its middle on the origin
+function Builder.mesh(raw: buffer, at: number)
 	local nv, nt = buffer.readu16(raw, at), buffer.readu16(raw, at + 2)
 	local size = Vector3.new(buffer.readf32(raw, at + 16), buffer.readf32(raw, at + 20), buffer.readf32(raw, at + 24))
 	local p, n, c = at + 28, at + 28 + nv * 6, at + 28 + nv * 9
@@ -40,34 +42,65 @@ function Import.mesh(raw: buffer, at: number)
 	return mesh
 end
 
-function Import.part(content: Content, entry): MeshPart
-	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
+function Builder.part(content: Content, entry): MeshPart
+	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = if entry.h then Enum.CollisionFidelity.Hull else Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
 	part.Name = entry.n
 	part.Size = Vector3.new(entry.s[1], entry.s[2], entry.s[3])
-	part.Material = Enum.Material.SmoothPlastic
+	part.Material = Enum.Material[entry.m or "Plaster"]
 	part.Color = Color3.new(1, 1, 1)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	part.CastShadow = entry.t > 60
 	part:SetAttribute("Centre", Vector3.new(entry.c[1], entry.c[2], entry.c[3]))
+	if entry.h then
+		part:SetAttribute("Solid", true)
+	end
 	return part
 end
 
--- every shape of the pack as a part that lives only as long as this Studio session (for looking at before the art is uploaded)
-function Import.preview(text: string, only: { [string]: boolean }?)
-	local head, raw = Import.read(text)
-	local parts = {}
+-- the shapes as parts that live as long as this server
+function Builder.temporary(text: string, parent: Instance)
+	local head, raw = Builder.read(text)
+	parent:SetAttribute("Count", #head.list)
 	for i, entry in head.list do
-		if not only or only[entry.n] then
-			parts[entry.n] = Import.part(Content.fromObject(Import.mesh(raw, entry.o)), entry)
+		local mesh = Builder.mesh(raw, entry.o)
+		local result, content = AssetService:CreateDataModelContentAsync(Content.fromObject(mesh))
+		if result == Enum.CreateContentResult.Success then
+			Builder.part(content, entry).Parent = parent
+			mesh:Destroy()
+		else
+			warn("shape " .. entry.n .. " not made: " .. tostring(result))
 		end
-		if i % 10 == 0 then
+		if i % 12 == 0 then
 			task.wait()
 		end
 	end
-	return parts
+	return #head.list
 end
 
-return Import
+-- called once when the server starts
+function Builder.start()
+	local folder = ReplicatedStorage:FindFirstChild("Meshes")
+	if folder and #folder:GetChildren() >= (folder:GetAttribute("Count") or math.huge) then
+		return -- the uploaded art is in the place
+	end
+	local pack = game:GetService("ServerStorage"):FindFirstChild("MeshPack")
+	assert(pack, "no art: neither ReplicatedStorage.Meshes nor ServerStorage.MeshPack")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Meshes"
+		folder.Parent = ReplicatedStorage
+	end
+	folder:ClearAllChildren()
+	local pieces = {}
+	for i = 1, #pack:GetChildren() do
+		table.insert(pieces, require(pack:FindFirstChild("Pack" .. i)))
+	end
+	local began = os.clock()
+	local count = Builder.temporary(table.concat(pieces), folder)
+	print(("[art] %d shapes made on the server in %.1f s; upload them before release"):format(count, os.clock() - began))
+end
+
+return Builder

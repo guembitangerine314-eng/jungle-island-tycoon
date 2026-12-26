@@ -718,14 +718,15 @@ end
 
 -- trees an axe can fell: health and what the wood sells for (times the axe's yield and the camp's income bonus)
 GameData.TREES = {
-	CanopyTree = { hp = 60, coins = 14 },
-	EmergentTree = { hp = 150, coins = 40 },
-	UnderstoryTree = { hp = 28, coins = 6 },
-	Palm = { hp = 36, coins = 9 },
-	Bamboo = { hp = 28, coins = 7 },
-	Acacia = { hp = 44, coins = 11 },
-	Mangrove = { hp = 40, coins = 10 },
-	Pine = { hp = 44, coins = 11 },
+	-- radius: of the trunk at chest height, before the tree's own scale
+	CanopyTree = { hp = 60, coins = 14, radius = 1.7 },
+	EmergentTree = { hp = 150, coins = 40, radius = 3.4 },
+	UnderstoryTree = { hp = 28, coins = 6, radius = 0.8 },
+	Palm = { hp = 36, coins = 9, radius = 0.9 },
+	Bamboo = { hp = 28, coins = 7, radius = 1.9 },
+	Acacia = { hp = 44, coins = 11, radius = 1.1 },
+	Mangrove = { hp = 40, coins = 10, radius = 2.4 },
+	Pine = { hp = 44, coins = 11, radius = 0.9 },
 }
 GameData.TREE_REGROW_SECONDS = { 70, 130 }
 

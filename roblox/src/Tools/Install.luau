@@ -19,12 +19,13 @@ local places = {
 local report = {}
 for _, item in {
 	{ "Shared", "GameData" }, { "Shared", "Odds" }, { "Shared", "PlantModels" }, { "Shared", "AnimalModels" }, { "Shared", "WeaponModels" }, { "Shared", "UiKit" }, { "Shared", "MapData" }, { "Shared", "SoundBank" },
+	{ "Shared", "ForestData" }, { "Shared", "Forest" }, { "Shared", "MeshKit" }, { "Shared", "Quality" }, { "Server", "MeshBuilder" },
 	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "BoardService" }, { "Server", "StoreService" }, { "Server", "DropService" }, { "Server", "FriendService" }, { "Server", "RewardService" },
 	{ "Server", "OwnerService" }, { "Server", "Track" }, { "Server", "GameServer", "server", "Script" },
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
 	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" }, { "Client", "Store", "client", "LocalScript" },
 	{ "Client", "Rewards", "client", "LocalScript" }, { "Client", "Guide", "client", "LocalScript" }, { "Client", "Owner", "client", "LocalScript" }, { "Client", "Map", "client", "LocalScript" }, { "Client", "Runner", "client", "LocalScript" },
-	{ "Client", "Auras", "client", "LocalScript" }, { "Client", "Sounds", "client", "LocalScript" }, { "Client", "ChatTag", "client", "LocalScript" },
+	{ "Client", "Auras", "client", "LocalScript" }, { "Client", "Sounds", "client", "LocalScript" }, { "Client", "ChatTag", "client", "LocalScript" }, { "Client", "Forest", "client", "LocalScript" },
 } do
 	local where, name, suffix, class = item[1], item[2], item[3], item[4] or "ModuleScript"
 	local source = HttpService:GetAsync(root .. "src/" .. where .. "/" .. name .. (if suffix then "." .. suffix else "") .. ".luau")
@@ -37,6 +38,26 @@ for _, item in {
 	target.Source = source
 	table.insert(report, name .. " " .. #source)
 	task.wait()
+end
+-- the art pack, cut into pieces a script can hold; not needed once the art has been uploaded (Tools/UploadArt)
+local storage = game:GetService("ServerStorage")
+local pack = storage:FindFirstChild("MeshPack")
+if pack then
+	pack:Destroy()
+end
+local meshes = game:GetService("ReplicatedStorage"):FindFirstChild("Meshes")
+local text = HttpService:GetAsync(root .. "art/pack.txt")
+if not meshes or meshes:GetAttribute("Pack") ~= #text then
+	pack = Instance.new("Folder")
+	pack.Name = "MeshPack"
+	for i = 1, math.ceil(#text / 180000) do
+		local piece = Instance.new("ModuleScript")
+		piece.Name = "Pack" .. i
+		piece.Source = "return [==[" .. (if text:sub((i - 1) * 180000 + 1, (i - 1) * 180000 + 1) == "\n" then "\n" else "") .. text:sub((i - 1) * 180000 + 1, i * 180000) .. "]==]"
+		piece.Parent = pack
+	end
+	pack.Parent = storage
+	table.insert(report, "art pack " .. #text)
 end
 game:GetService("Players").RespawnTime = 3
 game:GetService("StarterGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor -- phones: sideways only

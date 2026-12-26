@@ -383,30 +383,6 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- hits you land, and the swing itself
 ----------------------------------------------------------------------------------------------------
-local function fell(info)
-	local tree = info.tree
-	if typeof(tree) ~= "Instance" or not tree:IsA("Model") or not tree.Parent then
-		return -- too far away to be on this device
-	end
-	local start = tree:GetPivot()
-	local away = (start.Position - info.from) * Vector3.new(1, 0, 1)
-	away = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
-	local axis = Vector3.yAxis:Cross(away) -- tips away from the axe
-	local began = os.clock()
-	local c
-	c = RunService.Heartbeat:Connect(function()
-		local k = math.min(1, (os.clock() - began) / 1.15)
-		if not tree.Parent then
-			c:Disconnect()
-			return
-		end
-		tree:PivotTo(CFrame.new(start.Position) * CFrame.fromAxisAngle(axis, math.rad(88) * k * k) * start.Rotation)
-		if k >= 1 then
-			c:Disconnect()
-		end
-	end)
-end
-
 -- "Click!" over the float, with a bar that runs out
 local function showBite(info)
 	local anchor = Instance.new("Attachment")
@@ -456,15 +432,11 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		showBite(info)
 		return
 	end
-	if info.kind == "felled" then
-		fell(info)
-	end
 	if info.kind ~= "hit" and not (info.kind == "felled" and info.by == player.UserId) then
 		return
 	end
 	if info.kind == "felled" then
-		local tree = info.tree
-		info = { at = (if typeof(tree) == "Instance" and tree:IsA("Model") then tree:GetPivot().Position else info.from) + Vector3.new(0, 7, 0), text = "+" .. GameData.commas(info.coins) .. " coins" }
+		info = { at = info.at + Vector3.new(0, 7, 0), text = "+" .. GameData.commas(info.coins) .. " coins" }
 	end
 	local anchor = Instance.new("Attachment")
 	anchor.WorldPosition = info.at + Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1)

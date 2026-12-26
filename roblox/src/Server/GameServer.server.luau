@@ -36,6 +36,7 @@ local StateRemote = remote("State") -- server -> one client: their numbers
 local NotifyRemote = remote("Notify") -- server -> client(s): things to show
 local ActionRemote = remote("Action") -- client -> server: a button was pressed
 remotes.Parent = ReplicatedStorage
+require(script.Parent:WaitForChild("MeshBuilder")).start() -- the art, before anything is built from it
 
 local world = workspace:WaitForChild("World")
 local HUB: Vector3 = world:GetAttribute("Hub") or Vector3.zero
@@ -1452,7 +1453,7 @@ FishingService.start(HUB, {
 	end,
 })
 
-TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: Instance, t, weapon, felled: boolean)
+TreeService.start(function(player: Player, tree: number, t, weapon, felled: boolean)
 	NotifyRemote:FireClient(player, { kind = "hit", at = t.pos + Vector3.new(0, 5, 0), dmg = weapon.chop, wood = true })
 	if not felled then
 		return
@@ -1466,7 +1467,7 @@ TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: In
 	data.treesFelled += 1
 	Track.coins(player, coins, "tree")
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	NotifyRemote:FireAllClients({ kind = "felled", tree = tree, from = root and root.Position or t.pos, by = player.UserId, coins = coins })
+	NotifyRemote:FireAllClients({ kind = "felled", tree = tree, at = t.pos, from = root and root.Position or t.pos, by = player.UserId, coins = coins })
 	sendState(player)
 end)
 
