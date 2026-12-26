@@ -48,12 +48,11 @@ while os.clock() - t0 < 300 do
 	elseif id == "beds" then pick(false) if st.bag + st.beds >= 4 then home() end
 	elseif id == "speed" then if st.coins >= st.speedCost then R.Action:FireServer("BuySpeed") task.wait(0.5) else pick(false) end
 	elseif id == "deep" then
-		-- round the deck, not through it
-		local at = plot.Deck.CFrame:PointToObjectSpace(root.Position)
-		if at.Z > -22 then
-			local side = if at.X < 0 then -33 else 33
-			walk(plot.Deck.CFrame * Vector3.new(side, 0, math.max(at.Z, 0)), 4) walk(plot.Deck.CFrame * Vector3.new(side, 0, -34), 4)
-		end
+		-- to the start of the trail round whatever stands in the way
+		local path = game:GetService("PathfindingService"):CreatePath({ AgentRadius = 3, AgentCanJump = true })
+		path:ComputeAsync(root.Position, Vector3.new(M.toDeep[1], M.toDeep[2] + 2, M.toDeep[3]))
+		for _, w in path:GetWaypoints() do walk(w.Position, 3) end
+		note("on the trail, path " .. path.Status.Name)
 		for i = 1, #M.toDeep, 3 do walk(Vector3.new(M.toDeep[i], 0, M.toDeep[i + 2]), 7) end note("end of the trail, health " .. math.floor(hum.Health)) pick(true) note("picked")
 	elseif id == "home" then R.Action:FireServer("GoHome") task.wait(1.5) R.Action:FireServer("PlantBest") task.wait(1)
 	else note("bot stops at " .. tostring(id)) break end

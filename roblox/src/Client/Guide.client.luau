@@ -104,7 +104,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- drawn on the screen, not in the world: nothing ever stands in front of it
 local marker = make("Frame", { Name = "Marker", Size = UDim2.fromOffset(260, 70), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false }, root)
-local markAt, markOn = nil :: BasePart?, false
+local markAt, markOn = nil :: Vector3?, false
 Ui.pic(marker, "arrow", { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0.5, 0, 1, -18), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 180, ImageColor3 = Color3.fromRGB(255, 214, 40) })
 local markerText = Ui.edge(label({ Size = UDim2.new(1, 0, 0, 24), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE }, marker), 2.5)
 
@@ -200,8 +200,8 @@ local needlePop = make("UIScale", {}, needle)
 game:GetService("RunService").RenderStepped:Connect(function()
 	local camera, goal = workspace.CurrentCamera, markAt
 	local shown, over = false, false
-	if camera and goal and markOn and goal:IsDescendantOf(workspace) and card.Visible and next(Ui.open) == nil then
-		local at = (goal :: BasePart).Position
+	if camera and goal and markOn and card.Visible and next(Ui.open) == nil then
+		local at = goal :: Vector3
 		local view = camera.ViewportSize
 		local p, inView = camera:WorldToViewportPoint(at + Vector3.new(0, 5, 0))
 		if inView then
@@ -232,6 +232,25 @@ local function trailStart(at: Vector3): Vector3?
 	end
 	return if bestAt > 26 then best else nil
 end
+-- a point of the trail some way ahead of the player: the marker leads along the path, not straight at a cliff
+local function trailAhead(at: Vector3): Vector3
+	local list, best, bestAt = MapData.toDeep, 1, 1e9
+	for i = 1, #list, 3 do
+		local d = (Vector3.new(list[i], list[i + 1], list[i + 2]) - at).Magnitude
+		if d < bestAt then
+			best, bestAt = i, d
+		end
+	end
+	local from = Vector3.new(list[best], list[best + 1], list[best + 2])
+	while best + 5 <= #list do
+		best += 3
+		local p = Vector3.new(list[best], list[best + 1], list[best + 2])
+		if (p - from).Magnitude > 70 then
+			return p
+		end
+	end
+	return Vector3.new(list[#list - 2], list[#list - 1], list[#list])
+end
 task.spawn(function()
 	while true do
 		local character = player.Character
@@ -240,7 +259,7 @@ task.spawn(function()
 		if body then
 			part, text = target(body.Position)
 		end
-		markAt = part
+		markAt = if part and body and step and step.id == "deep" and text == "Legendary" and (part.Position - body.Position).Magnitude > 100 then trailAhead(body.Position) elseif part then part.Position else nil
 		if part and body then
 			local studs = math.floor((part.Position - body.Position).Magnitude)
 			markerText.Text = text .. "  " .. studs .. " studs"
