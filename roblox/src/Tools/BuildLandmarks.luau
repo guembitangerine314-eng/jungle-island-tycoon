@@ -264,28 +264,7 @@ do
 	light.Range = 60
 	light.Brightness = 3
 	light.Parent = hot
-	local vent = Instance.new("Part")
-	vent.Name = "Vent"
-	vent.Size = Vector3.new(40, 1, 40)
-	vent.CFrame = CFrame.new(v.x, y + 8, v.z)
-	vent.Transparency = 1
-	vent.CanCollide = false
-	vent.CanQuery = false
-	finish(vent, m, 0x8a8580, Enum.Material.SmoothPlastic)
-	local smoke = Instance.new("ParticleEmitter")
-	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	smoke.Color = ColorSequence.new(Color3.fromRGB(96, 90, 88), Color3.fromRGB(170, 166, 160))
-	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 14), NumberSequenceKeypoint.new(0.5, 44), NumberSequenceKeypoint.new(1, 70) })
-	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.45), NumberSequenceKeypoint.new(0.7, 0.7), NumberSequenceKeypoint.new(1, 1) })
-	smoke.Lifetime = NumberRange.new(16, 22)
-	smoke.Rate = 2.2
-	smoke.Speed = NumberRange.new(12, 16)
-	smoke.SpreadAngle = Vector2.new(8, 8)
-	smoke.Acceleration = Vector3.new(3.5, 0, 1.2) -- the wind leans it east
-	smoke.Rotation = NumberRange.new(0, 360)
-	smoke.RotSpeed = NumberRange.new(-8, 8)
-	smoke.EmissionDirection = Enum.NormalId.Top
-	smoke.Parent = vent
+	-- the smoke, the glowing plates and the streams down the slope are drawn by Client/Scenery
 end
 
 ----------------------------------------------------------------------------------------------------

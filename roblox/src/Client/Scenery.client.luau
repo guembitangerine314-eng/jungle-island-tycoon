@@ -361,8 +361,8 @@ for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
 	slab.Anchored = true
 	slab.CanCollide, slab.CanQuery, slab.CanTouch, slab.CastShadow = false, false, false, false
 	slab.Material = M.SmoothPlastic
-	slab.Color = rgb(30, 112, 138)
-	slab.Reflectance = 0.05
+	slab.Color = rgb(40, 176, 200)
+	slab.Reflectance = 0.12
 	slab.Size = V3(2048, 1, 2048)
 	-- the two long sides also fill the corners
 	local along = if side[1] == 0 then EDGE * 2 + WIDE * 2 else EDGE * 2
@@ -372,6 +372,127 @@ for _, side in { { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } } do
 	mesh.Parent = slab
 	slab.Parent = stage
 end
+
+----------------------------------------------------------------------------------------------------
+-- the waterfall and the volcano: drawn whatever the distance, so they can be seen from the whole island
+----------------------------------------------------------------------------------------------------
+local FALL, FALL_WAY = V3(-286.9, 0, -305.9), V3(0.9112, 0, 0.4119)
+local ACROSS = V3(-FALL_WAY.Z, 0, FALL_WAY.X)
+put(stage, "cFall", CF(FALL), 1, { Transparency = 0.06 })
+put(stage, "cStrands", CF(FALL), 1, { Transparency = 0.45 })
+local foam = put(stage, "cFoam", CF(FALL), 1)
+local rainbow = put(stage, "cRainbow", CF(FALL), 1, { Transparency = 0.86 })
+local foamAt = foam.CFrame
+local running = {} -- the moving water: puffs of foam running down two bands
+do
+	local anchor = Instance.new("Part")
+	anchor.Name = "Falls"
+	anchor.Size = Vector3.one
+	anchor.CFrame = CF(FALL)
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide, anchor.CanQuery, anchor.CanTouch, anchor.CastShadow = false, false, false, false
+	anchor.Parent = stage
+	-- { along the way, height } from the lip to the lake
+	local line = { { -64, 100 }, { -36, 90 }, { -15, 72.5 }, { 3.6, 0 } }
+	local pins = {}
+	for i, p in line do
+		local at = FALL + FALL_WAY * p[1] + V3(0, p[2], 0)
+		local q = line[i + 1] or line[i - 1]
+		local ahead = (FALL_WAY * (q[1] - p[1]) + V3(0, q[2] - p[2], 0)).Unit * (if line[i + 1] then 1 else -1)
+		local pin = Instance.new("Attachment")
+		pin.Parent = anchor
+		pin.WorldCFrame = CFrame.fromMatrix(at, ahead, ACROSS:Cross(ahead), ACROSS)
+		pins[i] = pin
+	end
+	for i = 1, #pins - 1 do
+		local length = (pins[i + 1].WorldPosition - pins[i].WorldPosition).Magnitude
+		for layer = 1, 2 do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = pins[i], pins[i + 1]
+			beam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			beam.TextureMode = Enum.TextureMode.Wrap
+			beam.TextureLength = if layer == 1 then 21 else 13
+			beam.TextureSpeed = (if layer == 1 then 1.5 else 2.7) * (if i == #pins - 1 then 1 else 0.6)
+			beam.Width0 = ({ 15, 19, 24 })[i] * (if layer == 1 then 1 else 0.62)
+			beam.Width1 = ({ 19, 24, 32 })[i] * (if layer == 1 then 1 else 0.62)
+			beam.Segments = math.max(1, length // 12)
+			beam.CurveSize0, beam.CurveSize1 = 0, 0
+			beam.FaceCamera = false
+			beam.LightEmission, beam.LightInfluence = 0.5, 0.6
+			beam.Color = ColorSequence.new(rgb(244, 252, 255))
+			beam.Transparency = NumberSequence.new(if layer == 1 then 0.12 else 0.3)
+			beam.ZOffset = layer * 0.2
+			beam.Parent = anchor
+			table.insert(running, beam)
+		end
+	end
+	local spray = Instance.new("ParticleEmitter")
+	spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	spray.Color = ColorSequence.new(rgb(240, 250, 255))
+	spray.LightInfluence, spray.LightEmission = 0.6, 0.35
+	spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 17) })
+	spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	spray.Lifetime = NumberRange.new(2.2, 3.8)
+	spray.Speed = NumberRange.new(4, 10)
+	spray.SpreadAngle = Vector2.new(48, 48)
+	spray.Acceleration = V3(1.4, -0.6, 0.6)
+	spray.Rotation = NumberRange.new(0, 360)
+	spray.Rate = 20
+	local basin = anchor:Clone()
+	basin:ClearAllChildren()
+	basin.Name = "Basin"
+	basin.Size = V3(9, 1, 30)
+	basin.CFrame = CFrame.lookAt(FALL + FALL_WAY * 4 + V3(0, 1, 0), FALL + FALL_WAY * 4 + V3(0, 1, 0) + ACROSS)
+	basin.Parent = stage
+	spray.Parent = basin
+	table.insert(running, spray)
+end
+local PIT = V3(610, 0, -570)
+local lava = put(stage, "cLava", CF(PIT), 1)
+put(stage, "cLake", CF(PIT + V3(0, 215.35, 0)), 1)
+do
+	local vent = Instance.new("Part")
+	vent.Name = "Vent"
+	vent.Size = V3(40, 1, 40)
+	vent.CFrame = CF(PIT + V3(0, 223, 0))
+	vent.Transparency = 1
+	vent.Anchored = true
+	vent.CanCollide, vent.CanQuery, vent.CanTouch, vent.CastShadow = false, false, false, false
+	vent.Parent = stage
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 132, 62)), ColorSequenceKeypoint.new(0.12, rgb(120, 92, 84)), ColorSequenceKeypoint.new(1, rgb(196, 190, 186)) })
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 18), NumberSequenceKeypoint.new(0.5, 58), NumberSequenceKeypoint.new(1, 96) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.08, 0.3), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(17, 23)
+	smoke.Rate = 2.4
+	smoke.Speed = NumberRange.new(13, 18)
+	smoke.SpreadAngle = Vector2.new(8, 8)
+	smoke.Acceleration = V3(3.5, 0, 1.2) -- the wind leans it east
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-8, 8)
+	smoke.LightInfluence = 0.8
+	smoke.Parent = vent
+end
+-- the server's plain versions of both
+task.spawn(function()
+	local landmarks = world:WaitForChild("Landmarks")
+	local function clean(block: Instance)
+		local model = block.Parent
+		if not model or not block:IsA("BasePart") then
+			return
+		end
+		if model.Name == "Waterfall" and (block.Name == "Water" or block.Name == "Foam") or model.Name == "VolcanoCrater" and block.Material == M.Neon then
+			block.LocalTransparencyModifier = 1
+			block.CastShadow = false
+		end
+	end
+	landmarks.DescendantAdded:Connect(clean)
+	for _, block in landmarks:GetDescendants() do
+		clean(block)
+	end
+end)
 
 ----------------------------------------------------------------------------------------------------
 local moved, frames = {}, {}
@@ -411,6 +532,11 @@ RunService.RenderStepped:Connect(function()
 		for _, light in hubLights do
 			light[1].Enabled = dark and (HUB - eye).Magnitude < 260
 		end
+		local wet = (FALL - eye).Magnitude < 420
+		for _, r in running do
+			r.Enabled = wet
+		end
+		rainbow.Transparency = if dark or ReplicatedStorage:GetAttribute("Event") == "monsoon" then 1 else 0.86
 	end
 	if now < nextDance then
 		return
@@ -448,5 +574,11 @@ RunService.RenderStepped:Connect(function()
 			table.insert(frames, CF(HUB.X + math.cos(a) * r, y, HUB.Z + math.sin(a) * r) * CFrame.Angles(math.sin(now * 1.9 + p[2]) * 0.9, now + p[2], math.cos(now * 2.3 + p[2]) * 0.9) * CF(petalMiddle * 0.62))
 		end
 	end
+	if (FALL - eye).Magnitude < 420 then
+		table.insert(moved, foam)
+		table.insert(frames, foamAt * CF(math.sin(now * 1.3) * 0.5, math.sin(now * 2.6) * 0.28 - 0.1, math.cos(now * 1.1) * 0.5))
+	end
+	local heat = 0.9 + 0.1 * math.sin(now * 1.4)
+	lava.Color = Color3.new(1, heat, heat)
 	workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end)

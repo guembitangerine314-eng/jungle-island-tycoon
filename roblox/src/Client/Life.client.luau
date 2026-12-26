@@ -188,6 +188,27 @@ local fireflies = emitter({ Name = "Fireflies", Color = ColorSequence.new(rgb(21
 ----------------------------------------------------------------------------------------------------
 local GAP = 46
 local SHAFTS = { 0, 5, 9 } -- by quality level
+-- light falls in shafts only where there are crowns to break it
+local woods = {} -- [key of a 40-stud square] = how many tall trees stand in it
+do
+	local trees = require(Shared:WaitForChild("Forest")).load()
+	for i = 1, trees.count do
+		local kind = trees.kind[i]
+		if kind == "CanopyTree" or kind == "EmergentTree" or kind == "Bamboo" then
+			local k = (trees.x[i] // 40) * 4096 + trees.z[i] // 40
+			woods[k] = (woods[k] or 0) + 1
+		end
+	end
+end
+local function wooded(x: number, z: number): boolean
+	local n = 0
+	for dx = -20, 20, 40 do
+		for dz = -20, 20, 40 do
+			n += woods[((x + dx) // 40) * 4096 + (z + dz) // 40] or 0
+		end
+	end
+	return n >= 3
+end
 local holder = Instance.new("Part")
 holder.Name = "Shafts"
 holder.Size = Vector3.one
@@ -226,7 +247,7 @@ local function place(eye: Vector3, on: boolean)
 				if h < 520 then
 					local x, z = (cx + 0.2 + h % 7 / 10) * GAP, (cz + 0.2 + h % 11 / 18) * GAP
 					local d = math.sqrt((x - eye.X) ^ 2 + (z - eye.Z) ^ 2)
-					if d < 125 then
+					if d < 125 and wooded(x, z) then
 						table.insert(spots, { cx * 4096 + cz, d, x, z, h })
 					end
 				end

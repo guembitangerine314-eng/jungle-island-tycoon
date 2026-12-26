@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local PlantModels = require(Shared:WaitForChild("PlantModels"))
 local Odds = require(Shared:WaitForChild("Odds"))
+local Lava = require(Shared:WaitForChild("Lava"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnimalService = require(script.Parent:WaitForChild("AnimalService"))
 local TreeService = require(script.Parent:WaitForChild("TreeService"))
@@ -583,7 +584,7 @@ local function findSpot(near: Vector3, minDist: number, maxDist: number): Vector
 		if ok then
 			-- dry, walkable ground only: not water, not the crater, not a cliff face
 			local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -470, 0), rayParams)
-			if hit and not BARE[hit.Material] and hit.Position.Y > 1.5 and hit.Normal.Y > 0.78 then
+			if hit and not BARE[hit.Material] and hit.Position.Y > 1.5 and hit.Normal.Y > 0.78 and not Lava.near(x, z, 8) then
 				return hit.Position
 			end
 		end
@@ -1862,10 +1863,16 @@ task.spawn(function()
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if root and humanoid and humanoid.Health > 0 then
 				local d = root.Position - lava.Position
+				local burn = 0
 				if (d * Vector3.new(1, 0, 1)).Magnitude < lava.Size.Y / 2 and d.Y < lava.Size.X / 2 + 4.5 then
+					burn = GameData.LAVA_DAMAGE
+				elseif humanoid.FloorMaterial ~= Enum.Material.Air and Lava.near(root.Position.X, root.Position.Z, 0) then
+					burn = GameData.STREAM_DAMAGE -- one of the streams down the slope: jump over it
+				end
+				if burn > 0 then
 					lastHurtBy[player] = "lava"
-					humanoid:TakeDamage(GameData.LAVA_DAMAGE)
-					NotifyRemote:FireClient(player, { kind = "hurt", by = "lava", dmg = GameData.LAVA_DAMAGE })
+					humanoid:TakeDamage(burn)
+					NotifyRemote:FireClient(player, { kind = "hurt", by = "lava", dmg = burn })
 				end
 			end
 		end

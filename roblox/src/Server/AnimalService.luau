@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
+local Lava = require(ReplicatedStorage.Shared:WaitForChild("Lava"))
 
 local AnimalService = {}
 
@@ -62,7 +63,7 @@ local function findHome(spec, zoneIndex: number): Vector3?
 		local x, z = HUB.X + math.cos(a) * d, HUB.Z + math.sin(a) * d
 		if math.abs(x) < WORLD_HALF and math.abs(z) < WORLD_HALF then
 			local hit = groundAt(x, z)
-			if hit and hit.Position.Y > 1 and hit.Normal.Y > 0.82 then
+			if hit and hit.Position.Y > 1 and hit.Normal.Y > 0.82 and not Lava.near(x, z, 10) then
 				local name = hit.Material.Name
 				-- after 160 misses a picky animal settles for any ground
 				if (allowed and try <= 160 and allowed[name]) or ((not allowed or try > 160) and WALKABLE[name]) then
@@ -182,7 +183,7 @@ local function moveTowards(record, goal: Vector3, speed: number, brave: boolean)
 		local dir = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
 		local nextPos = record.pos + dir * step
 		local hit = groundAt(nextPos.X, nextPos.Z)
-		if hit and not inCamp(nextPos) then
+		if hit and not inCamp(nextPos) and (brave or not Lava.near(nextPos.X, nextPos.Z, 1.5)) then
 			local y = hit.Position.Y
 			local swims = y < -1.2
 			local rise = (y - record.pos.Y) / math.max(step, 0.2)

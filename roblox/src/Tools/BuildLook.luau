@@ -3,7 +3,7 @@ local Lighting = game:GetService("Lighting")
 local terrain = workspace.Terrain
 
 local colors = {
-	Grass = Color3.fromRGB(150, 178, 72), -- open grassland, bamboo floor, plateau top
+	Grass = Color3.fromRGB(126, 162, 64), -- open grassland, bamboo floor, plateau top
 	LeafyGrass = Color3.fromRGB(96, 148, 58), -- jungle floor
 	Sand = Color3.fromRGB(238, 216, 164),
 	Mud = Color3.fromRGB(122, 92, 60),
@@ -33,7 +33,7 @@ Lighting.Brightness = 3
 Lighting.Ambient = Color3.fromRGB(84, 96, 92)
 Lighting.OutdoorAmbient = Color3.fromRGB(126, 142, 146)
 Lighting.EnvironmentDiffuseScale = 1
-Lighting.EnvironmentSpecularScale = 1
+Lighting.EnvironmentSpecularScale = 0.5
 Lighting.ExposureCompensation = 0.1
 
 local function one(className: string, parent: Instance, props)

@@ -89,11 +89,11 @@ def canopy(var, lod):
         crown(L, cl, pal, 125, 3.9, 1, rng, wide=.52)
         vines(L, [(c[0] + r[0] * .6 * np.cos(q), c[1] - r[1] * .55, c[2] + r[2] * .6 * np.sin(q), rng.uniform(5, 10)) for (c, r), q in zip(cl[1:5], rng.uniform(0, 6.3, 4))], rng)
     elif lod == 1:
-        v, f, n, t, a = tube(curve(path, 3), [1.9, 1.2, .8], 5, cap=False); T.add(v, f, bark_col(v, n, t, a, 'warm', 6., seed=var), n)
+        v, f, n, t, a = tube(curve([(0, -7, 0)] + path[1:], 3), [2.2, 1.2, .8], 5, cap=False); T.add(v, f, bark_col(v, n, t, a, 'warm', 6., seed=var), n)
         crown(L, cl, pal, 26, 6.6, 0, rng, lod=1, inner=.93, wide=.62)
     else:
         big = [((np.mean([c[0] for c, _ in cl]), np.mean([c[1] for c, _ in cl]), np.mean([c[2] for c, _ in cl])), (12.6, 5.4, 12.0)), (cl[0][0], np.array(cl[0][1]) * .98)]
-        crown(L, big, pal, 0, 0, 0 , rng, lod=2, inner=1.0); a, b = path[0], path[-1]
+        crown(L, big, pal, 0, 0, 0 , rng, lod=2, inner=1.0); a, b = (0, -9, 0), path[-1]
         v, f, n, t, an = tube([a, b], [1.5, 1.0], 3, cap=False); L.add(v, f, bark_col(v, n, t, an, 'warm', 6.), n)
     return T, L
 
@@ -120,7 +120,7 @@ def blossom(lod):
         for i, (c, r) in enumerate(cl[1:]): a = e + V(0, -7 + i * .8, 0); a = np.array([np.interp(a[1], top[:, 1], top[:, 0]), a[1], np.interp(a[1], top[:, 1], top[:, 2])]); limb(T, a, np.array(c) - V(0, r[1] * .35, 0), .5, .26, sag=.06, sides=4, n=3, tone='dark', seed=i)
         crown(L, cl, WHITE_BLOOM, 135, 3.2, 1, rng, wide=.66, droop=.4)
     elif lod == 1:
-        v, f, n, t, a = tube(curve(path, 3), [1.7, 1.1, .7], 5, cap=False); T.add(v, f, bark_col(v, n, t, a, 'dark', 6., seed=9), n); crown(L, cl, WHITE_BLOOM, 28, 6.0, 0, rng, lod=1, inner=.93, wide=.7)
+        v, f, n, t, a = tube(curve([(0, -7, 0)] + path[1:], 3), [2.0, 1.1, .7], 5, cap=False); T.add(v, f, bark_col(v, n, t, a, 'dark', 6., seed=9), n); crown(L, cl, WHITE_BLOOM, 28, 6.0, 0, rng, lod=1, inner=.93, wide=.7)
     else: crown(L, [((0, 27.6, .5), (11.6, 5.6, 11.4)), ((0, 30, 0), (8.4, 6, 8.4))], WHITE_BLOOM, 0, 0, 0, rng, lod=2, inner=1.)
     return T, L
 
@@ -133,9 +133,9 @@ def emergent(lod):
         crown(L, cl, DEEP, 108, 4.7, 1, rng, wide=.52)
         vines(L, [(c[0] + r[0] * .5 * np.cos(q), c[1] - r[1] * .55, c[2] + r[2] * .5 * np.sin(q), rng.uniform(12, 24)) for (c, r), q in zip(cl[1:] * 2, rng.uniform(0, 6.3, 7))], rng, w=.6)
     elif lod == 1:
-        v, f, n, t, a = tube(curve(path, 4), [4.2, 2.3, 1.9, 1.5], 6, cap=False); T.add(v, f, bark_col(v, n, t, a, 'pale', 9., seed=4), n); crown(L, cl, DEEP, 20, 8.2, 0, rng, lod=1, inner=.93, wide=.62)
+        v, f, n, t, a = tube(curve([(0, -9, 0)] + path[1:], 5), [5.6, 2.9, 2.2, 1.9, 1.5], 6, cap=False); T.add(v, f, bark_col(v, n, t, a, 'pale', 9., seed=4), n); crown(L, cl, DEEP, 20, 8.2, 0, rng, lod=1, inner=.93, wide=.62)
     else:
-        crown(L, [((.5, 57.2, .5), (17.5, 6.6, 17.0)), ((0, 60, 0), (11.4, 7, 11.4))], DEEP, 0, 0, 0, rng, lod=2, inner=1.); v, f, n, t, a = tube([path[0], path[-1]], [3.0, 1.7], 3, cap=False); L.add(v, f, bark_col(v, n, t, a, 'pale', 9.), n)
+        crown(L, [((.5, 57.2, .5), (17.5, 6.6, 17.0)), ((0, 60, 0), (11.4, 7, 11.4))], DEEP, 0, 0, 0, rng, lod=2, inner=1.); v, f, n, t, a = tube([(0, -10, 0), path[-1]], [3.4, 1.7], 3, cap=False); L.add(v, f, bark_col(v, n, t, a, 'pale', 9.), n)
     return T, L
 
 def understory(lod):
@@ -146,7 +146,7 @@ def understory(lod):
         for i, (c, r) in enumerate(cl[1:]): limb(T, (0.2, 8.4 + i * .8, 0), np.array(c) - V(0, r[1] * .3, 0), .24, .14, sides=3, n=3, seed=i)
         crown(L, cl, SUNNY, 118, 2.5, 1, rng, wide=.54)
     elif lod == 1:
-        v, f, n, t, a = tube([path[0], path[2], path[3]], [.8, .5, .4], 4, cap=False); T.add(v, f, bark_col(v, n, t, a, 'warm', 3.), n); crown(L, cl, SUNNY, 26, 4.2, 0, rng, lod=1, inner=.93, wide=.62)
+        v, f, n, t, a = tube([(0, -4, 0), path[2], path[3]], [.9, .5, .4], 4, cap=False); T.add(v, f, bark_col(v, n, t, a, 'warm', 3.), n); crown(L, cl, SUNNY, 26, 4.2, 0, rng, lod=1, inner=.93, wide=.62)
     else: crown(L, [((0, 14, 0), (6.6, 4.8, 6.4))], SUNNY, 0, 0, 0, rng, lod=2, inner=1.)
     return T, L
 

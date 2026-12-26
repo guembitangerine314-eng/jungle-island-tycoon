@@ -516,6 +516,7 @@ function GameData.auraLevel(oneIn: number): number
 end
 
 GameData.LAVA_DAMAGE = 20 -- every half second in the crater
+GameData.STREAM_DAMAGE = 8 -- and in the lava running down the volcano
 
 ----------------------------------------------------------------------------------------------------
 -- animals
