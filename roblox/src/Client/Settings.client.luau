@@ -1,4 +1,4 @@
--- The Settings panel, opened with the gear beside the coins. Four switches; the server keeps them with the save.
+-- The Settings panel, opened with the gear beside the coins. Switches, and the list of keys; the server keeps them with the save.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ui = require(Shared:WaitForChild("UiKit"))
@@ -34,11 +34,17 @@ end)
 -- `off`: the field of the save that is true when the switch shows Off. `on`: the same for On.
 local ROWS = {
 	{ off = "musicOff", icon = "note", name = "Music", text = "A quiet tune now and then." },
+	{ off = "mouseFree", icon = "mouse", name = "Mouse look", text = "Move the mouse to look around. L turns it on and off." },
 	{ off = "sfxOff", icon = "speaker", name = "Sounds", text = "Animals, weather, picking and planting." },
 	{ on = "lowGfx", icon = "bolt", name = "Low graphics", text = "If the game feels slow: fewer plants and no shadows." },
 	{ off = "auraOff", icon = "star", name = "My glow", text = "The light of your rarest find. Everyone can see it." },
 }
-local HEIGHT = #ROWS * 84 + 12
+local KEYS = {
+	{ "L", "Mouse look on or off" }, { "V", "First or third person" }, { "C", "Zoom in, held" }, { "Alt", "Free the mouse, held" }, { "E", "Pick, plant, talk" }, { "F", "Plant best" }, { "R", "Sell extra" },
+	{ "Y", "To Camp" }, { "M", "Map" }, { "B", "Index" }, { "G", "Store" }, { "T", "Rewards" }, { "U", "Supplies" }, { "N", "Camps" }, { "Z", "Buy Luck" }, { "X", "Buy Speed" }, { "K", "Rebirth" }, { "P", "Settings" },
+}
+local ROWS_HEIGHT = #ROWS * 84 + 12
+local HEIGHT = ROWS_HEIGHT + 40 + math.ceil(#KEYS / 2) * 36 + 12
 local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Settings")
@@ -77,11 +83,26 @@ for i, row in ROWS do
 	end)
 end
 
+-- every key there is
+label({ Size = UDim2.new(1, -44, 0, 30), Position = UDim2.fromOffset(24, ROWS_HEIGHT + 4), Font = Ui.TITLE_FONT, TextSize = 23, Text = "Keys" }, body)
+for i, k in KEYS do
+	local x, y = 24 + (i - 1) % 2 * 290, ROWS_HEIGHT + 40 + (i - 1) // 2 * 36
+	local cap = make("Frame", { Size = UDim2.fromOffset(if #k[1] > 1 then 44 else 30, 28), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Ui.PAPER, BorderSizePixel = 0 }, body)
+	corner(cap, 7)
+	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 18, TextColor3 = Ui.PANEL, Text = k[1], TextXAlignment = CENTRE }, cap)
+	label({ Size = UDim2.fromOffset(230, 28), Position = UDim2.fromOffset(x + 54, y), FontFace = Ui.BODY_HEAVY, TextSize = 17, Text = k[2] }, body)
+end
+
 local function setOpen(open: boolean)
 	shade.Visible = open
 	panel.Visible = open
 	Ui.covering("settings", open)
 end
+game:GetService("UserInputService").InputBegan:Connect(function(input, taken)
+	if not taken and input.KeyCode == Enum.KeyCode.P then
+		Ui.panel:Fire("settings")
+	end
+end)
 gear.MouseButton1Click:Connect(function()
 	Ui.sound:Fire("click")
 	Ui.panel:Fire("settings")

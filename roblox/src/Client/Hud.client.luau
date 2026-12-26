@@ -506,6 +506,42 @@ end
 for _, r in REVEAL do
 	r.button.holder.Visible = false
 end
+-- the same buttons on the keyboard
+local KEYS = {
+	{ key = "Z", button = buttons.BuyLuck, action = "BuyLuck" }, { key = "X", button = buttons.BuySpeed, action = "BuySpeed" },
+	{ key = "K", button = buttons.Rebirth, press = function() askRebirth() end },
+	{ key = "B", button = indexButton, press = function() Ui.panel:Fire("index") end },
+	{ key = "T", button = dailyButton, press = function() Ui.panel:Fire("rewards") end },
+	{ key = "U", button = suppliesButton, press = function() Ui.panel:Fire("supplies") end },
+	{ key = "N", button = campsButton, press = function() Ui.panel:Fire("camps") end },
+	{ key = "G", button = storeButton, press = function() Ui.panel:Fire("store") end },
+	{ key = "Y", button = homeButton, press = function() ActionRemote:FireServer("GoHome") end },
+}
+for _, k in KEYS do
+	k.cap = if k.button.icon then Ui.keyCap(k.button.button, k.key, 22, UDim2.new(1, -28, 0, 6)) else Ui.keyCap(k.button.holder, k.key, 22, UDim2.fromOffset(2, 2))
+end
+UserInputService.InputBegan:Connect(function(input, taken)
+	if taken or player:GetAttribute("Playing") ~= true then
+		return
+	end
+	for _, k in KEYS do
+		if input.KeyCode.Name == k.key and k.button.holder.Visible then
+			if k.press then
+				Ui.sound:Fire("click")
+				k.press()
+			elseif next(Ui.open) == nil then
+				-- held down it keeps buying, like the button
+				local wait = 0.45
+				repeat
+					ActionRemote:FireServer(k.action)
+					task.wait(wait)
+					wait = 0.17
+				until not UserInputService:IsKeyDown(input.KeyCode) or not k.button.holder.Visible
+			end
+			return
+		end
+	end
+end)
 local revealed = false -- after the first look everything that appears pops in
 local arrangeButtons = nil -- set with the layout, below
 local function reveal(s)
@@ -738,9 +774,6 @@ for i, page in PAGES do
 	end)
 end
 local function setIndex(open: boolean)
-	if open then
-		Ui.panel:Fire("index")
-	end
 	shade.Visible = open
 	book.Visible = open
 	Ui.covering("index", open)
@@ -753,7 +786,7 @@ local function setIndex(open: boolean)
 	end
 end
 indexButton.button.MouseButton1Click:Connect(function()
-	setIndex(not book.Visible)
+	Ui.panel:Fire("index")
 end)
 bookClose.MouseButton1Click:Connect(function()
 	setIndex(false)
@@ -763,9 +796,7 @@ shade.MouseButton1Click:Connect(function()
 end)
 
 Ui.panel.Event:Connect(function(name: string)
-	if name ~= "index" then
-		setIndex(false)
-	end
+	setIndex(name == "index" and not book.Visible)
 end)
 
 ----------------------------------------------------------------------------------------------------

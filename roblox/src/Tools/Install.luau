@@ -25,7 +25,7 @@ for _, item in {
 	{ "Server", "OwnerService" }, { "Server", "Track" }, { "Server", "BadgeKeeper" }, { "Server", "GameServer", "server", "Script" },
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
 	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" }, { "Client", "Store", "client", "LocalScript" },
-	{ "Client", "Rewards", "client", "LocalScript" }, { "Client", "Guide", "client", "LocalScript" }, { "Client", "Owner", "client", "LocalScript" }, { "Client", "Map", "client", "LocalScript" }, { "Client", "Runner", "client", "LocalScript" },
+	{ "Client", "Rewards", "client", "LocalScript" }, { "Client", "Guide", "client", "LocalScript" }, { "Client", "Owner", "client", "LocalScript" }, { "Client", "Map", "client", "LocalScript" }, { "Client", "Runner", "client", "LocalScript" }, { "Client", "Controls", "client", "LocalScript" },
 	{ "Client", "Auras", "client", "LocalScript" }, { "Client", "Sounds", "client", "LocalScript" }, { "Client", "Settings", "client", "LocalScript" }, { "Client", "ChatTag", "client", "LocalScript" }, { "Client", "Forest", "client", "LocalScript" }, { "Client", "Undergrowth", "client", "LocalScript" }, { "Client", "Life", "client", "LocalScript" }, { "Client", "Scenery", "client", "LocalScript" }, { "First", "LoadingArt" }, { "First", "Loading", "client", "LocalScript" },
 } do
 	local where, name, suffix, class = item[1], item[2], item[3], item[4] or "ModuleScript"

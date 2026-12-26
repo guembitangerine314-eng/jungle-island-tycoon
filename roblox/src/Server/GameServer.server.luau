@@ -262,6 +262,7 @@ local function sendState(player: Player)
 		musicOff = data.musicOff,
 		sfxOff = data.sfxOff,
 		lowGfx = data.lowGfx,
+		mouseFree = data.mouseFree,
 		tierSets = GameData.tierSets(data.found),
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
@@ -1153,7 +1154,7 @@ function actions.ToggleGilded(player, data)
 end
 
 -- the switches in Settings
-local SWITCHES = { musicOff = true, sfxOff = true, lowGfx = true, auraOff = true }
+local SWITCHES = { musicOff = true, sfxOff = true, lowGfx = true, auraOff = true, mouseFree = true }
 function actions.Toggle(player, data, field)
 	if type(field) ~= "string" or not SWITCHES[field] then
 		return

@@ -404,9 +404,14 @@ end
 
 -- a little key cap, for players with a keyboard
 function Ui.keyCap(parent: Instance, letter: string, size: number, position: UDim2)
-	local cap = make("Frame", { Name = "Key", Size = UDim2.fromOffset(size, size), Position = position, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, parent)
+	local cap = make("Frame", { Name = "Key", Size = UDim2.fromOffset(size, size), Position = position, BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 4 }, parent)
 	corner(cap, 6)
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = math.floor(size * 0.66), TextColor3 = Color3.new(1, 1, 1), Text = letter, TextXAlignment = Enum.TextXAlignment.Center }, cap)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = math.floor(size * 0.72), TextColor3 = Color3.new(1, 1, 1), Text = letter, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 }, cap)
+	local function show()
+		cap.Visible = not Ui.isTouch()
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
+	show()
 	return cap
 end
 -- something new on screen: it pops up from nothing

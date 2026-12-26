@@ -47,6 +47,7 @@ local function newProfile()
 		musicOff = false,
 		sfxOff = false,
 		lowGfx = false,
+		mouseFree = false, -- mouse look is switched off
 		badges = {}, -- [badge key] = true: badges Roblox has given them
 		guide = 1, -- the next step of GameData.GUIDE
 		deepFind = false, -- they have picked the Legendary plant at the end of the first trail
