@@ -42,30 +42,31 @@ local function wordsFor(id: string): string
 	} :: any)[id] or ""
 end
 
-local card = paper({ Name = "Card", Size = UDim2.fromOffset(560, 58), Position = UDim2.new(0.5, 0, 0, 102), AnchorPoint = Vector2.new(0.5, 0), Visible = false }, root)
-local badge = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, card)
-corner(badge, 40)
-local count = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = Ui.PAPER, Text = "1", TextXAlignment = CENTRE }, badge)
-local words = label({ TextWrapped = true, Text = "" }, card)
-local pay = make("Frame", { Size = UDim2.fromOffset(84, 26), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -3), BackgroundTransparency = 1 }, card)
-coin(pay, 17, UDim2.new(0, 2, 0.5, 0), Vector2.new(0, 0.5))
-local payText = label({ Size = UDim2.new(1, -25, 1, 0), Position = UDim2.fromOffset(25, 0), Font = Ui.TITLE_FONT, TextSize = 18, Text = "" }, pay)
-local track = make("Frame", { Size = UDim2.new(1, -70, 0, 5), Position = UDim2.new(0, 60, 1, -10), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, card)
+local card = paper({ Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Visible = false }, root, "pill")
+local STEP_ICON = { pick = "flower", plant = "sprout", rare = "flower", luck = "clover", beds = "sprout", speed = "boot", deep = "flower", home = "home", crate = "crate", animal = "sword", rebirth = "crown", fish = "fish", lost = "map", species = "book" }
+local picture = nil :: ImageLabel?
+local words = label({ TextWrapped = true, Font = Ui.TITLE_FONT, Text = "" }, card)
+local pay = make("Frame", { Size = UDim2.fromOffset(92, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), BackgroundTransparency = 1 }, card)
+local payCoin = coin(pay, 24, UDim2.new(0, 0, 0.5, 0), Vector2.new(0, 0.5))
+local payText = label({ Size = UDim2.new(1, -32, 1, 0), Position = UDim2.fromOffset(32, 0), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = Color3.fromRGB(255, 224, 90), Text = "" }, pay)
+-- how far through the first steps, drawn along the bottom edge
+local track = make("Frame", { Size = UDim2.new(1, -170, 0, 4), Position = UDim2.new(0, 66, 1, -8), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0 }, card)
 corner(track, 5)
 local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.LEAF, BorderSizePixel = 0 }, track)
 corner(fill, 5)
 -- "Done": covers the card for a moment
 local done = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.LEAF, BorderSizePixel = 0, Visible = false, ZIndex = 5 }, card)
-corner(done, 12)
-local doneText = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE, ZIndex = 6 }, done)
+corner(done, 99)
+Ui.skin(done, "button", 0.6)
+local doneText = Ui.edge(label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE, ZIndex = 6 }, done), 2.5)
 
 Ui.onLayout(function(m)
 	local c = m.compact
-	card.Position = UDim2.new(0.5, 0, 0, if c then 72 else 102)
-	card.Size = UDim2.fromOffset(if c then math.clamp(m.width - 2 * 218, 300, 520) else 560, 58)
-	words.TextSize = if c then 15 else 19
-	words.Size = UDim2.new(1, -150, 0, 44)
-	words.Position = UDim2.fromOffset(60, if c then 2 else 4)
+	card.Position = UDim2.new(0.5, 0, 0, if c then 60 else 84)
+	card.Size = UDim2.fromOffset(if c then math.clamp(m.width - 2 * 190, 300, 480) else 560, if c then 48 else 56)
+	words.TextSize = if c then 16 else 20
+	words.Size = UDim2.new(1, -170, 1, -8)
+	words.Position = UDim2.fromOffset(66, 0)
 end)
 
 local step = nil
@@ -82,8 +83,16 @@ local function draw()
 	end
 	local first = state.guide <= GameData.GUIDE_FIRST
 	local from, to = if first then 0 else GameData.GUIDE_FIRST, if first then GameData.GUIDE_FIRST else #GameData.GUIDE
-	count.Text = tostring(state.guide - from)
-	words.Text = (if first then "" else "<b>Goal.</b> ") .. wordsFor(step.id)
+	if not picture or picture.Name ~= STEP_ICON[step.id] then
+		if picture then
+			picture:Destroy()
+		end
+		local new = Ui.pic(card, STEP_ICON[step.id], { Name = STEP_ICON[step.id], Size = UDim2.fromScale(1.28, 1.28), SizeConstraint = Enum.SizeConstraint.RelativeYY, Position = UDim2.new(0, 30, 0.5, -2), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -6, ZIndex = 3 })
+		picture = new
+		tween(make("UIScale", { Scale = 0.4 }, new), 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	words.Text = wordsFor(step.id)
+	payCoin.Visible = step.coins ~= nil
 	payText.Text = if step.coins then "+" .. GameData.short(step.coins) else "x2 Rush"
 	tween(fill, 0.3, { Size = UDim2.fromScale((state.guide - 1 - from) / (to - from), 1) })
 end
@@ -92,9 +101,8 @@ end
 -- the marker
 ----------------------------------------------------------------------------------------------------
 local marker = make("BillboardGui", { Name = "GuideMarker", Size = UDim2.fromOffset(240, 64), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false }, player.PlayerGui)
-local diamond = make("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, BackgroundColor3 = Ui.BRASS, BorderSizePixel = 0 }, marker)
-stroke(diamond, Ui.LEATHER_DARK, 3)
-local markerText = label({ Size = UDim2.new(1, 0, 0, 22), Font = Ui.TITLE_FONT, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, TextStrokeColor3 = Ui.LEATHER_DARK, Text = "", TextXAlignment = CENTRE }, marker)
+Ui.pic(marker, "arrow", { Size = UDim2.fromOffset(38, 38), Position = UDim2.new(0.5, 0, 1, -20), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 180, ImageColor3 = Color3.fromRGB(255, 214, 40) })
+local markerText = Ui.edge(label({ Size = UDim2.new(1, 0, 0, 24), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE }, marker), 2.5)
 
 local function myPlot(): Instance?
 	local world = workspace:FindFirstChild("World")
@@ -338,8 +346,8 @@ end)
 -- walking into another ring
 ----------------------------------------------------------------------------------------------------
 local banner = make("Frame", { Name = "Banner", BackgroundTransparency = 1, Size = UDim2.fromOffset(620, 90), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.22), Visible = false }, root)
-local ringName = label({ Size = UDim2.new(1, 0, 0, 54), Font = Ui.TITLE_FONT, TextSize = 48, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = Ui.LEATHER_DARK, Text = "", TextXAlignment = CENTRE }, banner)
-local ringLine = label({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 54), FontFace = Ui.BODY_HEAVY, TextSize = 21, TextColor3 = Color3.fromRGB(255, 226, 150), TextStrokeTransparency = 0.3, TextStrokeColor3 = Ui.LEATHER_DARK, Text = "", TextXAlignment = CENTRE }, banner)
+local ringName = label({ Size = UDim2.new(1, 0, 0, 54), Font = Ui.TITLE_FONT, TextSize = 48, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = Ui.OUTLINE, Text = "", TextXAlignment = CENTRE }, banner)
+local ringLine = label({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 54), FontFace = Ui.BODY_HEAVY, TextSize = 21, TextColor3 = Color3.fromRGB(255, 226, 150), TextStrokeTransparency = 0.3, TextStrokeColor3 = Ui.OUTLINE, Text = "", TextXAlignment = CENTRE }, banner)
 local bannerRun = 0
 local function showRing(zoneIndex: number, first: boolean)
 	bannerRun += 1

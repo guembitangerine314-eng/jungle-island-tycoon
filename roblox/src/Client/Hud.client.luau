@@ -43,6 +43,8 @@ local paper = Ui.paper
 local coin = Ui.coin
 local chunky = Ui.chunky
 local PAPER = Ui.PAPER
+local CARD, OUTLINE = Ui.CARD, Ui.OUTLINE
+local WHITE, CENTRE = Color3.new(1, 1, 1), Enum.TextXAlignment.Center
 local PAPER_DARK = Ui.PAPER_DARK
 local PAPER_EDGE = Ui.PAPER_EDGE
 local INK = Ui.INK
@@ -105,24 +107,29 @@ local _, root = Ui.screen("Hud", 5)
 ----------------------------------------------------------------------------------------------------
 -- coins
 ----------------------------------------------------------------------------------------------------
-local plate = paper({ Size = UDim2.fromOffset(300, 78), Position = UDim2.new(0.5, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0) }, root)
-local plateCoin = coin(plate, 40, UDim2.fromOffset(18, 19))
-local coinSize = 36
-local coinLabel = label({ Size = UDim2.new(1, -78, 0, 40), Position = UDim2.fromOffset(68, 8), Font = TITLE_FONT, TextSize = 36, Text = "0" }, plate)
-local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fromOffset(69, 48), TextSize = 16, TextColor3 = INK_SOFT, Text = "" }, plate)
+local plate = make("Frame", { Name = "Coins", AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0) }, root)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, plate)
+local plateCoin = coin(plate, 52, UDim2.new())
+local coinBump = make("UIScale", {}, plateCoin)
+local coinSize = 42
+local coinLabel = Ui.edge(label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Font = TITLE_FONT, TextSize = coinSize, TextColor3 = rgb(255, 228, 92), Text = "0", LayoutOrder = 2 }, plate), 3.5)
+local incomeLabel = Ui.edge(label({ Size = UDim2.fromOffset(400, 20), AnchorPoint = Vector2.new(0.5, 0), Font = TITLE_FONT, TextSize = 17, Text = "", TextXAlignment = CENTRE }, root), 2.5)
 
 ----------------------------------------------------------------------------------------------------
 -- camp buttons
 ----------------------------------------------------------------------------------------------------
 local askRebirth -- defined with the panels
 local buttons = {}
-local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 422), Position = UDim2.new(0, 16, 0.5, -196) }, root)
+local menu = make("Frame", { Name = "Menu", BackgroundTransparency = 1 }, root) -- the pictures on the left
+local stack = make("Frame", { Name = "Upgrades", BackgroundTransparency = 1 }, root) -- on the right, only at camp
 local UPGRADES = { "BuyLuck", "BuySpeed", "Rebirth" }
+local UPGRADE_ICON = { BuyLuck = "clover", BuySpeed = "boot", Rebirth = "crown" }
 for i, action in UPGRADES do
-	local b = chunky(stack, UDim2.fromOffset(230, 70), UDim2.fromOffset(0, (i - 1) * 80), IDLE, IDLE_LIP)
-	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
-	local dot = coin(b.button, 16, UDim2.fromOffset(14, 39))
-	local sub = label({ Size = UDim2.new(1, -44, 0, 20), Position = UDim2.fromOffset(36, 37), FontFace = BODY_HEAVY, TextSize = 16, TextColor3 = rgb(255, 244, 214), Text = "" }, b.button)
+	local b = chunky(stack, UDim2.fromOffset(212, 64), UDim2.fromOffset(0, (i - 1) * 72), IDLE, IDLE_LIP)
+	local icon = Ui.pic(b.button, UPGRADE_ICON[action], { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -8, ZIndex = 3 })
+	local title = label({ Font = TITLE_FONT, TextColor3 = WHITE, Text = "" }, b.button)
+	local dot = coin(b.button, 16, UDim2.new())
+	local sub = label({ Font = TITLE_FONT, TextColor3 = rgb(255, 236, 130), Text = "" }, b.button)
 	b.button.Name = action
 	if action == "Rebirth" then
 		b.button.MouseButton1Click:Connect(function()
@@ -147,63 +154,77 @@ for i, action in UPGRADES do
 		b.button.MouseButton1Up:Connect(release)
 		b.button.MouseLeave:Connect(release)
 	end
-	buttons[action] = { holder = b.holder, button = b.button, title = title, sub = sub, dot = dot }
+	buttons[action] = { holder = b.holder, button = b.button, icon = icon, title = title, sub = sub, dot = dot, due = false }
 end
-local indexButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 248), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Index", TextXAlignment = Enum.TextXAlignment.Center }, indexButton.button)
-local dailyButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 308), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Rewards", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
-dailyButton.button.MouseButton1Click:Connect(function()
-	Ui.panel:Fire("rewards")
-end)
--- a red dot on the button while a reward is waiting
-local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -4, 0, -6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = STAMP, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, dailyButton.holder)
-corner(dailyDot, 18)
-stroke(dailyDot, PAPER, 2)
-
-local suppliesButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 248), BRASS, BRASS_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = INK, Text = "Supplies", TextXAlignment = Enum.TextXAlignment.Center }, suppliesButton.button)
-suppliesButton.button.MouseButton1Click:Connect(function()
-	Ui.panel:Fire("supplies")
-end)
-local campsButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 308), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Camps", TextXAlignment = Enum.TextXAlignment.Center }, campsButton.button)
-campsButton.button.MouseButton1Click:Connect(function()
-	Ui.panel:Fire("camps")
-end)
-local storeButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 368), Ui.SKY, Ui.SKY_LIP)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Store", TextXAlignment = Enum.TextXAlignment.Center }, storeButton.button)
-storeButton.button.MouseButton1Click:Connect(function()
-	Ui.panel:Fire("store")
-end)
-local homeButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 368), LEATHER, LEATHER_DARK)
-local homeLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "To Camp", TextXAlignment = Enum.TextXAlignment.Center }, homeButton.button)
+-- [name] = { picture, word, panel it opens }
+local function menuButton(name: string, icon: string, word: string, panel: string?)
+	local b = Ui.iconButton(menu, icon, word)
+	b.button.Name = name
+	if panel then
+		b.button.MouseButton1Click:Connect(function()
+			Ui.panel:Fire(panel)
+		end)
+	end
+	return b
+end
+local indexButton = menuButton("Index", "book", "Index")
+local dailyButton = menuButton("Rewards", "gift", "Rewards", "rewards")
+local suppliesButton = menuButton("Supplies", "crate", "Supplies", "supplies")
+local campsButton = menuButton("Camps", "friends", "Camps", "camps")
+local storeButton = menuButton("Store", "shop", "Store", "store")
+local homeButton = menuButton("ToCamp", "tent", "To Camp")
+local homeLabel = homeButton.word
 homeButton.button.MouseButton1Click:Connect(function()
 	ActionRemote:FireServer("GoHome")
 end)
-for name, b in { Index = indexButton, Rewards = dailyButton, Supplies = suppliesButton, Camps = campsButton, Store = storeButton, ToCamp = homeButton } do
-	b.button.Name = name
-end
+-- a red dot on the gift while a reward is waiting
+local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -8, 0, 4), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = STAMP, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, dailyButton.holder)
+corner(dailyDot, 18)
+stroke(dailyDot, WHITE, 2.5)
 local homeReadyAt = 0
 local giftDue = nil
 
--- health and bag, above the tool bar
-local bagPlate = paper({ Size = UDim2.fromOffset(420, 62), Position = UDim2.new(0.5, 0, 1, -84), AnchorPoint = Vector2.new(0.5, 1) }, root)
-local healthTrack = make("Frame", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 9), BackgroundColor3 = rgb(120, 92, 72), BorderSizePixel = 0 }, bagPlate)
-corner(healthTrack, 10)
-local healthFill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = STAMP, BorderSizePixel = 0 }, healthTrack)
+-- above the tool bar: what is in the bag; at camp also the beds and the pen
+local bagRow = make("Frame", { Name = "Bag", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(500, 34), Visible = false }, root)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, bagRow)
+local function counter(icon: string, order: number)
+	local chip = paper({ Size = UDim2.fromOffset(98, 34), LayoutOrder = order }, bagRow, "pill")
+	Ui.pic(chip, icon, { Size = UDim2.fromOffset(36, 36), Position = UDim2.new(0, 2, 0.5, -1), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 2 })
+	local text = label({ Size = UDim2.new(1, -46, 1, 0), Position = UDim2.fromOffset(38, 0), Font = TITLE_FONT, TextSize = 18, Text = "", TextXAlignment = CENTRE }, chip)
+	return { chip = chip, text = text }
+end
+local bagCount, bedCount, penCount = counter("bag", 1), counter("sprout", 2), counter("paw", 3)
+-- health shows itself only while something is wrong
+local healthBar = make("Frame", { Name = "Health", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(330, 34), Visible = false }, root)
+local healthTrack = Ui.well(make("Frame", { Size = UDim2.new(1, -30, 0, 26), Position = UDim2.fromOffset(22, 4), BackgroundColor3 = OUTLINE, BorderSizePixel = 0 }, healthBar))
+corner(healthTrack, 13)
+local healthFill = make("Frame", { Size = UDim2.new(1, -8, 1, -9), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, healthTrack)
 corner(healthFill, 10)
-local healthLabel = label({ Size = UDim2.fromScale(1, 1), FontFace = BODY_HEAVY, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 }, healthTrack)
-local bagLabel = label({ Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 33), TextSize = 16, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, bagPlate)
+make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 146, 122)), ColorSequenceKeypoint.new(0.45, rgb(250, 72, 60)), ColorSequenceKeypoint.new(1, rgb(190, 26, 34)) }) }, healthFill)
+local healthLabel = Ui.edge(label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 16, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE, ZIndex = 2 }, healthTrack), 2)
+Ui.pic(healthBar, "heart", { Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0, 0, 0.5, -1), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 3 })
 local function watchHealth(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 15) :: Humanoid?
 	if not humanoid then
 		return
 	end
+	local wellSince = 0
 	local function show()
 		local k = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
-		tween(healthFill, 0.15, { Size = UDim2.fromScale(k, 1) })
-		healthLabel.Text = math.max(0, math.ceil(humanoid.Health)) .. " / " .. math.ceil(humanoid.MaxHealth) .. " health"
+		tween(healthFill, 0.15, { Size = UDim2.new(k, -8 * k, 1, -9) })
+		healthLabel.Text = math.max(0, math.ceil(humanoid.Health)) .. " / " .. math.ceil(humanoid.MaxHealth)
+		if k < 0.995 then
+			wellSince = 0
+			healthBar.Visible = true
+		elseif healthBar.Visible and wellSince == 0 then
+			local mine = os.clock()
+			wellSince = mine
+			task.delay(1.5, function()
+				if wellSince == mine then
+					healthBar.Visible = false
+				end
+			end)
+		end
 	end
 	humanoid.HealthChanged:Connect(show)
 	show()
@@ -226,7 +247,7 @@ local function showHurt(dmg: number)
 		tween(f, 0.6, { BackgroundTransparency = 1 })
 	end
 end
-local saveLabel = label({ Size = UDim2.fromOffset(360, 20), Position = UDim2.new(0, 14, 1, -10), AnchorPoint = Vector2.new(0, 1), TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, Text = "" }, root)
+local saveLabel = Ui.edge(label({ Size = UDim2.fromOffset(360, 20), Position = UDim2.new(0, 14, 1, -10), AnchorPoint = Vector2.new(0, 1), TextSize = 14, Text = "" }, root), 1.5)
 
 ----------------------------------------------------------------------------------------------------
 -- messages
@@ -236,13 +257,12 @@ make("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Horizo
 local toastOrder = 0
 local function toast(text: string, tone: string?, seconds: number?)
 	toastOrder += 1
-	local edge = if tone == "bad" then STAMP elseif tone == "good" then LEAF_LIP else LEATHER
-	local card = make("Frame", { BackgroundColor3 = PAPER, BorderSizePixel = 0, AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder }, toastList)
-	corner(card, 10)
-	stroke(card, edge, 3)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }, card)
-	local words = label({ AutomaticSize = Enum.AutomaticSize.XY, TextSize = 17, Text = text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center }, card)
+	local card = Ui.pic(toastList, "pill", { Name = "Toast", AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder, BackgroundColor3 = OUTLINE, BackgroundTransparency = if Ui.hasArt then 1 else 0.25 }, 0.6)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }, card)
+	local words = label({ AutomaticSize = Enum.AutomaticSize.XY, Font = TITLE_FONT, TextSize = 19, TextColor3 = if tone == "bad" then rgb(255, 150, 130) elseif tone == "good" then LEAF_LIP else INK, Text = text, TextWrapped = true, TextXAlignment = CENTRE }, card)
 	make("UISizeConstraint", { MaxSize = Vector2.new(520, 200) }, words)
+	local pop = make("UIScale", { Scale = 0.7 }, card)
+	tween(pop, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(seconds or 3.2, function()
 		card:Destroy()
 	end)
@@ -253,11 +273,11 @@ local feedLayout = make("UIListLayout", { HorizontalAlignment = Enum.HorizontalA
 local feedOrder = 0
 local function feedText(text: string)
 	feedOrder += 1
-	local card = make("Frame", { BackgroundColor3 = PAPER, BackgroundTransparency = 0.08, BorderSizePixel = 0, AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = feedOrder }, feed)
-	corner(card, 8)
-	stroke(card, PAPER_EDGE, 2)
-	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5) }, card)
-	label({ AutomaticSize = Enum.AutomaticSize.XY, TextSize = 15, Text = text }, card)
+	-- words only: news should not cover the jungle
+	local card = Ui.edge(label({ AutomaticSize = Enum.AutomaticSize.XY, Font = TITLE_FONT, TextSize = 16, Text = text, LayoutOrder = feedOrder }, feed), 2)
+	make("UISizeConstraint", { MaxSize = Vector2.new(380, 60) }, card)
+	card.TextWrapped = true
+	card.TextXAlignment = if workspace.CurrentCamera.ViewportSize.Y < 500 then CENTRE else Enum.TextXAlignment.Right
 	task.delay(9, function()
 		card:Destroy()
 	end)
@@ -320,7 +340,7 @@ local function playFind(info)
 
 	local big = level >= 2
 	local width, height = if big then 520 else 400, if big then 300 else 118
-	local card = paper({ Size = UDim2.fromOffset(width, height), Position = if big then UDim2.fromScale(0.5, 0.44) else UDim2.new(0.5, 0, 0, feed.Position.Y.Offset + 100), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 23 }, root)
+	local card = paper({ Size = UDim2.fromOffset(width, height), Position = if big then UDim2.fromScale(0.5, 0.44) else UDim2.new(0.5, 0, 0, feed.Position.Y.Offset + 100), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 23 }, root, "small")
 	local cardScale = make("UIScale", { Scale = 0.6 }, card)
 	tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	local view, aim
@@ -328,6 +348,7 @@ local function playFind(info)
 		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(170, 170), UDim2.new(0.5, -85, 0, 6))
 		view.ZIndex = 24
 		label({ Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 176), Font = TITLE_FONT, TextSize = 34, TextColor3 = onPaper(shine), Text = name, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 24 }, card)
+		Ui.edge(card:FindFirstChildOfClass("TextLabel"), 2.5)
 		label({ Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 214), TextSize = 18, TextColor3 = onPaper(tier.color), Text = tier.name, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 24 }, card)
 	else
 		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(100, 100), UDim2.fromOffset(9, 9))
@@ -392,18 +413,19 @@ end
 ----------------------------------------------------------------------------------------------------
 -- at home: plant the best of the bag in one press, sell what is left over
 ----------------------------------------------------------------------------------------------------
-local campBar = make("Frame", { Name = "CampBar", BackgroundTransparency = 1, Size = UDim2.fromOffset(424, 60), Position = UDim2.new(0.5, 0, 1, -158), AnchorPoint = Vector2.new(0.5, 1), Visible = false }, root)
+local campBar = make("Frame", { Name = "CampBar", BackgroundTransparency = 1, Size = UDim2.fromOffset(460, 62), Position = UDim2.new(0.5, 0, 1, -158), AnchorPoint = Vector2.new(0.5, 1), Visible = false }, root)
 make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, campBar)
 local campButtons = {}
-for i, def in { { action = "PlantBest", key = "F", face = LEAF, lip = LEAF_LIP, ink = Color3.new(1, 1, 1) }, { action = "SellRest", key = "R", face = BRASS, lip = BRASS_DARK, ink = INK } } do
-	local b = chunky(campBar, UDim2.fromOffset(206, 60), UDim2.new(), def.face, def.lip)
+for i, def in { { action = "PlantBest", key = "F", face = LEAF, lip = LEAF_LIP, icon = "sprout" }, { action = "SellRest", key = "R", face = BRASS, lip = BRASS_DARK, icon = "coins" } } do
+	local b = chunky(campBar, UDim2.fromOffset(222, 62), UDim2.new(), def.face, def.lip)
 	b.holder.LayoutOrder = i
 	b.button.Name = def.action
-	local cap = Ui.keyCap(b.button, def.key, 26, UDim2.new(1, -34, 0, 8))
+	local cap = Ui.keyCap(b.button, def.key, 24, UDim2.new(1, -30, 0, 6))
+	Ui.pic(b.button, def.icon, { Size = UDim2.fromOffset(54, 54), Position = UDim2.new(0, 4, 0.5, -1), AnchorPoint = Vector2.new(0, 0.5), Rotation = -6, ZIndex = 3 })
 	campButtons[def.action] = {
 		holder = b.holder, cap = cap,
-		title = label({ Size = UDim2.new(1, -46, 0, 26), Position = UDim2.fromOffset(14, 5), Font = TITLE_FONT, TextSize = 21, TextColor3 = def.ink, Text = "" }, b.button),
-		sub = label({ Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(14, 30), FontFace = BODY_HEAVY, TextSize = 15, TextColor3 = def.ink, Text = "" }, b.button),
+		title = label({ Size = UDim2.new(1, -88, 0, 26), Position = UDim2.fromOffset(60, 6), Font = TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = "" }, b.button),
+		sub = label({ Size = UDim2.new(1, -66, 0, 18), Position = UDim2.fromOffset(60, 31), Font = TITLE_FONT, TextSize = 15, TextColor3 = rgb(255, 244, 200), Text = "" }, b.button),
 	}
 	b.button.MouseButton1Click:Connect(function()
 		ActionRemote:FireServer(def.action)
@@ -429,11 +451,14 @@ local function myDeck(): BasePart?
 	end
 	return nil
 end
+local showUpgrades -- set below
 local function refreshCampBar()
 	local deck = myDeck()
 	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local s = lastState
 	local home = s ~= nil and deck ~= nil and body ~= nil and ((body.Position - deck.Position) * Vector3.new(1, 0, 1)).Magnitude < 46
+	showUpgrades(home)
+	bedCount.chip.Visible, penCount.chip.Visible = home, home and s.pen + s.penSlots > 0
 	local plant, sell = home and s.plantCount > 0, home and s.sellCount > 0
 	campButtons.PlantBest.holder.Visible = plant
 	campButtons.SellRest.holder.Visible = sell
@@ -443,7 +468,7 @@ local function refreshCampBar()
 		campButtons.PlantBest.sub.Text = "+" .. short(s.plantGain) .. " every " .. GameData.TICK_SECONDS .. " s"
 	end
 	if sell then
-		campButtons.SellRest.title.Text = "Sell " .. (if s.sellCount == 1 then "1 extra" else s.sellCount .. " extra")
+		campButtons.SellRest.title.Text = "Sell " .. s.sellCount .. " extra"
 		campButtons.SellRest.sub.Text = short(s.sellCoins) .. " coins"
 	end
 	local keys = not Ui.isTouch()
@@ -451,6 +476,9 @@ local function refreshCampBar()
 	campButtons.SellRest.cap.Visible = keys
 end
 task.spawn(function()
+	while not showUpgrades do
+		task.wait()
+	end
 	while true do
 		refreshCampBar()
 		task.wait(0.25)
@@ -485,7 +513,11 @@ local function reveal(s)
 		-- whoever goes their own way still gets every button after five minutes
 		local due = s.guide >= stepAt[r.step] or s.playSeconds >= 300 or (r.early ~= nil and r.early(s))
 		if due and not r.button.holder.Visible then
-			if revealed then
+			if r.button.due == false then
+				r.button.due = true -- shown at camp, by showUpgrades
+			elseif r.button.due then
+				continue
+			elseif revealed then
 				Ui.popIn(r.button.holder)
 				Ui.sound:Fire("pop")
 			else
@@ -494,29 +526,46 @@ local function reveal(s)
 			arrangeButtons(revealed)
 		end
 	end
-	-- health and bag mean nothing before the first plant is in the ground
-	bagPlate.Visible = s.guide >= 3 or s.playSeconds >= 300 or s.rebirth > 0
+	-- the bag means nothing before the first plant is in the ground
+	bagRow.Visible = s.guide >= 3 or s.playSeconds >= 300 or s.rebirth > 0
 	newcomer = s.guide <= GameData.GUIDE_FIRST and s.rebirth == 0
 	revealed = true
 end
 -- the button the guide is talking about glows
+local hinted = nil
 local HINTS = { luck = buttons.BuyLuck, speed = buttons.BuySpeed, rebirth = buttons.Rebirth, crate = suppliesButton, home = homeButton }
 -- and an arrow beside it that will not keep still, for the first steps
 local arrow = make("Frame", { Name = "Arrow", Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 30, Visible = false }, root)
-for _, back in { true, false } do
-	for _, side in { -1, 1 } do
-		-- two bars meeting in a point on the left
-		local b = make("Frame", { Size = UDim2.fromOffset(if back then 36 else 28, if back then 18 else 10), Position = UDim2.fromOffset(15, 17 + side * 8), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = side * 42, BackgroundColor3 = if back then LEATHER_DARK else BRASS, BorderSizePixel = 0, ZIndex = if back then 30 else 31 }, arrow)
-		corner(b, 9)
-	end
-end
-local hinted = nil
-local glow = stroke(buttons.BuyLuck.holder, BRASS, 0)
+-- the picture points up; turned so that at 0 degrees it points left
+Ui.pic(arrow, "arrow", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -90, ImageColor3 = rgb(255, 214, 40), ZIndex = 30 })
+local glow = stroke(buttons.BuyLuck.holder, rgb(255, 226, 90), 0)
 glow.Parent = nil
 Ui.hint.Event:Connect(function(id: string)
 	hinted = HINTS[id]
+	refreshCampBar()
 	glow.Parent = if hinted then hinted.holder else nil
 end)
+-- Luck, Speed and Rebirth: at camp, and wherever the guide points at one of them
+local upgradesHome = nil
+function showUpgrades(home: boolean)
+	local changed = false
+	for _, action in UPGRADES do
+		local b = buttons[action]
+		local want = b.due and (home or hinted == b)
+		if want ~= b.holder.Visible then
+			changed = true
+			if want then
+				Ui.popIn(b.holder)
+			else
+				b.holder.Visible = false
+			end
+		end
+	end
+	if changed or home ~= upgradesHome then
+		upgradesHome = home
+		arrangeButtons(false)
+	end
+end
 local pointAt = nil -- "Plant best" gets the arrow too while the player is new; set below
 local newcomer = false
 local arrowScale = nil
@@ -548,21 +597,14 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- the Field Index
 ----------------------------------------------------------------------------------------------------
-local shade = make("TextButton", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10 }, root)
-local book = paper({ Size = UDim2.fromOffset(880, 640), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 11 }, root)
-local bookHead = make("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, book)
-corner(bookHead, 12)
-make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, bookHead)
-label({ Size = UDim2.fromOffset(300, 36), Position = UDim2.fromOffset(22, 8), Font = TITLE_FONT, TextSize = 30, TextColor3 = PAPER, Text = "Field Index", ZIndex = 12 }, bookHead)
-local bookSub = label({ Size = UDim2.new(1, -120, 0, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "", ZIndex = 12 }, bookHead)
-local closeButton = chunky(bookHead, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
-closeButton.holder.ZIndex = 12
-closeButton.button.ZIndex = 12
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, closeButton.button)
+local shade = make("TextButton", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10 }, root)
+local book = paper({ Size = UDim2.fromOffset(880, 670), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 11 }, root)
+local bookHead, bookSub, bookClose = Ui.panelHead(book, "Field Index", 11)
+bookSub.Position, bookSub.Size, bookSub.TextSize = UDim2.new(0.5, 0, 0, 82), UDim2.new(1, -40, 0, 22), 15
 local detail = label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.new(0, 20, 1, -58), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "Point at a picture to read about it.", ZIndex = 12 }, book)
 
-local bookBody = Ui.scroller(book, 80, 494, 11)
-Ui.fitPanel(book, 880, 640, bookBody, 80, 62)
+local bookBody = Ui.scroller(book, 112, 494, 11)
+Ui.fitPanel(book, 880, 670, bookBody, 112, 62)
 
 -- three pages. `have`: which map in the server's state says what has been found
 local PAGES = {
@@ -574,16 +616,9 @@ local pageAt = 1
 for i, page in PAGES do
 	page.grid = make("Frame", { Size = UDim2.new(1, -32, 0, 484), Position = UDim2.fromOffset(16, 6), BackgroundTransparency = 1, ZIndex = 11, Visible = false }, bookBody)
 	make("UIGridLayout", { CellSize = UDim2.fromOffset(134, 116), CellPadding = UDim2.fromOffset(7, 6), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 6 }, page.grid)
-	page.tab = chunky(bookHead, UDim2.fromOffset(104, 34), UDim2.fromOffset(206 + (i - 1) * 112, 8), IDLE, IDLE_LIP)
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), Text = page.name, TextXAlignment = Enum.TextXAlignment.Center }, page.tab.button)
-	for _, d in { page.tab.holder, page.tab.button } do
-		d.ZIndex = 12
-	end
-	for _, d in page.tab.button:GetChildren() do
-		if d:IsA("GuiObject") then
-			d.ZIndex = 13
-		end
-	end
+	page.tab = chunky(bookHead, UDim2.fromOffset(136, 46), UDim2.new(0.5, -214 + (i - 1) * 146, 0, 34), IDLE, IDLE_LIP)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = page.name, TextXAlignment = Enum.TextXAlignment.Center }, page.tab.button)
+	page.tab.holder.ZIndex = 13
 	page.cells = nil -- drawn the first time the page is opened
 end
 
@@ -623,8 +658,9 @@ local function buildPage(page)
 	for i, thing in page.list do
 		local tier = GameData.TIERS[thing.tier]
 		local cell = make("TextButton", { BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = i, ZIndex = 12 }, page.grid)
-		corner(cell, 8)
-		local edge = stroke(cell, PAPER_EDGE, 2)
+		corner(cell, 11)
+		Ui.tile(cell)
+		local edge = stroke(cell, OUTLINE, 2)
 		local plants = page.name == "Plants"
 		local view = portrait(cell, thing.id, nil, if plants then UDim2.fromOffset(74, 74) else UDim2.fromOffset(112, 82), if plants then UDim2.new(0.5, -37, 0, 2) else UDim2.new(0.5, -56, 0, 2), true)
 		view.ZIndex = 13
@@ -640,11 +676,11 @@ local function buildPage(page)
 			end
 		end
 		cell.MouseEnter:Connect(function()
-			edge.Color = LEATHER
+			edge.Color = WHITE
 			describeCell(page, thing)
 		end)
 		cell.MouseLeave:Connect(function()
-			edge.Color = if lastState and lastState[page.have][thing.id] then onPaper(tier.color) else PAPER_EDGE
+			edge.Color = if lastState and lastState[page.have][thing.id] then onPaper(tier.color) else OUTLINE
 		end)
 		cell.MouseButton1Click:Connect(function()
 			describeCell(page, thing)
@@ -681,11 +717,11 @@ local function refreshIndex(state)
 		local c = page.cells[thing.id]
 		local found = state[page.have][thing.id] == true
 		c.view.ImageColor3 = if found then Color3.new(1, 1, 1) else Color3.new(0, 0, 0)
-		c.view.ImageTransparency = if found then 0 else 0.6
+		c.view.ImageTransparency = if found then 0 else 0.45
 		c.name.Text = if found then thing.name else "Not found"
 		c.name.TextColor3 = if found then INK else INK_SOFT
-		c.cell.BackgroundColor3 = if found then PAPER else PAPER_DARK
-		c.edge.Color = if found then onPaper(c.tier.color) else PAPER_EDGE
+		c.cell.BackgroundColor3 = if found then CARD:Lerp(c.tier.color, 0.35) else PAPER_DARK
+		c.edge.Color = if found then onPaper(c.tier.color) else OUTLINE
 		local mine = state.foundVariants[thing.id] or {}
 		for id, dot in c.dots do
 			dot.BackgroundColor3 = if mine[id] then onPaper(GameData.VARIANTS[GameData.variantIndex[id]].color) else PAPER_EDGE
@@ -719,7 +755,7 @@ end
 indexButton.button.MouseButton1Click:Connect(function()
 	setIndex(not book.Visible)
 end)
-closeButton.button.MouseButton1Click:Connect(function()
+bookClose.MouseButton1Click:Connect(function()
 	setIndex(false)
 end)
 shade.MouseButton1Click:Connect(function()
@@ -735,10 +771,11 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- Rebirth: what goes, what stays, and one more press
 ----------------------------------------------------------------------------------------------------
-local askShade = make("TextButton", { Name = "AskShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 14 }, root)
-local ask = paper({ Name = "AskRebirth", Size = UDim2.fromOffset(440, 296), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 15 }, root)
+local askShade = make("TextButton", { Name = "AskShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 14 }, root)
+local ask = paper({ Name = "AskRebirth", Size = UDim2.fromOffset(440, 296), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 15 }, root, "small")
+Ui.pic(ask, "crown", { Size = UDim2.fromOffset(110, 110), Position = UDim2.new(0.5, 0, 0, -34), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 })
 local askTitle = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 14), Font = TITLE_FONT, TextSize = 32, Text = "Rebirth", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
-local askGain = label({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), Font = TITLE_FONT, TextSize = 25, TextColor3 = LEAF_LIP, Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
+local askGain = label({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), Font = TITLE_FONT, TextSize = 25, TextColor3 = rgb(255, 214, 70), Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
 local askLines = label({ Size = UDim2.new(1, -56, 0, 130), Position = UDim2.fromOffset(28, 100), TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, Text = "", ZIndex = 16 }, ask)
 local askYes = chunky(ask, UDim2.fromOffset(230, 60), UDim2.fromOffset(24, 214), LEAF, LEAF_LIP)
 askYes.button.Name = "Yes"
@@ -747,7 +784,7 @@ local askNo = chunky(ask, UDim2.fromOffset(150, 60), UDim2.fromOffset(266, 214),
 askNo.button.Name = "No"
 label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = PAPER, Text = "Not yet", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 }, askNo.button)
 for _, b in { askYes, askNo } do
-	b.holder.ZIndex, b.button.ZIndex = 16, 16
+	b.holder.ZIndex = 16
 end
 Ui.fitPanel(ask, 440, 296)
 local function setAsk(open: boolean)
@@ -815,21 +852,21 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inp
 		return
 	end
 	local isTouch = inputType == Enum.ProximityPromptInputType.Touch
-	local board = make("BillboardGui", { Name = "Prompt", Adornee = prompt.Parent, Size = UDim2.fromOffset(190, 50), StudsOffsetWorldSpace = Vector3.new(0, if prompt.Parent and prompt.Parent.Name == "Head" then -1.6 else 3, 0), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false }, player.PlayerGui)
-	local card = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = PAPER, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, board)
-	corner(card, 10)
-	stroke(card, LEATHER, 3)
-	local key = make("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = LEATHER, BorderSizePixel = 0 }, card)
-	corner(key, 7)
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = if isTouch then 13 else 20, TextColor3 = PAPER, Text = if isTouch then "TAP" elseif inputType == Enum.ProximityPromptInputType.Gamepad then "X" else "E", TextXAlignment = Enum.TextXAlignment.Center }, key)
-	local fill = make("Frame", { Size = UDim2.new(0, 0, 0, 4), Position = UDim2.new(0, 8, 1, -7), BackgroundColor3 = LEAF, BorderSizePixel = 0 }, card)
+	local board = make("BillboardGui", { Name = "Prompt", Adornee = prompt.Parent, Size = UDim2.fromOffset(204, 50), StudsOffsetWorldSpace = Vector3.new(0, if prompt.Parent and prompt.Parent.Name == "Head" then -1.6 else 3, 0), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false }, player.PlayerGui)
+	local card = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.25, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, board)
+	corner(card, 25)
+	Ui.skin(card, "pill", 0.7, 0, false)
+	local key = chunky(card, UDim2.fromOffset(42, 44), UDim2.fromOffset(5, 3), LEAF, LEAF_LIP)
+	key.button.Active, key.button.Interactable = false, false
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = if isTouch then 14 else 23, TextColor3 = WHITE, Text = if isTouch then "TAP" elseif inputType == Enum.ProximityPromptInputType.Gamepad then "X" else "E", TextXAlignment = CENTRE }, key.button)
+	local fill = make("Frame", { Size = UDim2.new(0, 0, 0, 4), Position = UDim2.new(0, 54, 1, -8), BackgroundColor3 = LEAF_LIP, BorderSizePixel = 0 }, card)
 	corner(fill, 4)
-	label({ Size = UDim2.new(1, -56, 0, 22), Position = UDim2.fromOffset(50, 5), Font = TITLE_FONT, TextSize = 18, Text = prompt.ActionText, TextTruncate = Enum.TextTruncate.AtEnd }, card)
-	label({ Size = UDim2.new(1, -56, 0, 16), Position = UDim2.fromOffset(50, 26), TextSize = 13, TextColor3 = INK_SOFT, Text = prompt.ObjectText, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	label({ Size = UDim2.new(1, -72, 0, 22), Position = UDim2.fromOffset(54, 4), Font = TITLE_FONT, TextSize = 19, Text = prompt.ActionText, TextTruncate = Enum.TextTruncate.AtEnd }, card)
+	label({ Size = UDim2.new(1, -72, 0, 16), Position = UDim2.fromOffset(54, 25), FontFace = BODY_HEAVY, TextSize = 14, TextColor3 = INK_SOFT, Text = prompt.ObjectText, TextTruncate = Enum.TextTruncate.AtEnd }, card)
 	local connections = {}
 	table.insert(connections, prompt.PromptButtonHoldBegan:Connect(function()
 		fill.Size = UDim2.new(0, 0, 0, 4)
-		tween(fill, math.max(prompt.HoldDuration, 0.05), { Size = UDim2.new(1, -16, 0, 4) }, Enum.EasingStyle.Linear)
+		tween(fill, math.max(prompt.HoldDuration, 0.05), { Size = UDim2.new(1, -78, 0, 4) }, Enum.EasingStyle.Linear)
 	end))
 	table.insert(connections, prompt.PromptButtonHoldEnded:Connect(function()
 		tween(fill, 0.1, { Size = UDim2.new(0, 0, 0, 4) })
@@ -930,66 +967,57 @@ function arrangeButtons(slide: boolean)
 		end
 	end
 	local rows = 0
-	for i, action in UPGRADES do
+	for _, action in UPGRADES do
 		local holder = buttons[action].holder
-		if compact then
-			put(holder, UDim2.new(1, -158, 0, (i - 1) * 58))
-		else
-			put(holder, UDim2.fromOffset(0, rows * 80))
-		end
+		put(holder, UDim2.fromOffset(0, rows * (if compact then 52 else 72)))
 		rows += if holder.Visible then 1 else 0
 	end
-	local n = 0
+	-- the pictures stand in two columns; as they come in they stay centred on the left edge
+	local n, cell = 0, if compact then 66 else 82
+	local height = if compact then 0 else -#small / 2 * cell / 2
 	for _, b in small do
-		local column, row = n % 2, n // 2
-		put(b.holder, if compact then UDim2.fromOffset(column * 100, row * 58) else UDim2.fromOffset(column * 119, rows * 80 + 8 + row * 60))
+		put(b.holder, UDim2.fromOffset(n % 2 * cell, height + n // 2 * (cell + 2)))
 		n += if b.holder.Visible then 1 else 0
 	end
 end
 Ui.onLayout(function(m)
 	local c = m.compact
-	stack.Position = if c then UDim2.fromOffset(12, 74) else UDim2.new(0, 16, 0.5, -184)
-	stack.Size = if c then UDim2.new(1, -24, 0, 190) else UDim2.fromOffset(230, 422)
 	compact = c
+	menu.Position = if c then UDim2.fromOffset(10, 64) else UDim2.new(0, 14, 0.5, 0)
+	stack.Position = if c then UDim2.new(1, -170, 0, 172) else UDim2.new(1, -228, 0.5, -130)
 	for _, action in UPGRADES do
 		local b = buttons[action]
-		b.holder.Size = if c then UDim2.fromOffset(158, 52) else UDim2.fromOffset(230, 70)
-		b.title.TextSize = if c then 17 else 22
-		b.title.Position = UDim2.fromOffset(if c then 11 else 14, if c then 3 else 9)
-		b.sub.TextSize = if c then 14 else 16
-		b.dot.Position = UDim2.fromOffset(if c then 11 else 14, if c then 26 else 39)
-		b.dot.Size = UDim2.fromOffset(if c then 14 else 16, if c then 14 else 16)
+		b.holder.Size = if c then UDim2.fromOffset(160, 48) else UDim2.fromOffset(212, 64)
+		b.icon.Size, b.icon.Position = UDim2.fromOffset(if c then 46 else 62, if c then 46 else 62), UDim2.new(0, if c then 24 else 33, 0.5, -2)
+		b.title.Size, b.title.Position, b.title.TextSize = UDim2.new(1, if c then -50 else -68, 0, 24), UDim2.fromOffset(if c then 49 else 66, if c then 1 else 6), if c then 17 else 22
+		b.dot.Size, b.dot.Position = UDim2.fromOffset(if c then 18 else 22, if c then 18 else 22), UDim2.fromOffset(if c then 48 else 65, if c then 22 else 31)
+		b.sub.Size, b.sub.TextSize = UDim2.new(1, if c then -70 else -92, 0, 20), if c then 15 else 18
 	end
 	for _, b in small do
-		b.holder.Size = if c then UDim2.fromOffset(94, 52) else UDim2.fromOffset(111, 52)
+		b.holder.Size = if c then UDim2.fromOffset(62, 62) else UDim2.fromOffset(78, 80)
+		b.word.TextSize = if c then 13 else 16
 	end
 	arrangeButtons(false)
-	homeLabel.TextSize = if c then 16 else 19
 
-	plate.Size = if c then UDim2.fromOffset(212, 56) else UDim2.fromOffset(300, 78)
-	plate.Position = UDim2.new(0.5, 0, 0, if c then 8 else 14)
-	plateCoin.Size = UDim2.fromOffset(if c then 30 else 40, if c then 30 else 40)
-	plateCoin.Position = UDim2.fromOffset(if c then 12 else 18, if c then 13 else 19)
-	coinLabel.Position = UDim2.fromOffset(if c then 52 else 68, if c then 3 else 8)
-	coinLabel.Size = UDim2.new(1, if c then -56 else -78, 0, if c then 30 else 40)
-	coinSize = if c then 26 else 36
+	plate.Size, plate.Position = UDim2.fromOffset(0, if c then 36 else 50), UDim2.new(0.5, 0, 0, if c then 4 else 8)
+	plateCoin.Size = UDim2.fromOffset(if c then 40 else 56, if c then 40 else 56)
+	coinSize = if c then 29 else 42
 	coinLabel.TextSize = coinSize
-	incomeLabel.Position = UDim2.fromOffset(if c then 53 else 69, if c then 32 else 48)
-	incomeLabel.TextSize = if c then 13 else 16
+	incomeLabel.Position, incomeLabel.TextSize = UDim2.new(0.5, 0, 0, if c then 38 else 56), if c then 14 else 17
 
-	bagPlate.Size = if c then UDim2.fromOffset(300, 44) else UDim2.fromOffset(420, 62)
-	bagPlate.Position = UDim2.new(0.5, 0, 1, if c then -math.round(66 / m.scale) else -84)
-	healthTrack.Position = UDim2.fromOffset(12, if c then 6 else 9)
-	healthTrack.Size = UDim2.new(1, -24, 0, if c then 15 else 20)
-	healthLabel.TextSize = if c then 11 else 14
-	bagLabel.Position = UDim2.fromOffset(0, if c then 22 else 33)
-	bagLabel.Size = UDim2.new(1, 0, 0, if c then 20 else 24)
-	bagLabel.TextSize = if c then 13 else 16
+	bagRow.Position = UDim2.new(0.5, 0, 1, if c then -math.round(62 / m.scale) else -78)
+	for _, one in { bagCount, bedCount, penCount } do
+		one.chip.Size = if c then UDim2.fromOffset(84, 28) else UDim2.fromOffset(98, 34)
+		one.text.TextSize = if c then 15 else 18
+	end
+	bagRow.Size = UDim2.fromOffset(500, if c then 28 else 34)
+	healthBar.Position = UDim2.new(0.5, 0, 1, bagRow.Position.Y.Offset - (if c then 32 else 40))
+	healthBar.Size = UDim2.fromOffset(if c then 260 else 330, 34)
 	-- on phones finds are announced under the guide: the right side belongs to the upgrade buttons
 	feed.AnchorPoint = Vector2.new(if c then 0.5 else 1, 0)
-	feed.Position = if c then UDim2.new(0.5, 0, 0, 138) else UDim2.new(1, -16, 0, 134)
-	campBar.Position = UDim2.new(0.5, 0, 1, bagPlate.Position.Y.Offset - bagPlate.Size.Y.Offset - 10)
-	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 70)
+	feed.Position = if c then UDim2.new(0.5, 0, 0, 118) else UDim2.new(1, -18, 0, 76)
+	campBar.Position = UDim2.new(0.5, 0, 1, bagRow.Position.Y.Offset - (if c then 34 else 44))
+	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 72)
 	feedLayout.HorizontalAlignment = if c then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Right
 	saveLabel.Visible = not c
 	if showButtons then
@@ -1003,9 +1031,9 @@ local function setButton(action: string, title: string, cost: number?, coins: nu
 	b.title.Text = title
 	b.sub.Text = if cost then short(cost) else doneText
 	b.dot.Visible = cost ~= nil
-	b.sub.Position = UDim2.fromOffset(if cost then b.dot.Position.X.Offset + 22 else b.dot.Position.X.Offset, b.dot.Position.Y.Offset - 2)
+	b.sub.Position = UDim2.fromOffset(b.dot.Position.X.Offset + (if cost then b.dot.Size.X.Offset + 3 else 2), b.dot.Position.Y.Offset + (if compact then -1 else 1))
 	b.button.BackgroundColor3 = if canPay then LEAF else IDLE
-	b.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP
+	b.icon.ImageTransparency = if canPay then 0 else 0.25
 end
 
 local function trim(n: number): string
@@ -1016,9 +1044,9 @@ function showButtons()
 	if not state then
 		return
 	end
-	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "At the maximum")
-	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed)):gsub("%.0$", ""), state.speedCost, state.coins, "At the maximum")
-	setButton("Rebirth", if state.rebirthCost then "Rebirth for x" .. trim(GameData.rebirthMult(state.rebirth + 1)) else "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
+	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "Maximum")
+	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed)):gsub("%.0$", ""), state.speedCost, state.coins, "Maximum")
+	setButton("Rebirth", if state.rebirthCost then "Rebirth x" .. trim(GameData.rebirthMult(state.rebirth + 1)) else "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
 end
 
 local shownCoins = 0
@@ -1026,14 +1054,17 @@ StateRemote.OnClientEvent:Connect(function(state)
 	lastState = state
 	if state.coins > shownCoins and shownCoins > 0 then
 		-- a small bump when coins arrive
-		coinLabel.TextSize = coinSize + 5
-		tween(coinLabel, 0.25, { TextSize = coinSize })
+		coinBump.Scale = 1.28
+		tween(coinBump, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 	shownCoins = state.coins
 	coinLabel.Text = if state.coins < 1e9 then commas(state.coins) else short(state.coins)
-	incomeLabel.Text = "+" .. short(state.income) .. " every " .. GameData.TICK_SECONDS .. " s" .. (if state.boost > 1 then "  (x" .. string.format("%.1f", state.boost):gsub("%.0$", "") .. ")" else "")
+	incomeLabel.Text = "+" .. short(state.income) .. " / " .. GameData.TICK_SECONDS .. " s" .. (if state.boost > 1 then "  (x" .. string.format("%.1f", state.boost):gsub("%.0$", "") .. ")" else "")
 	showButtons()
-	bagLabel.Text = "Bag <b>" .. state.bag .. "</b> of " .. state.bagMax .. "     Beds <b>" .. state.beds .. "</b> of " .. state.bedCount .. "     Pen <b>" .. state.pen .. "</b> of " .. state.penSlots
+	bagCount.text.Text = state.bag .. "/" .. state.bagMax
+	bagCount.text.TextColor3 = if state.bag >= state.bagMax then rgb(255, 150, 130) else INK
+	bedCount.text.Text = state.beds .. "/" .. state.bedCount
+	penCount.text.Text = state.pen .. "/" .. state.penSlots
 	homeReadyAt = os.clock() + state.homeWait
 	saveLabel.Text = if state.saving then "" else "Test session: progress is not saved"
 	reveal(state)
@@ -1070,9 +1101,8 @@ end
 task.spawn(function()
 	while true do
 		local wait = math.ceil(homeReadyAt - os.clock())
-		homeLabel.Text = if wait > 0 then string.format("Camp %d:%02d", math.floor(wait / 60), wait % 60) else "To Camp"
-		homeButton.button.BackgroundColor3 = if wait > 0 then IDLE else LEATHER
-		homeButton.holder.BackgroundColor3 = if wait > 0 then IDLE_LIP else LEATHER_DARK
+		homeLabel.Text = if wait > 0 then string.format("%d:%02d", math.floor(wait / 60), wait % 60) else "To Camp"
+		homeButton.image.ImageTransparency = if wait > 0 then 0.5 else 0
 		task.wait(0.5)
 	end
 end)

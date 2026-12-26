@@ -77,16 +77,7 @@ local function drawRings(parent: Instance, thickness: number)
 	end
 end
 local function arrow(parent: Instance, size: number)
-	-- a paper plane from above: two leaning strokes, turned with the player
-	local a = make("Frame", { Name = "Me", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 9 }, parent)
-	for _, side in { -1, 1 } do
-		local back = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + side * 0.17, 0.5), Size = UDim2.fromScale(0.4, 1), Rotation = side * -24, BackgroundColor3 = Ui.LEATHER_DARK, BorderSizePixel = 0, ZIndex = 9 }, a)
-		corner(back, 4)
-	end
-	for _, side in { -1, 1 } do
-		local front = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + side * 0.16, 0.5), Size = UDim2.fromScale(0.2, 0.78), Rotation = side * -24, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 10 }, a)
-		corner(front, 3)
-	end
+	local a = Ui.pic(parent, "arrow", { Name = "Me", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = 9 })
 	return a
 end
 
@@ -113,7 +104,7 @@ local function marks(parent: Instance, big: boolean)
 		d.round.CornerRadius = UDim.new(0, if diamond then 2 else 99)
 		d.edge.Color = edge
 		if text and not d.text then
-			d.text = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(160, 16), Font = Ui.TITLE_FONT, TextSize = 14, TextColor3 = Ui.INK, TextStrokeColor3 = Ui.PAPER, TextStrokeTransparency = 0.3, TextXAlignment = CENTRE, ZIndex = 7, Text = "" }, d.frame)
+			d.text = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(160, 16), Font = Ui.TITLE_FONT, TextSize = 14, TextStrokeColor3 = Ui.OUTLINE, TextStrokeTransparency = 0.1, TextXAlignment = CENTRE, ZIndex = 7, Text = "" }, d.frame)
 		end
 		if d.text then
 			d.text.Text = text or ""
@@ -167,28 +158,20 @@ end
 ----------------------------------------------------------------------------------------------------
 local _, root = Ui.screen("Map", 3)
 local SEEN = 760 -- studs across
-local frame = make("TextButton", { Name = "Minimap", AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
-corner(frame, 14)
-stroke(frame, Ui.LEATHER_DARK, 2)
-local window = make("Frame", { Name = "Window", BackgroundColor3 = COLORS[0], BorderSizePixel = 0, ClipsDescendants = true }, frame)
+local frame = make("TextButton", { Name = "Minimap", AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false }, root)
+-- a CanvasGroup, because only it cuts what it holds to a circle
+local window = make("CanvasGroup", { Name = "Window", BackgroundColor3 = COLORS[0], BorderSizePixel = 0 }, frame)
+corner(window, 999)
 local sheet = make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, window)
+local wreath = Ui.pic(frame, "ring", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 11 })
 drawIsland(sheet)
 drawRings(sheet, 2)
 local drawMarks = marks(sheet, false)
-local me = arrow(window, 22)
-me.Position = UDim2.fromScale(0.5, 0.5)
+local me = arrow(frame, 30)
 -- the ring you are in, and what it does to Luck
-local strip = make("Frame", { Name = "Strip", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1) }, frame)
-local ringLabel = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 16, TextColor3 = Ui.PAPER, Text = "", TextXAlignment = CENTRE }, strip)
-local keyCap = Ui.keyCap(frame, "M", 20, UDim2.fromOffset(10, 10))
-keyCap.BackgroundColor3 = Ui.LEATHER_DARK
-keyCap.BackgroundTransparency = 0.15
-keyCap.ZIndex = 12
-for _, l in keyCap:GetDescendants() do
-	if l:IsA("TextLabel") then
-		l.ZIndex = 13
-	end
-end
+local strip = make("Frame", { Name = "Strip", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 12 }, frame)
+local ringLabel = Ui.edge(label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 16, Text = "", TextXAlignment = CENTRE, ZIndex = 13 }, strip), 2.5)
+local keyCap = Ui.edge(label({ Name = "Key", Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.075), Font = Ui.TITLE_FONT, TextSize = 18, Text = "M", TextXAlignment = CENTRE, ZIndex = 13 }, frame), 2.5)
 local function showKey()
 	keyCap.Visible = not Ui.isTouch()
 end
@@ -197,21 +180,25 @@ showKey()
 local side = 180
 Ui.onLayout(function(m)
 	local c = m.compact
-	side = if c then 96 else 186
-	frame.Position = if c then UDim2.new(1, -12, 0, 74 + 3 * 58 + 6 + 96 + 24) else UDim2.new(1, -16, 1, -16)
-	frame.Size = UDim2.fromOffset(side + 12, side + (if c then 28 else 34))
-	window.Size, window.Position = UDim2.fromOffset(side, side), UDim2.fromOffset(6, 6)
-	strip.Size, strip.Position = UDim2.new(1, 0, 0, if c then 20 else 28), UDim2.fromScale(0, 1)
-	ringLabel.TextSize = if c then 12 else 16
-	local whole = side * WIDTH / SEEN
-	sheet.Size = UDim2.fromOffset(whole, whole)
+	side = if c then 84 else 150
+	local whole = side / 0.78 -- the vines round it
+	frame.AnchorPoint = Vector2.new(1, if c then 0 else 1)
+	frame.Position = if c then UDim2.new(1, -8, 0, 44) else UDim2.new(1, -14, 1, -26)
+	frame.Size = UDim2.fromOffset(whole, whole)
+	wreath.Size, wreath.Position = UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5)
+	window.Size, window.Position = UDim2.fromOffset(side, side), UDim2.fromOffset((whole - side) / 2, (whole - side) / 2)
+	me.Position = UDim2.fromScale(0.5, 0.5)
+	strip.Size, strip.Position = UDim2.new(1, 60, 0, 20), UDim2.fromScale(0.5, 0.97)
+	ringLabel.TextSize = if c then 13 else 17
+	local island = side * WIDTH / SEEN
+	sheet.Size = UDim2.fromOffset(island, island)
 end)
 
 ----------------------------------------------------------------------------------------------------
 -- the whole island
 ----------------------------------------------------------------------------------------------------
 local _, bigRoot = Ui.screen("BigMap", 6) -- over the HUD, like every other panel
-local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, bigRoot)
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, bigRoot)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, bigRoot)
 local _, headLine, closeButton = Ui.panelHead(panel, "Island Map")
 headLine.Text = "The further from camp, the more Luck, and the more danger."
@@ -223,8 +210,8 @@ local bigMe = nil
 Ui.fitPanel(panel, BIG + 20, BIG + 94)
 Ui.onLayout(function(m)
 	-- on a phone the map keeps its full width and shows what fits in height, centred on the player when it opens
-	local k = math.min(1, (m.width - 16) / (BIG + 20))
-	local h = math.min(BIG + 94, (m.height - 14) / k) - 94
+	local k = math.min(1, (m.width - 72) / (BIG + 20))
+	local h = math.min(BIG + 94, (m.height - (if m.compact then 66 else 86)) / k) - 94
 	local size = math.max(h, math.min(BIG, h * 1.35))
 	bigSheet.Size = UDim2.fromOffset(size, size)
 end)
@@ -234,7 +221,7 @@ local function buildBig()
 	drawBigMarks = marks(bigSheet, true)
 	bigMe = arrow(bigSheet, 28)
 	-- what the coloured dots are
-	local legend = paper({ Name = "Legend", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.fromOffset(142, 24 * (#GameData.TIERS - 3) + 12), ZIndex = 11 }, bigWindow)
+	local legend = paper({ Name = "Legend", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), BackgroundTransparency = 0.15, Size = UDim2.fromOffset(142, 24 * (#GameData.TIERS - 3) + 12), ZIndex = 11 }, bigWindow, "tile")
 	for i = 4, #GameData.TIERS do
 		local y = 6 + (i - 4) * 24
 		local d = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(18, y + 12), Size = UDim2.fromOffset(11, 11), BackgroundColor3 = GameData.TIERS[i].color, BorderSizePixel = 0, ZIndex = 12 }, legend)
@@ -243,13 +230,13 @@ local function buildBig()
 		label({ Position = UDim2.fromOffset(34, y), Size = UDim2.fromOffset(104, 24), FontFace = Ui.BODY_HEAVY, TextSize = 15, Text = GameData.TIERS[i].name, ZIndex = 12 }, legend)
 	end
 	for _, place in PLACES do
-		label({ AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(Vector3.new(place.x, 0, place.z)), Size = UDim2.fromOffset(120, 18), Font = Ui.TITLE_FONT, TextSize = 15, TextColor3 = Ui.INK, TextStrokeColor3 = Ui.PAPER, TextStrokeTransparency = 0.45, TextXAlignment = CENTRE, Text = place.name, ZIndex = 5 }, bigSheet)
+		label({ AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(Vector3.new(place.x, 0, place.z)), Size = UDim2.fromOffset(120, 18), Font = Ui.TITLE_FONT, TextSize = 15, TextStrokeColor3 = Ui.OUTLINE, TextStrokeTransparency = 0.1, TextXAlignment = CENTRE, Text = place.name, ZIndex = 5 }, bigSheet)
 	end
 	-- ring names, written along their inner edge north of the camps
 	for i, zone in GameData.ZONES do
 		if i > 1 then
 			local at = HUB + Vector3.new(0, 0, -(zone.from + (if i == 2 then 150 else 90)))
-			local tag = paper({ AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(at), Size = UDim2.fromOffset(if zone.luck > 1 then 176 else 100, 26), ZIndex = 5 }, bigSheet)
+			local tag = paper({ AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(at), Size = UDim2.fromOffset(if zone.luck > 1 then 196 else 120, 30), ZIndex = 5 }, bigSheet, "pill")
 			label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 15, TextXAlignment = CENTRE, Text = zone.name .. (if zone.luck > 1 then "  Luck x" .. zone.luck else ""), ZIndex = 6 }, tag)
 		end
 	end

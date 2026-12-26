@@ -13,22 +13,19 @@ local _, root = Ui.screen("Settings", 6)
 ----------------------------------------------------------------------------------------------------
 -- the gear
 ----------------------------------------------------------------------------------------------------
-local gear = chunky(root, UDim2.fromOffset(50, 50), UDim2.new(), Ui.LEATHER, Ui.LEATHER_DARK)
-gear.button.Name = "Gear"
-local wheel = make("Frame", { Name = "Wheel", BackgroundTransparency = 1, Size = UDim2.fromScale(0.64, 0.64), Position = UDim2.fromScale(0.5, 0.53), AnchorPoint = Vector2.new(0.5, 0.5), SizeConstraint = Enum.SizeConstraint.RelativeYY }, gear.button)
-for i = 0, 3 do
-	local tooth = make("Frame", { Size = UDim2.fromScale(0.25, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = i * 45, BackgroundColor3 = Ui.PAPER, BorderSizePixel = 0 }, wheel)
-	corner(tooth, 2)
-end
-local disc = make("Frame", { Size = UDim2.fromScale(0.72, 0.72), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Ui.PAPER, BorderSizePixel = 0 }, wheel)
-corner(disc, 40)
-local hole = make("Frame", { Size = UDim2.fromScale(0.3, 0.3), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, wheel)
-corner(hole, 40)
+local gear = make("TextButton", { Name = "Gear", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0) }, root)
+local wheel = Ui.pic(gear, "gear", { Name = "Wheel", Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5) })
+gear.MouseEnter:Connect(function()
+	tween(wheel, 0.3, { Rotation = 45 }, Enum.EasingStyle.Back)
+end)
+gear.MouseLeave:Connect(function()
+	tween(wheel, 0.3, { Rotation = 0 }, Enum.EasingStyle.Back)
+end)
 Ui.onLayout(function(m)
-	-- left of the coins
-	local s = if m.compact then 44 else 50
-	gear.holder.Size = UDim2.fromOffset(s, s)
-	gear.holder.Position = UDim2.new(0.5, if m.compact then -106 - 8 - s else -150 - 12 - s, 0, if m.compact then 14 else 28)
+	-- in the corner, beside the clocks
+	local s = if m.compact then 40 else 46
+	gear.Size = UDim2.fromOffset(s, s)
+	gear.Position = UDim2.new(1, if m.compact then -8 else -14, 0, if m.compact then 4 else 11)
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -36,18 +33,18 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- `off`: the field of the save that is true when the switch shows Off. `on`: the same for On.
 local ROWS = {
-	{ off = "musicOff", name = "Music", text = "A quiet tune now and then." },
-	{ off = "sfxOff", name = "Sounds", text = "Animals, weather, picking and planting." },
-	{ on = "lowGfx", name = "Low graphics", text = "If the game feels slow: fewer plants and no shadows." },
-	{ off = "auraOff", name = "My glow", text = "The light of your rarest find. Everyone can see it." },
+	{ off = "musicOff", icon = "note", name = "Music", text = "A quiet tune now and then." },
+	{ off = "sfxOff", icon = "speaker", name = "Sounds", text = "Animals, weather, picking and planting." },
+	{ on = "lowGfx", icon = "bolt", name = "Low graphics", text = "If the game feels slow: fewer plants and no shadows." },
+	{ off = "auraOff", icon = "star", name = "My glow", text = "The light of your rarest find. Everyone can see it." },
 }
 local HEIGHT = #ROWS * 84 + 12
-local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Settings")
 headLine.Text = "Kept with your save."
 local body = Ui.scroller(panel, 74, HEIGHT)
-Ui.fitPanel(panel, 580, 74 + HEIGHT + 6, body, 74, 6)
+Ui.fitPanel(panel, 620, 74 + HEIGHT + 6, body, 74, 6)
 
 local function show(row, on: boolean, slide: boolean)
 	row.isOn = on
@@ -59,16 +56,16 @@ local function show(row, on: boolean, slide: boolean)
 end
 for i, row in ROWS do
 	local y = 8 + (i - 1) * 84
-	if i > 1 then
-		make("Frame", { Size = UDim2.new(1, -44, 0, 2), Position = UDim2.fromOffset(22, y - 1), BackgroundColor3 = Ui.PAPER_EDGE, BorderSizePixel = 0 }, body)
-	end
-	label({ Size = UDim2.new(1, -160, 0, 28), Position = UDim2.fromOffset(24, y + 14), Font = Ui.TITLE_FONT, TextSize = 23, Text = row.name }, body)
-	label({ Size = UDim2.new(1, -160, 0, 22), Position = UDim2.fromOffset(24, y + 43), TextSize = 16, TextColor3 = Ui.INK_SOFT, Text = row.text }, body)
+	local tile = Ui.tile(make("Frame", { Size = UDim2.new(1, -36, 0, 76), Position = UDim2.fromOffset(18, y + 4), BackgroundColor3 = Ui.CARD, BorderSizePixel = 0 }, body))
+	corner(tile, 12)
+	Ui.pic(body, row.icon, { Size = UDim2.fromOffset(62, 62), Position = UDim2.fromOffset(28, y + 10), ZIndex = 2 })
+	label({ Size = UDim2.new(1, -230, 0, 28), Position = UDim2.fromOffset(100, y + 13), Font = Ui.TITLE_FONT, TextSize = 23, Text = row.name, ZIndex = 2 }, body)
+	label({ Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(100, y + 41), TextSize = 15, TextColor3 = Ui.INK_SOFT, Text = row.text, ZIndex = 2 }, body)
 	-- the whole row can be pressed
 	local press = make("TextButton", { Name = row.off or row.on, Size = UDim2.new(1, 0, 0, 84), Position = UDim2.fromOffset(0, y), BackgroundTransparency = 1, Text = "", ZIndex = 4 }, body)
-	row.track = make("Frame", { Size = UDim2.fromOffset(92, 42), Position = UDim2.new(1, -120, 0, y + 21), BackgroundColor3 = Ui.LEAF, BorderSizePixel = 0 }, body)
+	row.track = make("Frame", { Size = UDim2.fromOffset(92, 42), Position = UDim2.new(1, -126, 0, y + 21), BackgroundColor3 = Ui.LEAF, BorderSizePixel = 0, ZIndex = 2 }, body)
 	corner(row.track, 21)
-	stroke(row.track, Ui.LEATHER_DARK, 2)
+	stroke(row.track, Ui.OUTLINE, 3)
 	row.word = label({ Size = UDim2.new(0, 44, 1, 0), Font = Ui.TITLE_FONT, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE, ZIndex = 2 }, row.track)
 	row.knob = make("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Ui.PAPER, BorderSizePixel = 0, ZIndex = 3 }, row.track)
 	corner(row.knob, 17)
@@ -85,7 +82,8 @@ local function setOpen(open: boolean)
 	panel.Visible = open
 	Ui.covering("settings", open)
 end
-gear.button.MouseButton1Click:Connect(function()
+gear.MouseButton1Click:Connect(function()
+	Ui.sound:Fire("click")
 	Ui.panel:Fire("settings")
 end)
 closeButton.MouseButton1Click:Connect(function()

@@ -1,6 +1,9 @@
--- The game's look, shared by every screen: colours, fonts and the paper-and-leather building blocks.
+-- The game's look, shared by every screen: bamboo frames, carved signs, jelly buttons, and the icons (Shared/UiArt).
+-- Every picture is laid over a plain shape in the same colour, so a device that cannot show the pictures still gets a clean screen.
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local AssetService = game:GetService("AssetService")
+local EncodingService = game:GetService("EncodingService")
 local Ui = {}
 Ui.sound = Instance.new("BindableEvent") -- fire the name of a sound; Client/Sounds plays it
 Ui.shout = Instance.new("BindableEvent") -- (title, text, colour, seconds): a big announcement; Client/Events shows it
@@ -18,14 +21,16 @@ function Ui.isTouch(): boolean
 end
 
 local rgb = Color3.fromRGB
-local PAPER, PAPER_DARK, PAPER_EDGE = rgb(244, 232, 201), rgb(228, 211, 170), rgb(201, 180, 134)
-local INK, INK_SOFT = rgb(46, 34, 24), rgb(112, 92, 68)
-local LEATHER, LEATHER_DARK = rgb(118, 76, 42), rgb(78, 48, 26)
-local LEAF, LEAF_LIP = rgb(64, 160, 70), rgb(36, 104, 46)
-local IDLE, IDLE_LIP = rgb(176, 160, 132), rgb(128, 112, 88)
-local BRASS, BRASS_DARK = rgb(246, 190, 56), rgb(176, 120, 22)
-local STAMP = rgb(196, 62, 44)
-local SKY, SKY_LIP = rgb(52, 128, 160), rgb(30, 84, 108)
+local PAPER = rgb(255, 247, 224) -- the colour of words
+local INK, INK_SOFT = PAPER, rgb(188, 222, 184)
+local PANEL, CARD, PAPER_DARK, PAPER_EDGE = rgb(18, 58, 42), rgb(44, 116, 82), rgb(18, 50, 38), rgb(12, 36, 26)
+local LEATHER, LEATHER_DARK = rgb(176, 108, 54), rgb(30, 20, 12)
+local LEAF, LEAF_LIP = rgb(98, 212, 44), rgb(152, 240, 98)
+local IDLE, IDLE_LIP = rgb(132, 152, 140), rgb(90, 106, 96)
+local BRASS, BRASS_DARK = rgb(255, 196, 42), rgb(196, 118, 14)
+local STAMP = rgb(255, 82, 66)
+local SKY, SKY_LIP = rgb(54, 176, 250), rgb(24, 98, 156)
+local OUTLINE = rgb(14, 30, 18)
 local TITLE_FONT = Enum.Font.FredokaOne
 local BODY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Bold)
 local BODY_HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.ExtraBold)
@@ -33,7 +38,7 @@ local BODY_HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWe
 ----------------------------------------------------------------------------------------------------
 -- small builders
 ----------------------------------------------------------------------------------------------------
-local function make(class: string, props, parent: Instance?)
+local function make(class: string, props, parent: Instance?): any
 	local inst = Instance.new(class)
 	for key, value in props do
 		(inst :: any)[key] = value
@@ -55,10 +60,10 @@ end
 local function hex(c: Color3): string
 	return string.format("#%02x%02x%02x", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
 end
--- tier colours are picked for the 3D world; on paper they need to be darker to read
+-- tier colours are picked for the 3D world; as words on a dark panel they need to be lighter
 local function onPaper(c: Color3): Color3
 	local h, s, v = c:ToHSV()
-	return Color3.fromHSV(h, math.max(s, 0.55), math.min(v, 0.62))
+	return Color3.fromHSV(h, math.min(s, 0.62), math.max(v, 0.96))
 end
 local function label(props, parent: Instance?)
 	local base = { BackgroundTransparency = 1, TextColor3 = INK, FontFace = BODY, TextSize = 16, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }
@@ -70,14 +75,126 @@ local function label(props, parent: Instance?)
 	end
 	return make("TextLabel", base, parent)
 end
-local function paper(props, parent: Instance?)
-	local base = { BackgroundColor3 = PAPER, BorderSizePixel = 0 }
+-- words that stand on their own over the world: a dark edge all round
+function Ui.edge(text: TextLabel, thickness: number?)
+	make("UIStroke", { Color = OUTLINE, Thickness = thickness or 2.5, LineJoinMode = Enum.LineJoinMode.Round }, text)
+	return text
+end
+
+----------------------------------------------------------------------------------------------------
+-- the pictures: one sheet, unpacked once
+----------------------------------------------------------------------------------------------------
+local art = require(script.Parent:WaitForChild("UiArt"))
+local sheet: any = nil -- the whole sheet as image content, or its asset id once it has been uploaded (Tools/UploadArt)
+do
+	local id = script.Parent.UiArt:GetAttribute("Image")
+	if id then
+		sheet = Content.fromUri(id)
+	else
+		local ok, result = pcall(function()
+			local text = {}
+			for i = 1, art.parts do
+				text[i] = (require :: any)(script.Parent:WaitForChild("UiArt" .. i))
+			end
+			local raw = EncodingService:DecompressBuffer(EncodingService:Base64Decode(buffer.fromstring(table.concat(text))), Enum.CompressionAlgorithm.Zstd)
+			local pixels = buffer.create(1024 * 1024 * 4)
+			local from = #art.list * 1024 -- the pictures come after their 256 colours each
+			for n, name in art.list do
+				local place = art.places[name]
+				local x0, y0, w, h = place[1], place[2], place[3], place[4]
+				local colors = table.create(256)
+				for c = 0, 255 do
+					colors[c] = buffer.readu32(raw, (n - 1) * 1024 + c * 4)
+				end
+				for y = 0, h - 1 do
+					local to = ((y0 + y) * 1024 + x0) * 4
+					for x = 0, w - 1 do
+						buffer.writeu32(pixels, to + x * 4, colors[buffer.readu8(raw, from + x)])
+					end
+					from += w
+				end
+			end
+			local image = AssetService:CreateEditableImage({ Size = Vector2.new(1024, 1024) })
+			image:WritePixelsBuffer(Vector2.zero, Vector2.new(1024, 1024), pixels)
+			return Content.fromObject(image)
+		end)
+		if ok then
+			sheet = result
+		else
+			warn("[UiKit] no pictures: " .. tostring(result))
+		end
+	end
+end
+Ui.hasArt = sheet ~= nil
+-- one picture from the sheet. `scale`: for frames, how large their corners are drawn
+local function pic(parent: Instance?, name: string, props, scale: number?): any
+	local place = art.places[name]
+	local base: any = { Name = "Pic", BackgroundTransparency = 1 }
+	if sheet then
+		base.ImageContent = sheet
+		base.ImageRectOffset, base.ImageRectSize = Vector2.new(place[1], place[2]), Vector2.new(place[3], place[4])
+		if place[5] then
+			base.ScaleType, base.SliceCenter, base.SliceScale = Enum.ScaleType.Slice, Rect.new(place[5], place[6], place[7], place[8]), scale or 0.5
+		end
+	end
+	for key, value in props or {} do
+		base[key] = value
+	end
+	return make("ImageLabel", base, parent)
+end
+-- dresses a plain frame in a picture that takes the frame's own BackgroundColor3. `out`: how far it reaches past the frame
+local function skin(frame: GuiObject, name: string, scale: number, out: number?, tint: boolean?): any
+	if not sheet then
+		return nil
+	end
+	local o = out or 0
+	local image = pic(frame, name, { Name = "Skin", Size = UDim2.new(1, o * 2, 1, o * 2), Position = UDim2.fromOffset(-o, -o), ZIndex = 0 }, scale)
+	frame.BackgroundTransparency = 1
+	if tint ~= false then
+		image.ImageColor3 = frame.BackgroundColor3
+		frame:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+			image.ImageColor3 = frame.BackgroundColor3
+		end)
+	end
+	return image
+end
+Ui.pic, Ui.skin = pic, skin
+function Ui.tile(frame: GuiObject)
+	skin(frame, "tile", 0.62)
+	return frame
+end
+function Ui.well(frame: GuiObject)
+	skin(frame, "well", 0.55)
+	return frame
+end
+-- how strongly a dressed frame shows
+function Ui.fade(frame: GuiObject, transparency: number)
+	local image = frame:FindFirstChild("Skin") :: any
+	if image then
+		image.ImageTransparency = transparency
+	else
+		frame.BackgroundTransparency = transparency
+	end
+end
+
+-- what everything stands on. `kind`: "panel" (a bamboo frame), "small" (the same with thinner poles), "tile", or "pill" (floats over the world)
+local function paper(props, parent: Instance?, kind: string?)
+	local base = { BackgroundColor3 = PANEL, BorderSizePixel = 0 }
 	for key, value in props do
 		base[key] = value
 	end
 	local f = make("Frame", base, parent)
-	corner(f, 12)
-	stroke(f, LEATHER, 3)
+	corner(f, if kind == "pill" then 99 else 14)
+	if kind == "pill" then
+		if not skin(f, "pill", 0.5, 0, false) then
+			f.BackgroundTransparency = 0.25
+		end
+	elseif kind == "tile" then
+		f.BackgroundColor3 = CARD
+		Ui.tile(f)
+	else
+		skin(f, "panel", if kind == "small" then 0.46 else 0.62, if kind == "small" then 18 else 25, false)
+	end
 	return f
 end
 -- puts a camera in a viewport so that the model just fills it, seen from `dir`. `aspect`: the viewport's width / height
@@ -95,26 +212,43 @@ function Ui.fitModel(view: Instance, model: Model, dir: Vector3, fov: number, as
 	local camera = make("Camera", { FieldOfView = fov, CFrame = CFrame.lookAt(cf.Position + dir * far * 1.03, cf.Position) }, view);
 	(view :: any).CurrentCamera = camera
 end
--- a drawn coin: brass disc with a darker ring
+-- the coin
 local function coin(parent: Instance, size: number, position: UDim2, anchor: Vector2?)
-	local c = make("Frame", { Size = UDim2.fromOffset(size, size), Position = position, AnchorPoint = anchor or Vector2.zero, BackgroundColor3 = BRASS, BorderSizePixel = 0 }, parent)
-	corner(c, size)
-	stroke(c, BRASS_DARK, math.max(2, size / 9))
-	local inner = make("Frame", { Size = UDim2.fromScale(0.46, 0.46), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = rgb(255, 222, 120), BorderSizePixel = 0 }, c)
-	corner(inner, size)
+	size = math.round(size * 1.18)
+	local c = pic(parent, "coin", { Name = "Coin", Size = UDim2.fromOffset(size, size), Position = position, AnchorPoint = anchor or Vector2.zero, ZIndex = 2 })
+	if not sheet then
+		c.BackgroundTransparency, c.BackgroundColor3 = 0, BRASS
+		corner(c, size)
+		stroke(c, BRASS_DARK, math.max(2, size / 9))
+	end
 	return c
 end
--- a button that sits on a darker lip and sinks when pressed
+-- a button of coloured jelly: it swells under the pointer and squashes when pressed
 local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Color3, lip: Color3)
-	local holder = make("Frame", { Size = size, Position = position, BackgroundColor3 = lip, BorderSizePixel = 0 }, parent)
-	corner(holder, 12)
-	local button = make("TextButton", { Size = UDim2.new(1, 0, 1, -5), BackgroundColor3 = face, BorderSizePixel = 0, AutoButtonColor = false, Text = "" }, holder)
-	corner(button, 12)
-	local shine = make("Frame", { Size = UDim2.new(1, -16, 0, 3), Position = UDim2.fromOffset(8, 5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, button)
-	corner(shine, 3)
-	local down = false
+	local holder = make("Frame", { Size = size, Position = position, BackgroundColor3 = lip, BackgroundTransparency = if sheet then 1 else 0, BorderSizePixel = 0 }, parent)
+	corner(holder, 14)
+	local button = make("TextButton", { Size = UDim2.new(1, 0, 1, -5), Position = UDim2.new(0.5, 0, 0.5, -2), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = face, BorderSizePixel = 0, AutoButtonColor = false, Text = "" }, holder)
+	corner(button, 14)
+	local body = skin(button, "button", 0.5)
+	local shine = nil
+	if body then
+		body.Size, body.Position = UDim2.new(1, 4, 1, 9), UDim2.fromOffset(-2, -2)
+		shine = pic(button, "gloss", { Name = "Shine", Size = body.Size, Position = body.Position, ZIndex = 0 }, 0.5)
+	end
+	-- white words on jelly get a dark edge
+	button.ChildAdded:Connect(function(child)
+		if child:IsA("TextLabel") then
+			make("UIStroke", { Color = OUTLINE, Thickness = 2, Transparency = 0.15, LineJoinMode = Enum.LineJoinMode.Round }, child)
+		end
+	end)
+	local swell = make("UIScale", {}, button)
+	local down, over = false, false
 	local function settle()
-		tween(button, 0.07, { Position = UDim2.fromOffset(0, if down then 4 else 0) })
+		tween(swell, if down then 0.06 else 0.22, { Scale = if down then 0.95 elseif over then 1.035 else 1 }, if down then Enum.EasingStyle.Quad else Enum.EasingStyle.Back)
+		if body then
+			body.Size, body.Position = UDim2.new(1, 4, 1, if down then 6 else 9), UDim2.fromOffset(-2, if down then 1 else -2)
+			shine.Size, shine.Position = body.Size, body.Position
+		end
 	end
 	button.MouseButton1Down:Connect(function()
 		down = true
@@ -124,8 +258,12 @@ local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Colo
 		down = false
 		settle()
 	end)
+	button.MouseEnter:Connect(function()
+		over = not Ui.isTouch()
+		settle()
+	end)
 	button.MouseLeave:Connect(function()
-		down = false
+		down, over = false, false
 		settle()
 	end)
 	button.MouseButton1Click:Connect(function()
@@ -133,7 +271,34 @@ local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Colo
 	end)
 	return { holder = holder, button = button }
 end
-
+-- a button that is only its picture, with a word under it
+function Ui.iconButton(parent: Instance, icon: string, text: string)
+	local holder = make("Frame", { Size = UDim2.fromOffset(76, 78), BackgroundTransparency = 1 }, parent)
+	corner(holder, 18)
+	local button = make("TextButton", { Name = icon, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, holder)
+	local image = pic(button, icon, { Size = UDim2.fromScale(0.78, 0.76), Position = UDim2.fromScale(0.5, 0.38), AnchorPoint = Vector2.new(0.5, 0.5), ScaleType = Enum.ScaleType.Fit })
+	local word = Ui.edge(label({ Size = UDim2.new(1, 20, 0.28, 0), Position = UDim2.fromScale(0.5, 1), AnchorPoint = Vector2.new(0.5, 1), Font = TITLE_FONT, TextSize = 16, Text = text, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 }, button), 2.5)
+	local swell = make("UIScale", {}, image)
+	button.MouseEnter:Connect(function()
+		if not Ui.isTouch() then
+			tween(swell, 0.25, { Scale = 1.14 }, Enum.EasingStyle.Back)
+			tween(image, 0.25, { Rotation = -6 }, Enum.EasingStyle.Back)
+		end
+	end)
+	local function rest()
+		tween(swell, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+		tween(image, 0.25, { Rotation = 0 }, Enum.EasingStyle.Back)
+	end
+	button.MouseLeave:Connect(rest)
+	button.MouseButton1Down:Connect(function()
+		tween(swell, 0.06, { Scale = 0.88 })
+	end)
+	button.MouseButton1Up:Connect(rest)
+	button.MouseButton1Click:Connect(function()
+		Ui.sound:Fire("click")
+	end)
+	return { holder = holder, button = button, image = image, word = word }
+end
 
 ----------------------------------------------------------------------------------------------------
 -- screens. Two layouts: the full one, and a compact one for phones, where the full one would shrink past reading.
@@ -185,9 +350,12 @@ end
 function Ui.fitPanel(panel: Frame, width: number, height: number, body: ScrollingFrame?, head: number?, foot: number?)
 	local scale = make("UIScale", {}, panel)
 	local function fit(m)
-		local k = math.min(1, (m.width - 16) / width)
-		local h = math.min(height, (m.height - 14) / k)
+		-- room for the bamboo all round and for the sign on top
+		local above = if m.compact then 40 else 60
+		local k = math.min(1, (m.width - 72) / width)
+		local h = math.min(height, (m.height - above - 26) / k)
 		scale.Scale = k
+		panel.Position = UDim2.new(0.5, 0, 0.5, (above - 26) / 2)
 		panel.Size = UDim2.fromOffset(width, h)
 		if body then
 			body.Size = UDim2.new(1, 0, 1, -(head or 74) - (foot or 6))
@@ -206,15 +374,23 @@ function Ui.scroller(parent: Instance, top: number, canvasHeight: number, z: num
 	}, parent)
 end
 
--- the leather title bar every panel has, with its Close button
+-- the carved sign over every panel, a line under it, and the red button in the corner
 function Ui.panelHead(panel: Frame, title: string, z: number?)
-	local head = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = z or 1 }, panel)
-	corner(head, 12)
-	make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = LEATHER, BorderSizePixel = 0 }, head)
-	label({ Size = UDim2.fromOffset(400, 36), Position = UDim2.fromOffset(22, 8), Font = TITLE_FONT, TextSize = 30, TextColor3 = PAPER, Text = title }, head)
-	local sub = label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "" }, head)
-	local close = chunky(head, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center }, close.button)
+	local layer = z or 1
+	local head = make("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 74), BackgroundTransparency = 1, ZIndex = layer + 1 }, panel)
+	local sign = make("Frame", { Name = "Sign", Size = UDim2.fromOffset(150 + #title * 19, 104), Position = UDim2.new(0.5, 0, 0, -14), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = LEATHER, BackgroundTransparency = 1, ZIndex = layer + 1 }, head)
+	pic(sign, "plank", { Size = UDim2.fromScale(1, 1), ZIndex = layer + 1 }, 0.8)
+	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 28), Font = TITLE_FONT, TextSize = 38, Text = title, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = layer + 2 }, sign), 3)
+	Ui.onLayout(function(m)
+		local small = sign:FindFirstChildOfClass("UIScale") or make("UIScale", {}, sign)
+		small.Scale = if m.compact then 0.74 else 1
+		sign.Position = UDim2.new(0.5, 0, 0, if m.compact then -8 else -14)
+	end)
+	local sub = label({ Size = UDim2.new(1, -110, 0, 24), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), TextSize = 16, TextColor3 = INK_SOFT, Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = layer + 1 }, head)
+	local close = chunky(head, UDim2.fromOffset(54, 56), UDim2.new(1, -36, 0, -22), STAMP, rgb(130, 36, 26))
+	close.button.Name = "Close"
+	close.holder.ZIndex = layer + 3
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 28, Text = "X", TextXAlignment = Enum.TextXAlignment.Center }, close.button)
 	return head, sub, close.button
 end
 
@@ -256,6 +432,9 @@ Ui.paper = paper
 Ui.coin = coin
 Ui.chunky = chunky
 Ui.PAPER = PAPER
+Ui.PANEL = PANEL
+Ui.CARD = CARD
+Ui.OUTLINE = OUTLINE
 Ui.PAPER_DARK = PAPER_DARK
 Ui.PAPER_EDGE = PAPER_EDGE
 Ui.INK = INK

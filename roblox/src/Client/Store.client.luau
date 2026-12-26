@@ -7,8 +7,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local Odds = require(Shared:WaitForChild("Odds"))
-local PlantModels = require(Shared:WaitForChild("PlantModels"))
-local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local Ui = require(Shared:WaitForChild("UiKit"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local StateRemote, ActionRemote = Remotes:WaitForChild("State"), Remotes:WaitForChild("Action")
@@ -17,133 +15,34 @@ local make, label, paper, chunky, coin, corner, stroke, tween = Ui.make, Ui.labe
 local rgb, onPaper = Ui.rgb, Ui.onPaper
 local CENTRE, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
 local WHITE = Color3.new(1, 1, 1)
-local CARD = rgb(250, 242, 220)
+local CARD = Ui.CARD
 local state = nil
 local prices = {} -- [key] = Robux, as Roblox reports them
 
 local _, root = Ui.screen("Store", 6)
 
 ----------------------------------------------------------------------------------------------------
--- a small drawn picture for each item
+-- a picture for each item, on a tile of its own colour
 ----------------------------------------------------------------------------------------------------
-local function modelView(parent: Instance, model: Model, angle: number, lift: number)
-	local view = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Ambient = rgb(180, 180, 180), LightColor = WHITE, LightDirection = Vector3.new(-1, -2, -1) }, parent)
-	model.Parent = view
-	local cf, extent = model:GetBoundingBox()
-	local camera = make("Camera", { FieldOfView = 34 }, view)
-	view.CurrentCamera = camera
-	local reach = math.max(extent.X, extent.Y, extent.Z)
-	camera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(math.cos(angle), lift, math.sin(angle)).Unit * reach * 1.75, cf.Position)
-end
-local function round(parent: Instance, size: number, x: number, y: number, color: Color3)
-	local f = make("Frame", { Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset(x, y), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = color, BorderSizePixel = 0 }, parent)
-	corner(f, size)
-	return f
-end
 local PICTURES = {
-	starter = function(tile)
-		make("Frame", { Size = UDim2.fromOffset(6, 68), Position = UDim2.fromOffset(18, 8), BackgroundColor3 = Ui.LEATHER_DARK, BorderSizePixel = 0 }, tile)
-		local flag = make("Frame", { Size = UDim2.fromOffset(44, 50), Position = UDim2.fromOffset(24, 12), BackgroundColor3 = rgb(176, 48, 38), BorderSizePixel = 0 }, tile)
-		for _, turn in { 0, 45, 90, 135 } do
-			make("Frame", { Size = UDim2.fromOffset(5, if turn % 90 == 0 then 32 else 20), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = turn, BackgroundColor3 = Ui.BRASS, BorderSizePixel = 0 }, flag)
-		end
-	end,
-	double = function(tile)
-		coin(tile, 46, UDim2.fromOffset(8, 10))
-		coin(tile, 46, UDim2.fromOffset(30, 28))
-	end,
-	auto = function(tile)
-		modelView(tile, PlantModels.build("wild_banana", nil, 1), 0.9, 0.42)
-	end,
-	vip = function(tile)
-		local plaque = make("Frame", { Size = UDim2.fromOffset(70, 40), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Ui.BRASS, BorderSizePixel = 0 }, tile)
-		corner(plaque, 8)
-		stroke(plaque, Ui.BRASS_DARK, 4)
-		label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 28, Text = "VIP", TextColor3 = Ui.LEATHER_DARK, TextXAlignment = CENTRE }, plaque)
-	end,
-	offline = function(tile)
-		tile.BackgroundColor3 = rgb(44, 54, 96)
-		tile.ClipsDescendants = true
-		round(tile, 50, 42, 42, rgb(255, 232, 170))
-		round(tile, 46, 56, 34, rgb(44, 54, 96))
-		for _, s in { { 66, 20 }, { 70, 58 }, { 16, 16 } } do
-			round(tile, 5, s[1], s[2], WHITE)
-		end
-	end,
-	pen = function(tile)
-		local rig = AnimalModels.build("capybara")
-		AnimalModels.pose(rig, CFrame.new())
-		modelView(tile, rig.model, -0.6, 0.42)
-	end,
-	luck = function(tile)
-		local stem = make("Frame", { Size = UDim2.fromOffset(6, 34), Position = UDim2.fromOffset(48, 60), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -20, BackgroundColor3 = Ui.LEAF_LIP, BorderSizePixel = 0 }, tile)
-		corner(stem, 3)
-		for _, leaf in { { 29, 27 }, { 53, 27 }, { 29, 51 }, { 53, 51 } } do
-			stroke(round(tile, 27, leaf[1], leaf[2], Ui.LEAF), Ui.LEAF_LIP, 2)
-		end
-	end,
+	starter = { "gift", rgb(236, 92, 74) }, double = { "coins", rgb(232, 150, 30) }, auto = { "bag", rgb(96, 176, 62) }, vip = { "crown", rgb(150, 88, 220) },
+	offline = { "moon", rgb(62, 78, 170) }, travel = { "tent", rgb(40, 150, 210) }, gilded = { "home", rgb(214, 140, 24), rgb(255, 214, 96) },
+	pen = { "paw", rgb(196, 122, 66) }, luck = { "clover", rgb(40, 150, 96) }, rush = { "rush", rgb(226, 104, 40) }, party = { "friends", rgb(214, 84, 140) },
 }
-function PICTURES.travel(tile)
-	-- a tent, and an arrow on its way back to it
-	local tent = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(54, 56), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, tile)
-	corner(tent, 4)
-	local ground = make("Frame", { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -28), BackgroundColor3 = rgb(140, 172, 108), BorderSizePixel = 0 }, tile)
-	corner(ground, 10)
-	make("Frame", { Size = UDim2.fromOffset(12, 20), Position = UDim2.fromOffset(48, 36), BackgroundColor3 = Ui.LEATHER_DARK, BorderSizePixel = 0 }, tile)
-	for i = 0, 2 do
-		make("Frame", { Size = UDim2.fromOffset(6, 5), Position = UDim2.fromOffset(6 + i * 9, 20), BackgroundColor3 = Ui.BRASS_DARK, BorderSizePixel = 0 }, tile)
-	end
-	for _, turn in { 40, -40 } do
-		local head = make("Frame", { Size = UDim2.fromOffset(14, 5), Position = UDim2.fromOffset(38, 22 - (if turn > 0 then 4 else -4)), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = turn, BackgroundColor3 = Ui.BRASS_DARK, BorderSizePixel = 0 }, tile)
-		corner(head, 2)
-	end
-end
-function PICTURES.gilded(tile)
-	local m = Instance.new("Model")
-	local function block(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material)
-		make("Part", { Size = Vector3.new(sx, sy, sz), CFrame = CFrame.new(x, y, z), Color = color, Material = material, Anchored = true }, m)
-	end
-	local gold, marble = rgb(236, 178, 52), rgb(238, 232, 218)
-	block(0, 0, 0, 8, 0.7, 6, marble, Enum.Material.Marble)
-	for _, x in { -3.7, 3.7 } do
-		for _, z in { -2.7, 2.7 } do
-			block(x, 1.4, z, 0.6, 2.4, 0.6, gold, Enum.Material.SmoothPlastic)
-			block(x, 2.9, z, 0.9, 0.9, 0.9, rgb(255, 226, 150), Enum.Material.Neon)
-		end
-	end
-	block(0, 2, -2.7, 7, 0.4, 0.4, gold, Enum.Material.SmoothPlastic)
-	block(-3.7, 2, 0, 0.4, 0.4, 5, gold, Enum.Material.SmoothPlastic)
-	block(3.7, 2, 0, 0.4, 0.4, 5, gold, Enum.Material.SmoothPlastic)
-	modelView(tile, m, 1.1, 0.5)
-end
-function PICTURES.rush(tile)
-	coin(tile, 40, UDim2.fromOffset(8, 8))
-	coin(tile, 40, UDim2.fromOffset(34, 14))
-	coin(tile, 40, UDim2.fromOffset(18, 34))
-	label({ Size = UDim2.fromOffset(44, 30), Position = UDim2.fromOffset(38, 50), Font = Ui.TITLE_FONT, TextSize = 26, TextColor3 = Ui.STAMP, TextStrokeColor3 = Ui.PAPER, TextStrokeTransparency = 0, Text = "x2", TextXAlignment = CENTRE, ZIndex = 4 }, tile)
-end
-function PICTURES.party(tile)
-	-- three heads under one coin
-	for i, c in { rgb(90, 150, 200), rgb(214, 120, 70), rgb(110, 160, 80) } do
-		round(tile, 20, 18 + (i - 1) * 24, 52, c)
-		local body = make("Frame", { Size = UDim2.fromOffset(22, 20), Position = UDim2.fromOffset(18 + (i - 1) * 24, 64), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = c, BorderSizePixel = 0 }, tile)
-		corner(body, 8)
-	end
-	coin(tile, 30, UDim2.fromOffset(27, 7))
-end
 local function picture(parent: Instance, key: string, position: UDim2)
-	local tile = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = position, BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, parent)
-	corner(tile, 10)
-	stroke(tile, Ui.PAPER_EDGE, 2)
-	tile.ClipsDescendants = true
-	PICTURES[key](tile)
+	local look = PICTURES[key]
+	local tile = make("Frame", { Name = "Picture", Size = UDim2.fromOffset(84, 84), Position = position, BackgroundColor3 = look[2], BorderSizePixel = 0 }, parent)
+	corner(tile, 11)
+	Ui.tile(tile)
+	Ui.pic(tile, "glow", { Size = UDim2.fromScale(1.1, 1.1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ImageTransparency = 0.35 })
+	Ui.pic(tile, look[1], { Size = UDim2.fromScale(0.98, 0.98), Position = UDim2.fromScale(0.5, 0.47), AnchorPoint = Vector2.new(0.5, 0.5), ImageColor3 = look[3] or WHITE, ZIndex = 2 })
 	return tile
 end
 
 ----------------------------------------------------------------------------------------------------
 -- the panel
 ----------------------------------------------------------------------------------------------------
-local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Store")
 headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins are never sold."
@@ -179,8 +78,9 @@ local list = make("Frame", { Name = "List", Size = UDim2.new(1, 0, 0, LIST_HEIGH
 
 -- Coin Rushes in hand
 local rushBar = make("Frame", { Size = UDim2.new(1, -36, 0, 56), Position = UDim2.fromOffset(18, 10), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, list)
-corner(rushBar, 10)
-coin(rushBar, 32, UDim2.fromOffset(14, 12))
+corner(rushBar, 11)
+Ui.tile(rushBar)
+Ui.pic(rushBar, "rush", { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(4, -1), ZIndex = 2 })
 local rushText = label({ Size = UDim2.new(1, -240, 1, 0), Position = UDim2.fromOffset(60, 0), TextSize = 16, TextWrapped = true, Text = "" }, rushBar)
 local useRush = chunky(rushBar, UDim2.fromOffset(150, 44), UDim2.new(1, -158, 0, 6), Ui.LEAF, Ui.LEAF_LIP)
 label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = WHITE, Text = "Start one", TextXAlignment = CENTRE }, useRush.button)
@@ -218,9 +118,9 @@ local function starterExtras(card: Frame)
 end
 local function buildCard(item, x: number, y: number, width: number)
 	local card = make("Frame", { Name = item.key, Size = UDim2.fromOffset(width, 130), Position = UDim2.fromOffset(x, y), BackgroundColor3 = CARD, BorderSizePixel = 0 }, list)
-	corner(card, 10)
-	stroke(card, Ui.PAPER_EDGE, 2)
-	picture(card, item.key, UDim2.fromOffset(12, 23))
+	corner(card, 11)
+	Ui.tile(card)
+	picture(card, item.key, UDim2.fromOffset(12, 21))
 	label({ Size = UDim2.new(1, -118, 0, 26), Position = UDim2.fromOffset(108, 8), Font = Ui.TITLE_FONT, TextSize = 22, Text = item.name }, card)
 	local text = label({ Size = UDim2.new(1, -118, 0, 46), Position = UDim2.fromOffset(108, 34), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = item.text }, card)
 	local note = label({ Size = UDim2.fromOffset(140, 40), Position = UDim2.fromOffset(108, 83), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, card)
@@ -254,21 +154,24 @@ end
 -- the main offer: across the whole width, on top, with everything it holds laid out
 local mainSum, mainRibbon
 do
-	local card = make("Frame", { Name = MAIN.key, Size = UDim2.fromOffset(861, MAIN_HEIGHT), Position = UDim2.fromOffset(18, 80), BackgroundColor3 = rgb(255, 238, 186), BorderSizePixel = 0 }, list)
+	local card = make("Frame", { Name = MAIN.key, Size = UDim2.fromOffset(861, MAIN_HEIGHT), Position = UDim2.fromOffset(18, 80), BackgroundColor3 = rgb(236, 158, 30), BorderSizePixel = 0 }, list)
 	corner(card, 12)
-	stroke(card, Ui.BRASS, 4)
-	label({ Size = UDim2.fromOffset(330, 36), Position = UDim2.fromOffset(20, 12), Font = Ui.TITLE_FONT, TextSize = 31, Text = MAIN.name }, card)
-	label({ Size = UDim2.fromOffset(400, 22), Position = UDim2.fromOffset(21, 48), FontFace = Ui.BODY_HEAVY, TextSize = 17, Text = MAIN.text }, card)
-	mainRibbon = make("Frame", { Name = "Ribbon", Size = UDim2.fromOffset(118, 30), Position = UDim2.fromOffset(300, 15), BackgroundColor3 = Ui.STAMP, BorderSizePixel = 0, Visible = false }, card)
+	Ui.tile(card)
+	stroke(card, rgb(255, 224, 90), 3)
+	label({ Size = UDim2.fromOffset(330, 36), Position = UDim2.fromOffset(20, 12), Font = Ui.TITLE_FONT, TextSize = 33, TextColor3 = WHITE, Text = MAIN.name }, card)
+	Ui.edge(card:FindFirstChildOfClass("TextLabel"), 3)
+	label({ Size = UDim2.fromOffset(400, 22), Position = UDim2.fromOffset(21, 48), FontFace = Ui.BODY_HEAVY, TextSize = 17, TextColor3 = rgb(70, 34, 6), Text = MAIN.text }, card)
+	mainRibbon = make("Frame", { Name = "Ribbon", Size = UDim2.fromOffset(118, 30), Position = UDim2.fromOffset(318, 12), Rotation = -4, BackgroundColor3 = Ui.STAMP, BorderSizePixel = 0, Visible = false }, card)
 	corner(mainRibbon, 8)
+	Ui.skin(mainRibbon, "button", 0.36)
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = WHITE, Text = "Best value", TextXAlignment = CENTRE }, mainRibbon)
 	local short = { double = "Income x2", vip = "VIP", auto = "Auto Gather", offline = "Night Shift", travel = "Fast Travel", gilded = "Gilded Camp" }
 	for i, key in MAIN.includes do
 		local small = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(20 + (i - 1) * 96, 82), BackgroundTransparency = 1 }, card)
 		picture(small, key, UDim2.new())
-		label({ Size = UDim2.fromOffset(96, 20), Position = UDim2.fromOffset(-6, 91), FontFace = Ui.BODY_HEAVY, TextSize = 14, Text = short[key], TextXAlignment = CENTRE }, small)
+		label({ Size = UDim2.fromOffset(96, 20), Position = UDim2.fromOffset(-6, 91), Font = Ui.TITLE_FONT, TextSize = 15, TextColor3 = rgb(70, 34, 6), Text = short[key], TextXAlignment = CENTRE }, small)
 	end
-	mainSum = label({ Size = UDim2.fromOffset(236, 60), Position = UDim2.fromOffset(608, 48), TextSize = 16, TextWrapped = true, Text = "", TextXAlignment = CENTRE }, card)
+	mainSum = label({ Size = UDim2.fromOffset(236, 60), Position = UDim2.fromOffset(608, 46), FontFace = Ui.BODY_HEAVY, TextColor3 = rgb(70, 34, 6), TextSize = 17, TextWrapped = true, Text = "", TextXAlignment = CENTRE }, card)
 	local buy = chunky(card, UDim2.fromOffset(236, 66), UDim2.fromOffset(608, 118), Ui.LEAF, Ui.LEAF_LIP)
 	buy.button.Name = "Buy"
 	local text = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 27, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, buy.button)
@@ -298,8 +201,8 @@ label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextC
 
 local function tableOf(title: string, x: number, names: { { string | Color3 } })
 	local box = make("Frame", { Size = UDim2.fromOffset(424, 300), Position = UDim2.fromOffset(x, 112), BackgroundColor3 = CARD, BorderSizePixel = 0 }, oddsPage)
-	corner(box, 10)
-	stroke(box, Ui.PAPER_EDGE, 2)
+	corner(box, 11)
+	Ui.tile(box)
 	label({ Size = UDim2.fromOffset(200, 24), Position = UDim2.fromOffset(12, 6), FontFace = Ui.BODY_HEAVY, TextSize = 15, Text = title }, box)
 	label({ Size = UDim2.fromOffset(90, 24), Position = UDim2.fromOffset(212, 6), TextSize = 14, TextColor3 = Ui.INK_SOFT, Text = "Now", TextXAlignment = RIGHT }, box)
 	label({ Size = UDim2.fromOffset(98, 24), Position = UDim2.fromOffset(312, 6), TextSize = 14, TextColor3 = Ui.INK_SOFT, Text = "With it", TextXAlignment = RIGHT }, box)
@@ -547,11 +450,11 @@ local function offer()
 	offered = true
 	ActionRemote:FireServer("OfferSeen")
 	local phone = workspace.CurrentCamera.ViewportSize.Y < 500 or workspace:GetAttribute("TestView") ~= nil
-	local away, there = UDim2.new(1, 350, 0.5, 40), UDim2.new(1, -16, 0.5, 40)
+	local away, there = UDim2.new(1, 350, 0.5, 40), UDim2.new(1, -34, 0.5, 70)
 	if phone then
 		away, there = UDim2.new(0.5, 165, 0, -110), UDim2.new(0.5, 165, 0, 236)
 	end
-	local card = paper({ Name = "Offer", Size = UDim2.fromOffset(330, 190), Position = away, AnchorPoint = Vector2.new(1, 0.5) }, root)
+	local card = paper({ Name = "Offer", Size = UDim2.fromOffset(330, 190), Position = away, AnchorPoint = Vector2.new(1, 0.5) }, root, "small")
 	picture(card, "starter", UDim2.fromOffset(14, 14))
 	label({ Size = UDim2.new(1, -120, 0, 28), Position = UDim2.fromOffset(110, 12), Font = Ui.TITLE_FONT, TextSize = 23, Text = "Starter Pack" }, card)
 	label({ Size = UDim2.new(1, -120, 0, 72), Position = UDim2.fromOffset(110, 40), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = GameData.storeByKey.starter.text }, card)

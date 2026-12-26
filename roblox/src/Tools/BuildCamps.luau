@@ -77,6 +77,8 @@ for i = 1, 8 do
 
 	local deck = part({ Name = "Deck", Size = Vector3.new(48, 1, 40), CFrame = at(0, DECK_HEIGHT - 0.5, 0), Color = WOOD, Material = Enum.Material.WoodPlanks }, plot)
 	plot.PrimaryPart = deck
+	-- nobody gets under the deck: they would be stuck there with the guide pointing up at the boards
+	part({ Name = "Under", Size = Vector3.new(47.6, 14, 39.6), CFrame = at(0, DECK_HEIGHT - 8, 0), Transparency = 1, CanQuery = false, CanTouch = false, CastShadow = false }, plot)
 	for _, x in { -22, 0, 22 } do
 		for _, z in { -18, 18 } do
 			part({ Name = "Stilt", Size = Vector3.new(1.6, DECK_HEIGHT - 1, 1.6), CFrame = at(x, (DECK_HEIGHT - 1) / 2, z), Color = WOOD_DARK, Material = Enum.Material.Wood }, plot)

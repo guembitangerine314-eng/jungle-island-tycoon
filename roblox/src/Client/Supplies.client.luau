@@ -40,7 +40,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- the panel
 ----------------------------------------------------------------------------------------------------
-local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
+local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Size = UDim2.fromOffset(900, 664), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Supplies")
 headLine.Text = "Pick swords, axes or rods, then a crate. A plane drops it with one inside."
@@ -61,7 +61,8 @@ make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = 
 local cards = {}
 for tier = 1, #TIERS do
 	local card = make("Frame", { Size = UDim2.fromOffset(165, 168), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0, LayoutOrder = tier }, rack)
-	corner(card, 10)
+	corner(card, 11)
+	Ui.tile(card)
 	local views = {}
 	for _, k in GameData.WEAPON_KINDS do
 		views[k] = picture(card, k, tier, UDim2.fromOffset(110, 92), UDim2.new(0.5, -55, 0, 4))
@@ -77,9 +78,10 @@ end
 -- three crates, each with its whole odds table in view
 local crateCards = {}
 for i, crate in GameData.CRATES do
-	local card = make("Frame", { Size = UDim2.fromOffset(282, 284), Position = UDim2.fromOffset(18 + (i - 1) * 291, 252), BackgroundColor3 = rgb(250, 242, 220), BorderSizePixel = 0 }, body)
-	corner(card, 10)
-	stroke(card, Ui.PAPER_EDGE, 2)
+	local card = make("Frame", { Size = UDim2.fromOffset(282, 284), Position = UDim2.fromOffset(18 + (i - 1) * 291, 252), BackgroundColor3 = Ui.CARD, BorderSizePixel = 0 }, body)
+	corner(card, 11)
+	Ui.tile(card)
+	Ui.pic(card, "crate", { Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -58, 0, -10), Rotation = 8, ImageColor3 = ({ Color3.new(1, 1, 1), rgb(206, 255, 170), rgb(220, 176, 255) })[i], ZIndex = 3 })
 	label({ Size = UDim2.new(1, -28, 0, 28), Position = UDim2.fromOffset(14, 8), Font = Ui.TITLE_FONT, TextSize = 22, Text = crate.name }, card)
 	for tier, odds in crate.odds do
 		local y = 42 + (tier - 1) * 33
@@ -87,15 +89,15 @@ for i, crate in GameData.CRATES do
 		corner(bar, 6)
 		if odds > 0 then
 			-- the bar's length is the cube root of the chance, so the rare ones can still be seen
-			local fill = make("Frame", { Size = UDim2.fromScale(math.max(0.03, odds ^ (1 / 3)), 1), BackgroundColor3 = TIERS[tier].color, BackgroundTransparency = 0.45, BorderSizePixel = 0 }, bar)
+			local fill = make("Frame", { Size = UDim2.fromScale(math.max(0.03, odds ^ (1 / 3)), 1), BackgroundColor3 = TIERS[tier].color, BackgroundTransparency = 0.25, BorderSizePixel = 0 }, bar)
 			corner(fill, 6)
 		end
 		label({ Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromOffset(10, 0), FontFace = Ui.BODY_HEAVY, TextSize = 15, Text = TIERS[tier].name, TextTransparency = if odds > 0 then 0 else 0.5 }, bar)
 		label({ Size = UDim2.new(1, -10, 1, 0), FontFace = Ui.BODY_HEAVY, TextSize = 15, Text = if odds > 0 then percent(odds) else "None", TextTransparency = if odds > 0 then 0 else 0.5, TextXAlignment = Enum.TextXAlignment.Right }, bar)
 	end
 	local buy = chunky(card, UDim2.new(1, -28, 0, 58), UDim2.fromOffset(14, 214), Ui.IDLE, Ui.IDLE_LIP)
-	coin(buy.button, 22, UDim2.new(0, 22, 0.5, 0), Vector2.new(0, 0.5))
-	label({ Size = UDim2.new(1, -54, 1, 0), Position = UDim2.fromOffset(54, 0), Font = Ui.TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = commas(crate.price) }, buy.button)
+	coin(buy.button, 34, UDim2.new(0, 20, 0.5, 0), Vector2.new(0, 0.5))
+	label({ Size = UDim2.new(1, -68, 1, 0), Position = UDim2.fromOffset(68, 0), Font = Ui.TITLE_FONT, TextSize = 25, TextColor3 = Color3.new(1, 1, 1), Text = commas(crate.price) }, buy.button)
 	crateCards[i] = buy
 end
 local rules = label({ Size = UDim2.new(1, -40, 0, 34), Position = UDim2.fromOffset(20, 543), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextWrapped = true, Text = "" }, body)
@@ -110,7 +112,7 @@ local function refresh()
 	using.Text = "In your hands: <b>" .. now.name .. (if bestLevel > 0 then " +" .. bestLevel else "") .. "</b>, " .. now.powerText .. (if kind == "axe" then ", " .. commas(now.chop) .. " to trees, wood sells for x" .. now.yield else "") .. ". You always carry your best."
 	rules.Text = "Luck does not change these chances. One you already own sharpens it: +" .. math.round(GameData.sharpenStep(kind) * 100) .. "% " .. (if kind == "rod" then "bite chance" else "damage") .. ", up to " .. GameData.SHARPEN_MAX .. " times. After that you get " .. math.round(GameData.CRATE_REFUND * 100) .. "% of the crate's price back."
 	for k, tab in tabs do
-		tab.button.BackgroundColor3 = if k == kind then Ui.LEATHER else Ui.IDLE
+		tab.button.BackgroundColor3 = if k == kind then Ui.LEAF else Ui.IDLE
 		tab.holder.BackgroundColor3 = if k == kind then Ui.LEATHER_DARK else Ui.IDLE_LIP
 	end
 	for tier, c in cards do
@@ -126,8 +128,8 @@ local function refresh()
 		c.name.TextColor3 = if level then color else Ui.INK_SOFT
 		c.line.Text = if kind == "rod" then string.format("%.1f", stats.bite * 100):gsub("%.0$", "") .. "% bite chance" else stats.powerText
 		c.note.Text = if not level then "Not owned" elseif level == 0 then "Owned" else "Sharpened " .. level .. " of " .. GameData.SHARPEN_MAX
-		c.card.BackgroundColor3 = if level then rgb(250, 242, 220) else Ui.PAPER_DARK
-		c.edge.Color = if tier == best then Ui.LEAF_LIP elseif level then color else Ui.PAPER_EDGE
+		c.card.BackgroundColor3 = if level then Ui.CARD:Lerp(TIERS[tier].color, 0.3) else Ui.PAPER_DARK
+		c.edge.Color = if tier == best then Ui.LEAF_LIP elseif level then color else Ui.OUTLINE
 		c.edge.Thickness = if tier == best then 4 else 2
 	end
 	for i, buy in crateCards do
@@ -326,7 +328,7 @@ local function playDrop(info)
 	end)
 
 	-- the card
-	local card = paper({ Size = UDim2.fromOffset(560, 186), Position = UDim2.new(0.5, 0, 1, -26), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 34 }, stage)
+	local card = paper({ Size = UDim2.fromOffset(560, 186), Position = UDim2.new(0.5, 0, 1, -44), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 34 }, stage, "small")
 	local grow = make("UIScale", { Scale = 0.7 }, card)
 	tween(grow, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	local name = GameData.WEAPONS[info.weapon][info.tier].name
@@ -342,12 +344,12 @@ local function playDrop(info)
 	end
 	label({ Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 74), TextSize = 17, Text = result, TextXAlignment = CENTRE, ZIndex = 35 }, card)
 	local again = chunky(card, UDim2.fromOffset(256, 58), UDim2.fromOffset(18, 112), Ui.LEAF, Ui.LEAF_LIP)
-	coin(again.button, 20, UDim2.new(0, 18, 0.5, 0), Vector2.new(0, 0.5))
+	coin(again.button, 26, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
 	label({ Size = UDim2.new(1, -46, 1, 0), Position = UDim2.fromOffset(46, 0), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Another  " .. commas(crate.price) }, again.button)
 	local done = chunky(card, UDim2.fromOffset(256, 58), UDim2.fromOffset(286, 112), Ui.LEATHER, Ui.LEATHER_DARK)
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Ui.PAPER, Text = "Done", TextXAlignment = CENTRE }, done.button)
 	for _, d in card:GetDescendants() do
-		if d:IsA("GuiObject") and d.ZIndex < 35 then
+		if d:IsA("GuiObject") and d.ZIndex < 35 and d.Name ~= "Skin" and d.Name ~= "Shine" then
 			d.ZIndex = 35
 		end
 	end

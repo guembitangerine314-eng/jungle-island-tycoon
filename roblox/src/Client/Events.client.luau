@@ -15,30 +15,33 @@ local CENTRE = Enum.TextXAlignment.Center
 -- the clock
 ----------------------------------------------------------------------------------------------------
 local _, root = Ui.screen("Events", 5)
-local plate = paper({ Name = "Clock", AnchorPoint = Vector2.new(1, 0), ClipsDescendants = true }, root)
-local band = make("Frame", { Size = UDim2.new(0, 8, 1, 0), BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, plate)
-corner(band, 12)
-local caption = label({ TextColor3 = Ui.INK_SOFT, Text = "" }, plate)
-local title = label({ Font = Ui.TITLE_FONT, Text = "" }, plate)
-local clock = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plate)
-local about = label({ TextSize = 15, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, plate)
+-- a row of small chips in the corner: the picture says what it is, the number says how long
+local row = make("Frame", { Name = "Clocks", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(620, 40) }, root)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+local EVENT_ICON = { monsoon = "rain", golden_hour = "sun", ember_night = "ember", comet_night = "comet" }
 local layout = nil
--- what else is running: bought Server Luck, a Party Rush, a Coin Rush
 local chips = {}
-local function chip(name: string, color: Color3)
-	local c = paper({ Visible = false }, root)
-	local edge = make("Frame", { Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = color, BorderSizePixel = 0 }, c)
-	corner(edge, 12)
-	local word = label({ TextSize = 13, Text = name }, c)
-	local time = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, c)
-	local this = { card = c, word = word, time = time, ends = 0 }
+local function chip(icon: string, order: number, mark: string?)
+	local card = paper({ Name = icon, Visible = false, LayoutOrder = order, Size = UDim2.fromOffset(104, 36) }, row, "pill")
+	local image = Ui.pic(card, icon, { Size = UDim2.fromOffset(40, 40), Position = UDim2.new(0, 1, 0.5, -1), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 2 })
+	if mark then
+		Ui.edge(label({ Size = UDim2.fromOffset(30, 16), Position = UDim2.fromOffset(20, 20), Font = Ui.TITLE_FONT, TextSize = 14, TextColor3 = rgb(255, 224, 90), Text = mark, ZIndex = 3 }, card), 2)
+	end
+	local time = label({ Font = Ui.TITLE_FONT, Size = UDim2.new(1, -54, 1, 0), Position = UDim2.fromOffset(43, 0), TextSize = 18, Text = "", TextXAlignment = CENTRE }, card)
+	return { card = card, image = image, time = time, ends = 0 }
+end
+local eventChip = chip("sun", 9)
+local eventName = label({ Font = Ui.TITLE_FONT, Size = UDim2.new(1, -110, 1, 0), Position = UDim2.fromOffset(46, 0), TextSize = 18, Text = "", Visible = false }, eventChip.card)
+local function also(icon: string, order: number, mark: string?)
+	local this = chip(icon, order, mark)
 	table.insert(chips, this)
 	return this
 end
-local luckChip = chip("Server Luck x" .. GameData.SERVER_LUCK_MULT, Ui.LEAF)
-local partyChip = chip("Party Rush x" .. GameData.RUSH_MULT, rgb(214, 120, 70))
-local rushChip = chip("Coin Rush x" .. GameData.RUSH_MULT, Ui.BRASS)
-local updateChip = chip(GameData.NEXT_UPDATE.text, Ui.SKY)
+-- what else is running: bought Server Luck, a Party Rush, a Coin Rush, the next update
+local luckChip = also("clover", 8, "x" .. GameData.SERVER_LUCK_MULT)
+local partyChip = also("friends", 7, "x" .. GameData.RUSH_MULT)
+local rushChip = also("rush", 6, "x" .. GameData.RUSH_MULT)
+local updateChip = also("star", 5)
 updateChip.ends = GameData.NEXT_UPDATE.at
 local fresh = true -- a brand-new player: no clock and no announcements until they know what planting is
 ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("State").OnClientEvent:Connect(function(state)
@@ -48,40 +51,21 @@ end)
 local function drawChips(now: number)
 	luckChip.ends = ReplicatedStorage:GetAttribute("ServerLuckEnds") or 0
 	partyChip.ends = ReplicatedStorage:GetAttribute("PartyEnds") or 0
-	local n = 0
 	for _, c in chips do
 		local left = math.ceil(c.ends - now)
 		local shown = left > 0 and not (c == updateChip and (fresh or left > 14 * 86400))
 		c.card.Visible = shown
 		if shown then
-			local small = layout.compact
-			c.card.Size = if small then UDim2.fromOffset(194, 28) else UDim2.fromOffset(172, 34)
-			c.card.AnchorPoint = Vector2.new(if small then 0 else 1, 0)
-			c.card.Position = if small then UDim2.fromOffset(12, 252 + n * 34) else UDim2.new(1, -326, 0, 14 + n * 42)
-			c.word.Size, c.word.Position = UDim2.new(1, -20, 1, 0), UDim2.fromOffset(14, 0)
-			c.time.Size, c.time.Position, c.time.TextSize = UDim2.new(1, -12, 1, 0), UDim2.new(), if small then 15 else 17
-			c.time.Text = if left >= 86400 then left // 86400 .. " d " .. left % 86400 // 3600 .. " h" elseif left >= 3600 then left // 3600 .. " h " .. left % 3600 // 60 .. " m" else string.format("%d:%02d", left // 60, left % 60)
-			n += 1
+			c.time.Text = if left >= 86400 then left // 86400 .. "d " .. left % 86400 // 3600 .. "h" elseif left >= 3600 then left // 3600 .. "h " .. left % 3600 // 60 .. "m" else string.format("%d:%02d", left // 60, left % 60)
 		end
 	end
 end
 local function current()
 	return GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
 end
-local function arrange()
-	local c = layout.compact
-	local live = current() ~= nil
-	plate.Position = UDim2.new(1, if c then -12 else -16, 0, if c then 8 else 14)
-	plate.Size = if c then UDim2.fromOffset(math.clamp(layout.width / 2 - 106 - 26, 200, 300), 56) else UDim2.fromOffset(300, if live then 112 else 58)
-	caption.Size, caption.Position, caption.TextSize = UDim2.new(1, -100, 0, 16), UDim2.fromOffset(20, if c then 6 else 7), if c then 12 else 14
-	title.Size, title.Position, title.TextSize = UDim2.new(1, -90, 0, 26), UDim2.fromOffset(20, if c then 22 else 24), if c then 20 else 23
-	clock.Size, clock.Position, clock.TextSize = UDim2.fromOffset(80, 30), UDim2.new(1, -92, 0, if c then 13 else 14), if c then 21 else 24
-	about.Visible = live and not c
-	about.Size, about.Position = UDim2.new(1, -34, 0, 54), UDim2.fromOffset(20, 54)
-end
 Ui.onLayout(function(m)
 	layout = m
-	arrange()
+	row.Position = UDim2.new(1, if m.compact then -52 else -66, 0, if m.compact then 6 else 14)
 end)
 local function tick()
 	local event = current()
@@ -90,31 +74,42 @@ local function tick()
 	local shown = event or GameData.eventById[ReplicatedStorage:GetAttribute("NextEvent") or ""]
 	local at = ReplicatedStorage:GetAttribute(if event then "EventEnds" else "NextEventAt")
 	if fresh or not shown or not at then
-		plate.Visible = false
+		eventChip.card.Visible = false
 		return
 	end
-	plate.Visible = true
+	eventChip.card.Visible = true
 	local left = math.max(0, math.ceil(at - now))
-	caption.Text = if event then "Happening now" else "Next jungle event"
-	title.Text = shown.name
-	title.TextColor3 = onPaper(shown.color)
-	band.BackgroundColor3 = shown.color
-	clock.Text = string.format("%d:%02d", left // 60, left % 60)
-	about.Text = if event then event.text else ""
+	local place = EVENT_ICON[shown.id]
+	if eventChip.image.Name ~= place then
+		eventChip.image.Name = place
+		local fresh = Ui.pic(eventChip.card, place, { Name = place, Size = eventChip.image.Size, Position = eventChip.image.Position, AnchorPoint = eventChip.image.AnchorPoint, ZIndex = 2 })
+		eventChip.image:Destroy()
+		eventChip.image = fresh
+	end
+	-- its name only while it runs; before that, a faint picture and the wait
+	eventName.Visible = event ~= nil
+	eventName.Text = shown.name
+	eventName.TextColor3 = onPaper(shown.color)
+	eventChip.image.ImageTransparency = if event then 0 else 0.35
+	eventChip.time.TextTransparency = if event then 0 else 0.25
+	eventChip.card.Size = UDim2.fromOffset(if event then 220 else 104, 36)
+	eventChip.time.Position = UDim2.new(1, -64, 0, 0)
+	eventChip.time.Size = UDim2.new(0, 56, 1, 0)
+	eventChip.time.Text = string.format("%d:%02d", left // 60, left % 60)
 end
 
 ----------------------------------------------------------------------------------------------------
 -- the announcement
 ----------------------------------------------------------------------------------------------------
 local function announce(name: string, text: string, color: Color3, seconds: number)
-	local card = paper({ Name = "Announcement", Size = UDim2.fromOffset(540, 118), Position = UDim2.new(0.5, 0, 0, -140), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 5 }, root)
-	local strip = make("Frame", { Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = color, BorderSizePixel = 0 }, card)
-	corner(strip, 8)
-	label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 14), Font = Ui.TITLE_FONT, TextSize = 34, TextColor3 = onPaper(color), Text = name, TextXAlignment = CENTRE }, card)
-	label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.fromOffset(20, 58), TextSize = 17, TextWrapped = true, Text = text, TextXAlignment = CENTRE, TextYAlignment = Enum.TextYAlignment.Top }, card)
-	tween(card, 0.5, { Position = UDim2.new(0.5, 0, 0, if layout.compact then 136 else 176) }, Enum.EasingStyle.Back)
+	local card = make("Frame", { Name = "Announcement", BackgroundTransparency = 1, Size = UDim2.fromOffset(560, 190), Position = UDim2.new(0.5, 0, 0, -200), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 5 }, root)
+	local sign = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(math.max(360, 150 + #name * 19), 104), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2 }, card)
+	Ui.pic(sign, "plank", { Size = UDim2.fromScale(1, 1) }, 0.8)
+	Ui.edge(label({ Size = UDim2.new(1, 0, 0, 62), Position = UDim2.fromOffset(0, 28), Font = Ui.TITLE_FONT, TextSize = 38, TextColor3 = onPaper(color), Text = name, TextXAlignment = CENTRE, ZIndex = 2 }, sign), 3)
+	Ui.edge(label({ Size = UDim2.new(1, -20, 0, 52), Position = UDim2.fromOffset(10, 108), Font = Ui.TITLE_FONT, TextSize = 19, TextWrapped = true, Text = text, TextXAlignment = CENTRE, TextYAlignment = Enum.TextYAlignment.Top }, card), 2.5)
+	tween(card, 0.5, { Position = UDim2.new(0.5, 0, 0, if layout.compact then 96 else 130) }, Enum.EasingStyle.Back)
 	task.delay(seconds, function()
-		tween(card, 0.35, { Position = UDim2.new(0.5, 0, 0, -140) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tween(card, 0.35, { Position = UDim2.new(0.5, 0, 0, -200) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		task.wait(0.4)
 		card:Destroy()
 	end)
