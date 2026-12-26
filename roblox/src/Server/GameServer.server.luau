@@ -811,9 +811,9 @@ function gather(player: Player, model: Model)
 		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]) / (currentEvent and currentEvent.regrow or 1), regrow, zone, luck)
 	end
 	if isFirstEver then
-		-- inside the first minute: an Epic, close to the camp, for this player only
+		-- inside the first minute: an Epic in front of the ramp, for this player only. Never behind, where the tent stands in the way
 		local plot = plotOf[player]
-		local spot = plot and findSpot(plotCenter(plot), 40, 58)
+		local spot = plot and findSpot((plot.model:GetPivot() * CFrame.new(0, 0, -48)).Position, 1, 13)
 		if spot then
 			spawnPlant(GameData.FIRST_FIND_TIER, spot, 1, player.UserId):SetAttribute("Gift", "first")
 		end

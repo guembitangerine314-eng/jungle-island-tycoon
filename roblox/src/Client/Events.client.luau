@@ -252,7 +252,6 @@ local function changed(first: boolean)
 	end
 	local before = was
 	was = event
-	arrange()
 	tick()
 	rain.Enabled = event ~= nil and event.id == "monsoon"
 	embers.Enabled = event ~= nil and event.id == "ember_night"
