@@ -1,4 +1,4 @@
-# Roblox build
+# Loot the Jungle (Roblox build)
 
 The Luau source and the art of the Roblox version. The web prototype in the repo root is the design reference; the island's terrain is baked from it.
 
@@ -33,6 +33,14 @@ loadstring(game:GetService("HttpService"):GetAsync(root .. "src/Tools/Install.lu
   times a second when small or behind the camera.
 - Until the art is uploaded, the server builds the shapes from the pack each time it starts (`Server/MeshBuilder`, about 4 s).
   In a published place that needs Game Settings > Security > Allow Mesh / Image APIs, or run `Tools/UploadArt` once instead.
+
+## How the interface works
+
+- `Shared/UiKit` draws everything: bamboo panels, wooden signs, jelly buttons, icons. The pictures are one 1024 x 1024 sheet
+  (`Shared/UiArt`, `UiArt1`), rendered by `art/make/ui` (`icons.js`, `icons.py`, `atlas.py`) and unpacked on each device.
+- The screen stays empty on purpose: upgrades show at camp or when the guide points at them, health only when hurt.
+- `Client/Controls`: mouse look (L or the wheel lets go, Left Alt while held), V first person, C zoom. The other keys are read
+  next to their buttons in `Client/Hud`, `Map` and `Settings`; Settings lists them all.
 
 ## Rules the code keeps
 
