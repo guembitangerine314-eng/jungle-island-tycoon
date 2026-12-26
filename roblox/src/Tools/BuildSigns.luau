@@ -62,7 +62,7 @@ local function sign(name: string, x: number, z: number, from: Vector3, title: st
 			t.Size = UDim2.new(1, 0, 0, if i == 1 then 80 else 66)
 			t.Position = UDim2.fromOffset(0, if i == 1 then 24 else 102)
 			t.Font = Enum.Font.FredokaOne
-			t.TextSize = if i == 1 then 74 else 52
+			t.TextSize = if i == 1 then 84 else 46
 			t.TextColor3 = if i == 1 then INK else band:Lerp(Color3.new(0, 0, 0), 0.45)
 			t.Text = words
 			t.Parent = sheet
@@ -77,7 +77,7 @@ local HUB: Vector3 = world:GetAttribute("Hub")
 local GameData = require(game:GetService("ReplicatedStorage").Shared.GameData)
 local deep, lost = GameData.ZONES[3], GameData.ZONES[4]
 -- beside the way of lights, not on it
-sign("ToDeep", 214, 836, HUB, deep.name, "This way.  Luck x" .. deep.luck, deep.color)
+sign("ToDeep", 214, 836, HUB, deep.name, "Follow the path.  Luck x" .. deep.luck, deep.color)
 sign("Deep", 14, 352, Vector3.new(-18, 0, 454), deep.name, "Luck x" .. deep.luck, deep.color)
 sign("Lost", -14, -404, Vector3.new(-30, 0, -322), lost.name, "Luck x" .. lost.luck, lost.color)
 
