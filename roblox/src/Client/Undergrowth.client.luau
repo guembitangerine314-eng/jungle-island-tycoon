@@ -85,7 +85,7 @@ local function take(shape: string): BasePart
 	local part = table.remove(pool)
 	if not part then
 		part = MeshKit.clone("u" .. shape)
-		part.CastShadow = shape == "Log" or shape == "BigLeaf0" or shape == "BigLeaf1"
+		part.CastShadow = false
 		part.CanCollide = shape == "Log"
 		part.CFrame = AWAY
 		part.Parent = stage

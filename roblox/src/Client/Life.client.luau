@@ -179,7 +179,7 @@ local function emitter(props)
 	return e
 end
 local FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.35), NumberSequenceKeypoint.new(0.75, 0.35), NumberSequenceKeypoint.new(1, 1) })
-local dust = emitter({ Name = "Dust", Color = ColorSequence.new(rgb(255, 244, 206)), Size = NumberSequence.new(0.13), Transparency = FADE, LightEmission = 0.7, Lifetime = NumberRange.new(5, 8), Speed = NumberRange.new(0.2, 0.7), SpreadAngle = Vector2.new(180, 180) })
+local dust = emitter({ Name = "Dust", Color = ColorSequence.new(rgb(255, 244, 206)), Size = NumberSequence.new(0.09), Transparency = FADE, LightEmission = 0.7, Lifetime = NumberRange.new(5, 8), Speed = NumberRange.new(0.2, 0.7), SpreadAngle = Vector2.new(180, 180) })
 local BLINK = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0), NumberSequenceKeypoint.new(0.35, 0.8), NumberSequenceKeypoint.new(0.55, 0), NumberSequenceKeypoint.new(0.8, 0.7), NumberSequenceKeypoint.new(1, 1) })
 local fireflies = emitter({ Name = "Fireflies", Color = ColorSequence.new(rgb(214, 255, 120), rgb(255, 232, 110)), Size = NumberSequence.new(0.34), Transparency = BLINK, LightEmission = 1, Brightness = 3, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(0.6, 1.6), SpreadAngle = Vector2.new(180, 180) })
 
@@ -208,7 +208,7 @@ local function newShaft()
 	beam.TextureSpeed = 0
 	beam.FaceCamera = true
 	beam.Segments = 1
-	beam.LightEmission, beam.LightInfluence = 1, 0
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 2.2
 	beam.Color = ColorSequence.new(rgb(255, 238, 186))
 	beam.Transparency = NumberSequence.new(1)
 	beam.Parent = holder
@@ -271,7 +271,7 @@ local function shine(dt: number, eye: Vector3)
 		local now = shaft.shown + math.clamp(goal - shaft.shown, -dt * 1.2, dt * 1.2)
 		if math.abs(now - shaft.shown) > 0.004 or (now == goal and shaft.shown ~= goal) then
 			shaft.shown = now
-			local t = 1 - now * 0.3
+			local t = 1 - now * 0.92
 			shaft.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, t), NumberSequenceKeypoint.new(0.6, t), NumberSequenceKeypoint.new(1, 1) })
 		end
 	end
@@ -294,7 +294,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local far = ((eye.Position - HUB) * Vector3.new(1, 0, 1)).Magnitude
 		jungle = far > 200 and far < 1500
 		local k = Quality.level
-		dust.Rate = ({ 4, 10, 18 })[k]
+		dust.Rate = ({ 3, 7, 12 })[k]
 		fireflies.Rate = ({ 5, 11, 20 })[k]
 		dust.Enabled, fireflies.Enabled = day, not day
 		place(eye.Position, day and jungle and ReplicatedStorage:GetAttribute("Event") ~= "monsoon")

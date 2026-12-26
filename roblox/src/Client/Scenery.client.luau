@@ -289,8 +289,9 @@ put(stage, "cHub", CF(HUB + V3(0, 1, 0)), 1)
 -- the home tree: in flower all year, the one thing in the jungle that is this colour, so you can always find the way back
 local TREE = 1.55
 local tree = CF(HUB + V3(0, 1, 0)) * CFrame.Angles(0, 0.6, 0)
-put(stage, "BlossomT", tree * CF(0, -0.6, 0), TREE, SHADOW)
-local crown = put(stage, "BlossomC", tree * CF(0, -0.6, 0), TREE, { CastShadow = true, Color = rgb(255, 150, 196) })
+put(stage, "BlossomT", tree * CF(0, -0.6, 0), TREE)
+put(stage, "BlossomS", tree * CF(0, -0.6, 0), TREE, { CastShadow = true, Color = rgb(255, 150, 220) })
+local crown = put(stage, "BlossomC", tree * CF(0, -0.6, 0), TREE, { Color = rgb(255, 176, 212) })
 local trunk = Instance.new("Part")
 trunk.Name = "HomeTrunk"
 trunk.Shape = Enum.PartType.Cylinder

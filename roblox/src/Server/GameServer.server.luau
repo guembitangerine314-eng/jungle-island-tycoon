@@ -599,18 +599,22 @@ local function beacon(model: Model, color: Color3, height: number)
 	local head = model.PrimaryPart :: BasePart
 	local foot, top = Instance.new("Attachment"), Instance.new("Attachment")
 	foot.Name, top.Name = "Foot", "Top"
-	foot.Position, top.Position = Vector3.new(0, -2, 0), Vector3.new(0, height, 0)
+	local drop = head.Position.Y - model:GetPivot().Position.Y
+	foot.Position, top.Position = Vector3.new(0, -drop - height * 0.08, 0), Vector3.new(0, height, 0)
 	foot.Parent, top.Parent = head, head
-	local wide = 1.5 + height / 60
+	local wide = 4 + height / 40
 	local beam = Instance.new("Beam")
 	beam.Name = "Beacon"
 	beam.Attachment0, beam.Attachment1 = foot, top
 	beam.Width0, beam.Width1 = wide, wide * 0.55
 	beam.FaceCamera = true
 	beam.Segments = 1
-	beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 1.6
+	-- one soft puff stretched over the whole length: no hard edges anywhere
+	beam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Enum.TextureMode.Stretch, 1, 0
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 2.4
 	beam.Color = ColorSequence.new(color)
-	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.12, 0.45), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.15), NumberSequenceKeypoint.new(1, 1) })
 	beam.Parent = head
 end
 

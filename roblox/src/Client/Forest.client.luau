@@ -80,7 +80,7 @@ local function take(shape: string): BasePart
 	if not part then
 		part = MeshKit.clone(shape)
 		local last = shape:sub(-1)
-		part.CastShadow = last ~= "F" and last ~= "M" -- only whole trees: the shadows further away cost much and show little
+		part.CastShadow = last == "S" -- a near tree's shadow comes from a plain shape hidden inside it, a tenth of the work
 		if part:GetAttribute("Solid") then
 			part.CanCollide = last ~= "M" and last ~= "F"
 		end
@@ -130,6 +130,7 @@ local function drawTree(i: number, level: number, base: CFrame?, grow: number?)
 			put(out, i, shape .. "T", WHITE, at, g)
 		end
 		put(out, i, shape .. "C", tintOf[i], at, g)
+		put(out, i, shape .. "S", WHITE, at, g)
 	else
 		put(out, i, shape .. (if level == 2 then "M" else "F"), tintOf[i], at, g)
 	end

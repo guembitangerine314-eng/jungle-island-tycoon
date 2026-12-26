@@ -130,11 +130,13 @@ end)
 ----------------------------------------------------------------------------------------------------
 local air = Lighting:WaitForChild("Atmosphere", 10) or Instance.new("Atmosphere", Lighting)
 local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect", Lighting)
+local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", workspace.Terrain)
 local BASE = {
 	hour = Lighting.ClockTime,
 	light = { Brightness = Lighting.Brightness, Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, ExposureCompensation = Lighting.ExposureCompensation },
 	air = { Density = air.Density, Color = air.Color, Decay = air.Decay, Haze = air.Haze, Glare = air.Glare },
 	grade = { TintColor = grade.TintColor, Saturation = grade.Saturation },
+	clouds = { Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color },
 }
 -- nights stay bright enough to play in
 local LOOKS = {
@@ -142,25 +144,29 @@ local LOOKS = {
 		hour = 15.5,
 		light = { Brightness = 1.3, Ambient = rgb(92, 104, 112), OutdoorAmbient = rgb(132, 146, 156), ExposureCompensation = 0.15 },
 		air = { Density = 0.36, Color = rgb(150, 168, 176), Decay = rgb(92, 108, 118), Haze = 2.2, Glare = 0 },
-		grade = { TintColor = rgb(232, 242, 250), Saturation = -0.08 },
+		grade = { TintColor = rgb(232, 242, 250), Saturation = 0.04 },
+		clouds = { Cover = 0.92, Density = 0.75, Color = rgb(138, 150, 160) },
 	},
 	golden_hour = {
 		hour = 16.7,
 		light = { Brightness = 3.4, Ambient = rgb(124, 98, 66), OutdoorAmbient = rgb(184, 148, 98), ExposureCompensation = 0.2 },
 		air = { Density = 0.32, Color = rgb(255, 204, 128), Decay = rgb(214, 130, 66), Haze = 1.6, Glare = 0.5 },
-		grade = { TintColor = rgb(255, 232, 192), Saturation = 0.2 },
+		grade = { TintColor = rgb(255, 232, 192), Saturation = 0.24 },
+		clouds = { Cover = 0.6, Density = 0.4, Color = rgb(255, 214, 170) },
 	},
 	ember_night = {
 		hour = 24,
 		light = { Brightness = 1.6, Ambient = rgb(134, 90, 82), OutdoorAmbient = rgb(180, 118, 104), ExposureCompensation = 0.55 },
 		air = { Density = 0.3, Color = rgb(120, 40, 38), Decay = rgb(90, 24, 24), Haze = 1.8, Glare = 0 },
-		grade = { TintColor = rgb(255, 222, 206), Saturation = 0.12 },
+		grade = { TintColor = rgb(255, 222, 206), Saturation = 0.16 },
+		clouds = { Cover = 0.7, Density = 0.55, Color = rgb(150, 66, 56) },
 	},
 	comet_night = {
 		hour = 24,
 		light = { Brightness = 1.8, Ambient = rgb(92, 100, 150), OutdoorAmbient = rgb(122, 134, 198), ExposureCompensation = 0.5 },
 		air = { Density = 0.22, Color = rgb(48, 58, 116), Decay = rgb(30, 34, 84), Haze = 1, Glare = 0 },
-		grade = { TintColor = rgb(222, 230, 255), Saturation = 0.12 },
+		grade = { TintColor = rgb(222, 230, 255), Saturation = 0.16 },
+		clouds = { Cover = 0.3, Density = 0.3, Color = rgb(96, 108, 168) },
 	},
 }
 local hour = Instance.new("NumberValue")
@@ -186,6 +192,7 @@ local function setSky(id: string?, seconds: number)
 	TweenService:Create(Lighting, ease, look.light):Play()
 	TweenService:Create(air, ease, look.air):Play()
 	TweenService:Create(grade, ease, look.grade):Play()
+	TweenService:Create(clouds, ease, look.clouds):Play()
 end
 
 ----------------------------------------------------------------------------------------------------

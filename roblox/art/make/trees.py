@@ -13,8 +13,10 @@ def bark_col(v, n, t, a, tone, moss=0., streak=.5, seed=0):
     if moss: m = smooth(moss, moss * .1, v[:, 1]) * np.clip(.45 + .6 * noise(v * .35, seed + 3) + .4 * n[:, 1], 0, 1); c = mix(c, MOSS, m * .85)
     return c
 
+REC = None
+def note(*a): REC is not None and REC.append(a)
 def trunk(m, path, r0, r1, sides=8, butt=0, fins=5, tone='warm', moss=6., n=7, seed=0, flare=1.):
-    p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
+    note('path', path, r0, r1); p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
     # more rings near the ground, where the roots flare
     p = curve(path, 24); y = p[:, 1]; want = H * np.linspace(0, 1, n) ** 1.7; idx = np.interp(want, y, np.arange(24)); p = np.stack([np.interp(idx, np.arange(24), p[:, k]) for k in range(3)], 1)
     r = r0 + (r1 - r0) * (want / H) ** .8; r = r * (1 + .55 * flare * np.exp(-want / 1.6))
@@ -31,7 +33,7 @@ def limb(m, a, b, r0, r1, sag=.0, sides=5, n=4, tone='warm', seed=0):
 
 def crown(m, clumps, pal, leaves, size, blob_sub=1, rng=None, centre=None, droop=.55, lift=.42, inner=.86, wide=.58, lod=0, shade=.0):
     """clumps: [(centre, radii)]. Dark soft cores with leaves laid over them like shingles, tips free at the lower edge."""
-    rng = rng or np.random.RandomState(1); lo, mid_, hi, tip = [np.asarray(c, float) for c in pal]
+    [note('blob', np.array(c, float), np.broadcast_to(r, 3).astype(float)) for c, r in clumps]; rng = rng or np.random.RandomState(1); lo, mid_, hi, tip = [np.asarray(c, float) for c in pal]
     C = np.array([c for c, _ in clumps], float); Rr = np.array([np.broadcast_to(r, 3) for _, r in clumps], float)
     cen = C.mean(0) if centre is None else np.asarray(centre, float); y0, y1 = (C - Rr)[:, 1].min(), (C + Rr)[:, 1].max()
     def inside(p, skip, k=.93):
@@ -82,7 +84,7 @@ def canopy(var, lod):
     else:          # leaning, one-sided
         path = [(0, -2, 0), (1.2, 8, .4), (3.2, 17, .2), (5.0, 26, -.6)]; cl = [((5.5, 33.2, -.5), (9.0, 6.4, 8.6)), ((13.2, 29.8, 2.0), (6.6, 4.9, 6.3)), ((-2.4, 29.8, 3.0), (6.9, 5.1, 6.5)), ((7.5, 29.2, -8.4), (6.6, 4.8, 6.1)), ((3.5, 29.4, 8.2), (6.3, 4.7, 6.0))]; pal = SUNNY
     if lod == 0:
-        top = trunk(T, path, 1.55, .85, 8, butt=1.5, fins=4, n=6, seed=var); e = np.array(path[-1], float)
+        e = np.array(path[-1], float); top = trunk(T, path + [tuple(e + V((0, 0, .5)[var], 4.6, 0))], 1.55, .62, 8, butt=1.5, fins=4, n=6, seed=var)
         for i, (c, r) in enumerate(cl[1:]): a = e + V(0, -6.5 + i * .9, 0) * (1 if c[1] > 27 else 1.7); a = np.array([np.interp(a[1], top[:, 1], top[:, 0]), a[1], np.interp(a[1], top[:, 1], top[:, 2])]); limb(T, a, np.array(c) - V(0, r[1] * .35, 0), .55, .28, sag=.06, sides=4, n=3, seed=i)
         crown(L, cl, pal, 125, 3.9, 1, rng, wide=.52)
         vines(L, [(c[0] + r[0] * .6 * np.cos(q), c[1] - r[1] * .55, c[2] + r[2] * .6 * np.sin(q), rng.uniform(5, 10)) for (c, r), q in zip(cl[1:5], rng.uniform(0, 6.3, 4))], rng)
@@ -114,7 +116,7 @@ def blossom(lod):
     rng = np.random.RandomState(44); T, L = Mesh(), Mesh(); path = [(0, -2, 0), (-.9, 7, .4), (.5, 15, -.3), (0, 23, 0)]
     cl = [((0, 30, 0), (8.6, 6.0, 8.6)), ((8.0, 26.5, 1.5), (6.4, 4.6, 6.2)), ((-7.6, 27.0, 3.0), (6.6, 4.7, 6.3)), ((-2.0, 26.2, -8.2), (6.5, 4.5, 6.0)), ((3.2, 26.4, 8.0), (6.0, 4.4, 5.7))]
     if lod == 0:
-        top = trunk(T, path, 1.4, .8, 8, butt=1.2, fins=4, n=6, seed=9, tone='dark'); e = np.array(path[-1], float)
+        e = np.array(path[-1], float); top = trunk(T, path + [(0, 27.4, 0)], 1.4, .58, 8, butt=1.2, fins=4, n=6, seed=9, tone='dark')
         for i, (c, r) in enumerate(cl[1:]): a = e + V(0, -7 + i * .8, 0); a = np.array([np.interp(a[1], top[:, 1], top[:, 0]), a[1], np.interp(a[1], top[:, 1], top[:, 2])]); limb(T, a, np.array(c) - V(0, r[1] * .35, 0), .5, .26, sag=.06, sides=4, n=3, tone='dark', seed=i)
         crown(L, cl, WHITE_BLOOM, 135, 3.2, 1, rng, wide=.66, droop=.4)
     elif lod == 1:
@@ -126,7 +128,7 @@ def emergent(lod):
     rng = np.random.RandomState(31); T, L = Mesh(), Mesh(); path = [(0, -2, 0), (.6, 18, -.4), (-.4, 36, .5), (0, 52, 0)]
     cl = [((0, 60, 0), (11.5, 7.0, 11.5)), ((11, 56.5, 3), (9, 5.6, 8.6)), ((-10.5, 57.5, 5), (9.2, 5.8, 8.8)), ((-6, 55.6, -11), (9, 5.4, 8.4)), ((7, 57, -10), (8.4, 5.2, 8)), ((2.5, 55.2, 12), (8.8, 5.2, 8))]
     if lod == 0:
-        top = trunk(T, path, 2.5, 1.5, 10, butt=2.9, fins=5, n=8, seed=4, tone='pale', moss=9., flare=1.2); e = np.array(path[-1], float)
+        e = np.array(path[-1], float); top = trunk(T, path + [(0, 57, 0)], 2.5, 1.2, 10, butt=2.9, fins=5, n=8, seed=4, tone='pale', moss=9., flare=1.2)
         for i, (c, r) in enumerate(cl[1:]): a = e + V(0, -9 + i * 1.4, 0); a = np.array([np.interp(a[1], top[:, 1], top[:, 0]), a[1], np.interp(a[1], top[:, 1], top[:, 2])]); limb(T, a, np.array(c) - V(0, r[1] * .3, 0), .95, .42, sag=.08, sides=5, n=4, tone='pale', seed=i)
         crown(L, cl, DEEP, 108, 4.7, 1, rng, wide=.52)
         vines(L, [(c[0] + r[0] * .5 * np.cos(q), c[1] - r[1] * .55, c[2] + r[2] * .5 * np.sin(q), rng.uniform(12, 24)) for (c, r), q in zip(cl[1:] * 2, rng.uniform(0, 6.3, 7))], rng, w=.6)
@@ -152,7 +154,7 @@ def frond(m, base, az, el, length, width, seg, droop, pal, both=True, saw=.55, t
     """a feather leaf: leaflets as triangles on both sides of an arching rib"""
     lo, hi = pal; d = V(np.cos(az) * np.cos(el), np.sin(el), np.sin(az) * np.cos(el)); side = unit(V(-np.sin(az), 0, np.cos(az))); p = np.asarray(base, float); pts = [p]; a = el; step = length / seg
     for i in range(seg): a -= droop * (.35 + 1.3 * (i + 1) / seg) / seg; p = p + V(np.cos(az) * np.cos(a), np.sin(a), np.sin(az) * np.cos(a)) * step; pts.append(p)
-    pts = np.array(pts); vs, cs, ns, fs = [], [], [], []; T_ = np.linspace(0, 1, seg + 1)
+    pts = np.array(pts); note('frond', pts, side, width); vs, cs, ns, fs = [], [], [], []; T_ = np.linspace(0, 1, seg + 1)
     for s_ in (-1, 1):
         for i in range(seg):
             t = (i + .5) / seg; w = width * (np.sin(np.pi * min(1, t * .92 + .10)) ** .75) * (1 - t * .35) + tipw; fw = unit(pts[i + 1] - pts[i]); up = np.cross(side, fw); up = up if up[1] > 0 else -up
@@ -215,7 +217,7 @@ def bamboo(lod):
     rng = np.random.RandomState(91); T, L = Mesh(), Mesh(); k = (8, 6, 4)[lod]; pal = (hexc('2f6e2e'), hexc('66aa3c'), hexc('a5d350'), hexc('dcec80'))
     for i in range(k):
         a = i * 2.4; r0 = .5 + .66 * np.sqrt(i + .3); b = V(np.cos(a) * r0, -1, np.sin(a) * r0); H = rng.uniform(21, 31); out = unit(V(np.cos(a), 0, np.sin(a))); lean_ = rng.uniform(1.6, 4.6)
-        path = [b, b + V(0, H * .4, 0) + out * lean_ * .12, b + V(0, H * .78, 0) + out * lean_ * .5, b + V(0, H, 0) + out * lean_ * 1.35]; n = (7, 3, 2)[lod]; sd = (5, 3, 3)[lod]; p = curve(path, n); v, f, nn, t, an = tube(p, np.linspace(.42, .18, n) * (1, 1.15, 1.6)[lod], sd, cap=False)
+        path = [b, b + V(0, H * .4, 0) + out * lean_ * .12, b + V(0, H * .78, 0) + out * lean_ * .5, b + V(0, H, 0) + out * lean_ * 1.35]; note('culm', path); n = (7, 3, 2)[lod]; sd = (5, 3, 3)[lod]; p = curve(path, n); v, f, nn, t, an = tube(p, np.linspace(.42, .18, n) * (1, 1.15, 1.6)[lod], sd, cap=False)
         ring = np.repeat(np.arange(n), sd); c = mix(hexc('5f8f2f'), hexc('c7d65a'), np.clip(t * .7 + .25 * (ring % 2), 0, 1)); c = mix(c, hexc('e9e7a8'), (ring % 2 == 0) * .35) if lod == 0 else c; (T if lod < 2 else L).add(v, f, c, nn)
         if lod < 2:
             cv = curve(path, 40); m_ = (9, 4)[lod]
@@ -293,4 +295,27 @@ KINDS.update(Blossom=blossom, Emergent=emergent, Under=understory, TreeFern=tree
 for _i in range(2): KINDS[f'Bush{_i}'] = (lambda lod, i=_i: bush(i, lod))
 for _i in range(3): KINDS[f'Rock{_i}'] = (lambda lod, i=_i: boulder(i, lod))
 REACH = dict(Bush0=3, Bush1=3, Rock0=4, Rock1=4, Rock2=4, Palm=5, TreeFern=4, Banana=4, Bamboo=5, Pine=4)
+TRUNKS = dict(Palm=([(0, -2, 0), (1.4, 7, 0), (3.4, 15, .2), (6.4, 24, .3)], .85, .45), TreeFern=([(0, -1.5, 0), (.3, 4, .2), (.1, 11, 0)], .5, .4), Banana=([(0, -1, 0), (.2, 3, 0), (0, 6.2, 0)], .5, .3), Mangrove=([(0, 3, 0), (.4, 8, .2), (0, 12, 0)], .7, .35), Pine=([(0, -1.5, 0), (0, 10, 0), (0, 25, 0)], .8, .15))
+LEAF_DARK, WOOD_DARK = rgb(24, 60, 34), rgb(52, 36, 28)
+def shade(kind):
+    """the plain shape that throws a near tree's shadow; it hides inside the real one"""
+    global REC
+    REC = []; T, L = KINDS[kind](0); rec, REC = REC, None; m = Mesh(); add = lambda v, f, c, n: m.add(v, f, c, n)
+    if kind.startswith('Rock'): L2 = KINDS[kind](1)[1]; L2.v = L2.v * V(.94, .93, .94); L2.c = L2.c * .8; return L2.clean()
+    paths = [r[1:] for r in rec if r[0] == 'path'] or ([TRUNKS[kind]] if kind in TRUNKS else [])
+    for path, r0, r1 in paths: v, f, n, t, a = tube(curve(path, 4), np.linspace(r0 * .82, r1 * .8, 4), 4, cap=False); add(v, f, WOOD_DARK, n)
+    for r in rec:
+        if r[0] == 'blob': v, f = ico(0); add(v * r[2] * .76 + r[1], f, LEAF_DARK, unit(v / r[2]))
+        elif r[0] == 'frond':
+            pts, side, w = r[1:]; q = pts[[0, len(pts) // 2, len(pts) - 1]] - V(0, .12, 0); k = np.array([.12, .62, .10]) * w; v = np.stack([q + side * k[:, None], q - side * k[:, None]], 1).reshape(-1, 3); f = np.array([[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4]]); fn = np.cross(v[1] - v[0], v[2] - v[0]); f = f if fn[1] > 0 else f[:, ::-1]; add(v, np.vstack([f, f[:, ::-1]]), LEAF_DARK * 1.6, np.tile(UP, (6, 1)))
+    if kind == 'Banana':
+        rng = np.random.RandomState(81)
+        for i in range(9): az = i * 2.4 + rng.uniform(-.2, .2); el = 62 - i * 5.5; d = V(np.cos(az) * np.cos(np.radians(el)), np.sin(np.radians(el)), np.sin(az) * np.cos(np.radians(el))); ln = rng.uniform(7.6, 9.6) * (1 - .02 * i); v, f, n, u, w = sheet(V(0, 5.5, 0), d, UP + d * .01, ln * .96, 2.0, 3, 1, lambda t: np.interp(t, [0, .3, .7, 1], [.2, 1, 1, .1]), bend=-78 - 6 * (i % 3), cup=.16, both=True); add(v, f, LEAF_DARK * 1.6, n)
+    for r in rec:
+        if r[0] == 'culm':
+            path = r[1]; v, f, n, t, an = tube(curve(path, 3), [.32, .26, .12], 3, cap=False); add(v, f, rgb(92, 128, 50), n); cv = curve(path, 40)
+            for j in range(3): q = cv[int((.52 + .2 * j) * 39)]; v = np.array([[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]], float); f = np.array([[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4], [5, 1, 2], [5, 2, 3], [5, 3, 4], [5, 4, 1]]); add(v * V(1.8, .32, 1.8) + q, f, rgb(84, 140, 52), v)
+    if kind == 'Acacia': v, f, n, t, a = tube([(.4, 5, 0), (0, 16.6, 0)], [.5, .3], 4, cap=False); add(v, f, WOOD_DARK, n)
+    if kind == 'Pine': L2 = KINDS[kind](2)[1]; L2.v = L2.v * V(.72, .96, .72); add(L2.v, L2.f, L2.c * .7, L2.n)
+    return m.clean()
 def build(kind, lod): return finish(*KINDS[kind](lod), dist=REACH.get(kind, 9.))

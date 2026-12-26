@@ -13,6 +13,7 @@ for k in KINDS:
             if T.tris and L.tris: L.merge(T)
             M[k + 'MF'[lod - 1]] = L
             if k.startswith('Rock'): X[k + 'MF'[lod - 1]] = dict(m='Rock')
+for k in KINDS: M[k + 'S'] = shade(k)
 for k, f in UNDER.items(): M['u' + k] = f()
 X['uLog'] = dict(m='Rock', h=1); X['uPebbles'] = dict(m='Rock')
 for name in ('animals', 'plants', 'weapons', 'props'):
