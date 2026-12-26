@@ -66,7 +66,7 @@ end
 
 local function luckOf(data): number
 	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth) * (currentEvent and currentEvent.luck or 1)
-		* (if os.time() < serverLuckEnds then GameData.SERVER_LUCK_MULT else 1)
+		* (if os.time() < serverLuckEnds then GameData.SERVER_LUCK_MULT else 1) * (if data.passes.lucky then GameData.LUCKY_MULT else 1)
 end
 
 -- everything that multiplies a bed or a pen slot, day in day out
@@ -221,7 +221,7 @@ local function sendState(player: Player)
 	player:SetAttribute("Rebirths", data.rebirth)
 	player:SetAttribute("Likes", data.likes)
 	player:SetAttribute("Best", data.bestOneIn)
-	player:SetAttribute("RunSpeed", GameData.runSpeed(data.speed))
+	player:SetAttribute("RunSpeed", GameData.runSpeed(data.speed) * (if data.passes.swift then GameData.SWIFT_MULT else 1))
 	-- what the two camp buttons would do
 	local put, _, rest, gain = GameData.bestPlan(data.bag, data.beds, data.bedCount)
 	local sellCoins = 0
@@ -284,6 +284,7 @@ local function sendState(player: Player)
 		restricted = StoreService.isRestricted(player),
 		playSeconds = data.playSeconds,
 		offers = data.offers,
+		mainOffers = data.mainOffers,
 		likes = data.likes,
 		liked = if data.likedDay == today() then data.liked else {},
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
@@ -1233,8 +1234,12 @@ function actions.Code(player, data, text)
 	Track.event(player, "Code")
 end
 
-function actions.OfferSeen(_player, data)
-	data.offers += 1
+function actions.OfferSeen(_player, data, which)
+	if which == "all" then
+		data.mainOffers += 1
+	else
+		data.offers += 1
+	end
 end
 
 function actions.Buy(player, data, key)

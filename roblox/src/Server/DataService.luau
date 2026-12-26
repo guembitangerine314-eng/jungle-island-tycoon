@@ -65,6 +65,7 @@ local function newProfile()
 		vipDay = 0, -- the UTC day of the last free VIP Coin Rush
 		autoOff = false,
 		gildedOff = false,
+		mainOffers = 0, -- the same for the All-Access card
 		offers = 0, -- times the Starter Pack card has been shown
 		pen = {}, -- ["1".."6"] = animal id
 		foundAnimals = {}, -- [animal id] = true

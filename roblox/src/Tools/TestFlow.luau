@@ -165,14 +165,21 @@ local bundle = 0
 for _, key in GameData.storeByKey.all.includes do
 	bundle += GameData.storeByKey[key].plan
 end
-check("the All-Access Pass costs about half of its six passes", GameData.storeByKey.all.plan < bundle * 0.55, GameData.storeByKey.all.plan .. " of " .. bundle)
+check("the All-Access Pass costs about half of its passes", GameData.storeByKey.all.plan < bundle * 0.55, GameData.storeByKey.all.plan .. " of " .. bundle)
 act("Buy", "all") -- in Studio nothing is charged
 local has = 0
 for _, key in GameData.storeByKey.all.includes do
 	has += if peek("passes")[key] then 1 else 0
 end
-check("and it gives all six", has == 6, has)
-set({ passes = {}, rushLeft = 0 })
+check("and it gives every one of them", has == #GameData.storeByKey.all.includes, has)
+check("but not the Lucky Charm", peek("passes").lucky == nil)
+set({ passes = {}, rushLeft = 0, speed = 4 })
+task.wait(1.2)
+local ran = player:GetAttribute("RunSpeed")
+set({ passes = { swift = true } })
+task.wait(1.2)
+check("Swift Boots: x1.5", near(player:GetAttribute("RunSpeed"), ran * 1.5, 0.01), ran .. " to " .. player:GetAttribute("RunSpeed"))
+set({ passes = {}, rushLeft = 0, speed = 0 })
 
 -- the switches
 set({ musicOff = false, sfxOff = false, lowGfx = false })

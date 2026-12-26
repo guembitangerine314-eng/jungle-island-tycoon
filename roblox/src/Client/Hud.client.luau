@@ -156,6 +156,20 @@ for i, action in UPGRADES do
 	end
 	buttons[action] = { holder = b.holder, button = b.button, icon = icon, title = title, sub = sub, dot = dot, due = false }
 end
+-- beside Luck and Speed: the pass that multiplies it for good. Opens the Store at that pass; never in the first five minutes
+local boosts = {}
+for action, def in { BuyLuck = { key = "lucky", text = "x" .. GameData.LUCKY_MULT }, BuySpeed = { key = "swift", text = "x" .. GameData.SWIFT_MULT } } do
+	local b = chunky(buttons[action].holder, UDim2.new(0, 62, 1, -10), UDim2.new(0, -68, 0, 5), BRASS, BRASS_DARK)
+	b.button.Name = "Boost"
+	b.holder.Visible = false
+	label({ Size = UDim2.new(1, 0, 0.56, 0), Position = UDim2.fromScale(0, 0.06), Font = TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = def.text, TextXAlignment = CENTRE }, b.button)
+	label({ Size = UDim2.new(1, 0, 0.34, 0), Position = UDim2.fromScale(0, 0.58), Font = TITLE_FONT, TextSize = 12, TextColor3 = WHITE, Text = "Robux", TextXAlignment = CENTRE }, b.button)
+	b.button.MouseButton1Click:Connect(function()
+		Ui.storeAt = def.key
+		Ui.panel:Fire("store")
+	end)
+	boosts[def.key] = b.holder
+end
 -- [name] = { picture, word, panel it opens }
 local function menuButton(name: string, icon: string, word: string, panel: string?)
 	local b = Ui.iconButton(menu, icon, word)
@@ -1088,8 +1102,12 @@ function showButtons()
 	if not state then
 		return
 	end
+	for key, holder in boosts do
+		local item = GameData.storeByKey[key]
+		holder.Visible = not state.passes[key] and state.playSeconds >= GameData.OFFER_AFTER_SECONDS and not (item.random and state.restricted) and (item.id > 0 or RunService:IsStudio())
+	end
 	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "Maximum")
-	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed)):gsub("%.0$", ""), state.speedCost, state.coins, "Maximum")
+	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed) * (if state.passes.swift then GameData.SWIFT_MULT else 1)):gsub("%.0$", ""), state.speedCost, state.coins, "Maximum")
 	setButton("Rebirth", if state.rebirthCost then "Rebirth x" .. trim(GameData.rebirthMult(state.rebirth + 1)) else "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
 end
 

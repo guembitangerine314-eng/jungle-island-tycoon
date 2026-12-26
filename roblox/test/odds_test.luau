@@ -257,7 +257,7 @@ do
 			check("the bigger " .. item.key .. " is 20 to 30% cheaper", big.of == item.key and off >= 0.2 and off <= 0.3, math.floor(off * 100 + 0.5) .. "%")
 		end
 	end
-	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("luck", GD.storeByKey.luck.seconds / 60 .. " minutes or 1 hour")
+	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("lucky", "Luck x" .. GD.LUCKY_MULT) has("swift", "x" .. GD.SWIFT_MULT) has("luck", GD.storeByKey.luck.seconds / 60 .. " minutes or 1 hour")
 	check("passes multiply: both is x2.4, none is x1", near(GD.passMult({ double = true, vip = true }), 2.4) and GD.passMult({}) == 1)
 	check("pen slots: 6 to 12", GD.penSlots({}, 0) == 6 and GD.penSlots({ starter = true }, GD.PEN_BUY_MAX) == 12)
 	for _, l in { 1, 1.7, 3.3 } do

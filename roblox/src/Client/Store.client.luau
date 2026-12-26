@@ -27,6 +27,7 @@ local _, root = Ui.screen("Store", 6)
 local PICTURES = {
 	starter = { "gift", rgb(236, 92, 74) }, double = { "coins", rgb(232, 150, 30) }, auto = { "bag", rgb(96, 176, 62) }, vip = { "crown", rgb(150, 88, 220) },
 	offline = { "moon", rgb(62, 78, 170) }, travel = { "tent", rgb(40, 150, 210) }, gilded = { "home", rgb(214, 140, 24), rgb(255, 214, 96) },
+	swift = { "boot", rgb(226, 120, 40) }, lucky = { "clover", rgb(222, 170, 30) },
 	pen = { "paw", rgb(196, 122, 66) }, luck = { "clover", rgb(40, 150, 96) }, rush = { "rush", rgb(226, 104, 40) }, party = { "friends", rgb(214, 84, 140) },
 }
 local function picture(parent: Instance, key: string, position: UDim2)
@@ -165,9 +166,10 @@ do
 	corner(mainRibbon, 8)
 	Ui.skin(mainRibbon, "button", 0.36)
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = WHITE, Text = "Best value", TextXAlignment = CENTRE }, mainRibbon)
-	local short = { double = "Income x2", vip = "VIP", auto = "Auto Gather", offline = "Night Shift", travel = "Fast Travel", gilded = "Gilded Camp" }
+	local short = { double = "Income x2", vip = "VIP", auto = "Auto Gather", offline = "Night Shift", travel = "Fast Travel", swift = "Speed x1.5", gilded = "Gilded Camp" }
 	for i, key in MAIN.includes do
-		local small = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(20 + (i - 1) * 96, 82), BackgroundTransparency = 1 }, card)
+		local small = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(16 + (i - 1) * 84, 88), BackgroundTransparency = 1 }, card)
+		make("UIScale", { Scale = 0.85 }, small)
 		picture(small, key, UDim2.new())
 		label({ Size = UDim2.fromOffset(96, 20), Position = UDim2.fromOffset(-6, 91), Font = Ui.TITLE_FONT, TextSize = 15, TextColor3 = rgb(70, 34, 6), Text = short[key], TextXAlignment = CENTRE }, small)
 	end
@@ -195,6 +197,13 @@ picture(oddsPage, "luck", UDim2.fromOffset(18, 12))
 local oddsTitle = label({ Size = UDim2.fromOffset(440, 30), Position = UDim2.fromOffset(116, 12), Font = Ui.TITLE_FONT, TextSize = 26, Text = "" }, oddsPage)
 local oddsText = label({ Size = UDim2.fromOffset(440, 50), Position = UDim2.fromOffset(116, 44), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, oddsPage)
 local oddsSizes = sizeButtons(oddsPage, GameData.storeByKey.luck, UDim2.fromOffset(612, 14), 128)
+-- the pass has one size and one price
+local charmBuy = chunky(oddsPage, UDim2.fromOffset(266, 46), UDim2.fromOffset(612, 14), Ui.LEAF, Ui.LEAF_LIP)
+charmBuy.button.Name = "lucky"
+local charmText = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, charmBuy.button)
+charmBuy.button.MouseButton1Click:Connect(function()
+	ActionRemote:FireServer("Buy", "lucky")
+end)
 local back = chunky(oddsPage, UDim2.fromOffset(266, 36), UDim2.fromOffset(612, 68), Ui.LEATHER, Ui.LEATHER_DARK)
 back.button.Name = "Back"
 label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = Ui.PAPER, Text = "Back", TextXAlignment = CENTRE }, back.button)
@@ -249,11 +258,13 @@ local RING_LUCK = ""
 for i, zone in GameData.ZONES do
 	RING_LUCK ..= (if i > 1 then ", " else "") .. zone.name .. " x" .. zone.luck
 end
+local shownItem = nil
 local function fillOdds()
 	local event = GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
-	local running = serverLuckLeft() > 0
+	local charm = shownItem.key == "lucky"
+	local running = if charm then state.passes.lucky == true else serverLuckLeft() > 0
 	local now = state.luckMult
-	local with = if running then now else now * GameData.SERVER_LUCK_MULT
+	local with = if running then now else now * (if charm then GameData.LUCKY_MULT else GameData.SERVER_LUCK_MULT)
 	local v0, v1 = Odds.variant(GameData.VARIANTS, now, event), Odds.variant(GameData.VARIANTS, with, event)
 	local t0, t1 = Odds.tier(GameData.TIERS, now, event), Odds.tier(GameData.TIERS, with, event)
 	local function fill(rows, a, b)
@@ -265,14 +276,13 @@ local function fillOdds()
 	end
 	fill(variantRows, v0, v1)
 	fill(tierRows, t0, t1)
-	fine.Text = (if running then "Server Luck is running already: another one adds time, not more luck. " else "")
+	fine.Text = (if running and charm then "You have the Lucky Charm already, and it is counted in. " elseif running then "Server Luck is running already: another one adds time, not more luck. " else "")
 		.. string.format("Worked out for you, where you stand now (%s): Luck x%.2f, and x%.2f with it.", GameData.ZONES[state.zone].name, now, with)
 		.. " Rings multiply Luck: " .. RING_LUCK .. "."
 		.. (if event then " " .. event.name .. " is counted in." else "")
 		.. " Rainfed, Emberlit and Stardust only appear during their own events. A plant's tier is rolled when it grows back, its variant when you pick it. Figures are rounded, so a column may not add up to exactly 100%."
 end
 
-local shownItem = nil
 local refresh -- defined below
 function openOdds(item)
 	shownItem = item
@@ -324,7 +334,7 @@ local function compareMain()
 	local price = prices[MAIN.key] or (RunService:IsStudio() and MAIN.plan) or nil
 	mainRibbon.Visible = false
 	if state.passes[MAIN.key] or left == 0 then
-		mainSum.Text = "You have all six. Thank you!"
+		mainSum.Text = "You have all of these. Thank you!"
 	elseif not known or not price then
 		mainSum.Text = ""
 	elseif sum > price then
@@ -395,7 +405,11 @@ function refresh()
 	if shownItem then
 		for _, one in oddsSizes do
 			one.price.Text = priceText(one.item) or "Soon"
+			one.buy.holder.Visible = shownItem.key ~= "lucky"
 		end
+		charmBuy.holder.Visible = shownItem.key == "lucky"
+		charmText.Text = if state.passes.lucky then "Owned" else priceText(GameData.storeByKey.lucky) or "Soon"
+		charmBuy.button.BackgroundColor3 = if state.passes.lucky then Ui.IDLE else Ui.LEAF
 		fillOdds()
 	end
 end
@@ -428,6 +442,16 @@ local function setOpen(open: boolean)
 		closeOdds()
 		body.CanvasPosition = Vector2.zero
 		refresh()
+		-- opened from a button that is about one thing: show that thing
+		local wanted = Ui.storeAt and cards[Ui.storeAt]
+		if wanted then
+			body.CanvasPosition = Vector2.new(0, math.max(0, wanted.card.Position.Y.Offset - 40))
+			local ring = stroke(wanted.card, rgb(255, 224, 90), 4)
+			task.delay(2.5, function()
+				ring:Destroy()
+			end)
+		end
+		Ui.storeAt = nil
 	end
 end
 closeButton.MouseButton1Click:Connect(function()
@@ -440,15 +464,17 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- the Starter Pack card: once a visit, after five minutes of play, small and easy to wave away
 ----------------------------------------------------------------------------------------------------
-local offered = false
+local offered, mainOffered = false, false
+local joined = os.clock()
 local lastPanel = 0
 Ui.panel.Event:Connect(function(name: string)
 	lastPanel = os.clock()
 	setOpen(name == "store" and not panel.Visible)
 end)
-local function offer()
+local function offer(key: string)
 	offered = true
-	ActionRemote:FireServer("OfferSeen")
+	lastPanel = os.clock()
+	ActionRemote:FireServer("OfferSeen", key)
 	local phone = workspace.CurrentCamera.ViewportSize.Y < 500 or workspace:GetAttribute("TestView") ~= nil
 	-- under the pictures on the left; the right side belongs to the upgrades and the map
 	local away, there = UDim2.new(0, -40, 1, -146), UDim2.new(0, 368, 1, -146)
@@ -456,12 +482,12 @@ local function offer()
 		away, there = UDim2.new(0.5, 165, 0, -110), UDim2.new(0.5, 165, 0, 236)
 	end
 	local card = paper({ Name = "Offer", Size = UDim2.fromOffset(330, 190), Position = away, AnchorPoint = Vector2.new(1, 0.5) }, root, "small")
-	picture(card, "starter", UDim2.fromOffset(14, 14))
-	label({ Size = UDim2.new(1, -120, 0, 28), Position = UDim2.fromOffset(110, 12), Font = Ui.TITLE_FONT, TextSize = 23, Text = "Starter Pack" }, card)
-	label({ Size = UDim2.new(1, -120, 0, 72), Position = UDim2.fromOffset(110, 40), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = GameData.storeByKey.starter.text }, card)
+	picture(card, if key == "all" then "vip" else key, UDim2.fromOffset(14, 14))
+	label({ Size = UDim2.new(1, -120, 0, 28), Position = UDim2.fromOffset(110, 12), Font = Ui.TITLE_FONT, TextSize = 23, Text = GameData.storeByKey[key].name }, card)
+	label({ Size = UDim2.new(1, -120, 0, 72), Position = UDim2.fromOffset(110, 40), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = if key == "all" then "Double Income, VIP, Speed x1.5 and four more passes for one price." else GameData.storeByKey[key].text }, card)
 	local look = chunky(card, UDim2.fromOffset(170, 52), UDim2.fromOffset(14, 124), Ui.LEAF, Ui.LEAF_LIP)
 	look.button.Name = "Look"
-	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = WHITE, Text = priceText(GameData.storeByKey.starter) or "", TextXAlignment = CENTRE }, look.button)
+	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = WHITE, Text = priceText(GameData.storeByKey[key]) or "", TextXAlignment = CENTRE }, look.button)
 	local no = chunky(card, UDim2.fromOffset(122, 52), UDim2.fromOffset(194, 124), Ui.LEATHER, Ui.LEATHER_DARK)
 	no.button.Name = "NotNow"
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Ui.PAPER, Text = "Not now", TextXAlignment = CENTRE }, no.button)
@@ -478,7 +504,7 @@ local function offer()
 	end
 	no.button.MouseButton1Click:Connect(leave)
 	look.button.MouseButton1Click:Connect(function()
-		ActionRemote:FireServer("Buy", "starter")
+		ActionRemote:FireServer("Buy", key)
 		leave()
 	end)
 	-- mouse look keeps the pointer away from the buttons, so say how to get there
@@ -568,8 +594,21 @@ StateRemote.OnClientEvent:Connect(function(s)
 	if panel.Visible then
 		refresh()
 	end
-	if not offered and s.playSeconds >= GameData.OFFER_AFTER_SECONDS and s.offers < GameData.OFFER_MAX and not s.passes.starter
-		and priceText(GameData.storeByKey.starter) and priceText(GameData.storeByKey.starter) ~= "..." and os.clock() - lastPanel > 20 then
-		offer()
+	local function ready(key: string): boolean
+		local price = priceText(GameData.storeByKey[key])
+		return price ~= nil and price ~= "..." and os.clock() - lastPanel > 20 and next(Ui.open) == nil
+	end
+	if not offered and s.playSeconds >= GameData.OFFER_AFTER_SECONDS and s.offers < GameData.OFFER_MAX and not s.passes.starter and ready("starter") then
+		offer("starter")
+	elseif not mainOffered and s.playSeconds >= GameData.MAIN_OFFER_AFTER_SECONDS and os.clock() - joined > 600 and s.mainOffers < GameData.OFFER_MAX and not s.passes.all and ready("all") then
+		-- only while it is the better deal for this player
+		local sum = 0
+		for _, key in MAIN.includes do
+			sum += if s.passes[key] then 0 else (prices[key] or GameData.storeByKey[key].plan)
+		end
+		mainOffered = true
+		if sum > (prices.all or MAIN.plan) then
+			offer("all")
+		end
 	end
 end)

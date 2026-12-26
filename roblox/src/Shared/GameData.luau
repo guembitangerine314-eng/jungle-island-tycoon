@@ -399,6 +399,8 @@ end
 GameData.RUSH_MULT = 2 -- a Coin Rush doubles camp income
 GameData.RUSH_SECONDS = 900
 GameData.SERVER_LUCK_MULT = 2
+GameData.LUCKY_MULT = 2 -- Lucky Charm
+GameData.SWIFT_MULT = 1.5 -- Swift Boots
 GameData.DOUBLE_MULT = 2
 GameData.VIP_MULT = 1.2
 GameData.AUTO_RANGE = 12 -- studs
@@ -410,14 +412,19 @@ GameData.STARTER = { pen = 1, rushes = 3 }
 -- The main offer is "all": six passes for the price of two. The passes one by one are priced as single things, so that it is plainly
 -- the better buy. The Store adds up the real prices itself and says so only while it is true for that player.
 GameData.STORE = {
-	{ key = "all", kind = "pass", id = 0, plan = 599, name = "All-Access Pass", includes = { "double", "vip", "auto", "offline", "travel", "gilded" },
-		text = "Six passes in one, yours for good." },
+	{ key = "all", kind = "pass", id = 0, plan = 599, name = "All-Access Pass", includes = { "double", "vip", "auto", "offline", "travel", "swift", "gilded" },
+		text = "Seven passes in one, yours for good." },
 	{ key = "starter", kind = "pass", id = 0, plan = 49, name = "Starter Pack",
 		text = "1 more pen slot, 3 Coin Rushes and an expedition banner for your camp. One per player." },
 	{ key = "double", kind = "pass", id = 0, plan = 299, name = "Double Income",
 		text = "Your camp earns x2 for good, online and offline." },
 	{ key = "vip", kind = "pass", id = 0, plan = 299, name = "VIP",
 		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head and in chat." },
+	{ key = "swift", kind = "pass", id = 0, plan = 149, name = "Swift Boots",
+		text = "Run x1.5 as fast, for good, on top of every Speed you buy with coins." },
+	-- changes odds, so it stays out of the All-Access Pass: that one can then be sold everywhere
+	{ key = "lucky", kind = "pass", id = 0, plan = 349, name = "Lucky Charm", random = true,
+		text = "Luck x2 for you, for good, on top of everything else that raises Luck." },
 	{ key = "auto", kind = "pass", id = 0, plan = 199, name = "Auto Gather",
 		text = "Picks every plant within 12 studs of you as you walk. Turn it on and off here." },
 	{ key = "offline", kind = "pass", id = 0, plan = 199, name = "Night Shift",
@@ -444,6 +451,7 @@ for _, item in GameData.STORE do
 	GameData.storeByKey[item.key] = item
 end
 GameData.OFFER_AFTER_SECONDS = 300 -- no purchase card before this much play, ever
+GameData.MAIN_OFFER_AFTER_SECONDS = 900 -- the All-Access card, also at most once a visit and OFFER_MAX times in all
 GameData.OFFER_MAX = 3 -- times the Starter Pack card is shown to one player, at most once a visit
 
 -- what passes multiply camp income by
