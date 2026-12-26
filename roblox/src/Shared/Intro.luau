@@ -291,7 +291,7 @@ function Intro.play(body: BasePart, open: () -> (), dropLogo: () -> ())
 			local walk = trackLine()
 			local side = 0
 			local run = function(t: number, e: number)
-				local s = 20 + e * 25
+				local s = 43 + e * 25
 				local at, dir = walk(s)
 				local right = dir:Cross(Vector3.yAxis)
 				local step = e * 13
