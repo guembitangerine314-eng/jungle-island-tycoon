@@ -5,12 +5,31 @@ local UserInputService = game:GetService("UserInputService")
 
 local changed = Instance.new("BindableEvent")
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-local Quality = { level = if touch then 1 else 3, best = if touch then 2 else 3, changed = changed.Event }
+local Quality = { level = if touch then 1 else 3, best = if touch then 2 else 3, changed = changed.Event, isLean = false }
 
 local function set(level: number)
 	if level ~= Quality.level then
 		Quality.level = level
 		changed:Fire(level)
+	end
+end
+
+-- the last resort, for a device that cannot keep up even at level 1: sky and lighting are then the bigger half of the work
+function Quality.lean()
+	if Quality.isLean then
+		return
+	end
+	Quality.isLean = true
+	local Lighting = game:GetService("Lighting")
+	Lighting.GlobalShadows = false
+	for _, effect in Lighting:GetChildren() do
+		if effect:IsA("SunRaysEffect") or effect:IsA("BloomEffect") then
+			effect.Enabled = false
+		end
+	end
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		clouds.Enabled = false
 	end
 end
 
@@ -29,12 +48,14 @@ else
 			task.wait(3)
 			count:Disconnect()
 			local fps = frames / (os.clock() - start)
-			bad = if fps < 38 then bad + 1 else 0
+			bad = if fps < 44 then bad + 1 else 0
 			good = if fps > 56 then good + 1 else 0
 			if bad >= 2 and Quality.level > 1 then
 				bad = 0
 				Quality.best = Quality.level - 1 -- it could not hold that level: do not climb back
 				set(Quality.level - 1)
+			elseif bad >= 3 then
+				Quality.lean()
 			elseif good >= 7 and Quality.level < Quality.best then
 				good = 0
 				set(Quality.level + 1)
