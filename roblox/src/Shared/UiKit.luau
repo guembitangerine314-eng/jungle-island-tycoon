@@ -1,6 +1,20 @@
 -- The game's look, shared by every screen: colours, fonts and the paper-and-leather building blocks.
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Ui = {}
+Ui.sound = Instance.new("BindableEvent") -- fire the name of a sound; Client/Sounds plays it
+Ui.hint = Instance.new("BindableEvent") -- the guide names the button the player needs next; the HUD makes it glow
+
+-- is this player on a touch screen right now? (asked each time: a tablet can get a keyboard)
+function Ui.isTouch(): boolean
+	local ok, input = pcall(function()
+		return UserInputService.PreferredInput
+	end)
+	if ok then
+		return input == Enum.PreferredInput.Touch
+	end
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
 
 local rgb = Color3.fromRGB
 local PAPER, PAPER_DARK, PAPER_EDGE = rgb(244, 232, 201), rgb(228, 211, 170), rgb(201, 180, 134)
@@ -98,6 +112,9 @@ local function chunky(parent: Instance, size: UDim2, position: UDim2, face: Colo
 		down = false
 		settle()
 	end)
+	button.MouseButton1Click:Connect(function()
+		Ui.sound:Fire("click")
+	end)
 	return { holder = holder, button = button }
 end
 
@@ -177,6 +194,21 @@ function Ui.panelHead(panel: Frame, title: string, z: number?)
 	local close = chunky(head, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
 	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center }, close.button)
 	return head, sub, close.button
+end
+
+-- a little key cap, for players with a keyboard
+function Ui.keyCap(parent: Instance, letter: string, size: number, position: UDim2)
+	local cap = make("Frame", { Name = "Key", Size = UDim2.fromOffset(size, size), Position = position, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, parent)
+	corner(cap, 6)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = math.floor(size * 0.66), TextColor3 = Color3.new(1, 1, 1), Text = letter, TextXAlignment = Enum.TextXAlignment.Center }, cap)
+	return cap
+end
+-- something new on screen: it pops up from nothing
+function Ui.popIn(holder: GuiObject)
+	local scale = holder:FindFirstChildOfClass("UIScale") or make("UIScale", {}, holder)
+	scale.Scale = 0.2
+	holder.Visible = true
+	tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
 -- Only one panel is open at a time, whichever script it lives in: fire the name of the panel that is opening.

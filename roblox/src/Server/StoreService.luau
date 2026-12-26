@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local StoreService = {}
 local RECEIPTS_KEPT = 200
@@ -46,6 +47,11 @@ local function grant(player: Player, data, item)
 		end
 	elseif item.key == "luck" then
 		hooks.serverLuck(player)
+	elseif item.key == "party" then
+		hooks.partyRush(player)
+	elseif item.key == "rush" then
+		data.rushes += GameData.RUSH_PACK
+		hooks.say(player, GameData.RUSH_PACK .. " Coin Rushes are yours. Start one from the Store when you want.", "good")
 	else
 		error("no way to grant " .. item.key)
 	end
@@ -64,6 +70,7 @@ local function handle(userId: number, item, purchaseId: string): Enum.ProductPur
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		table.insert(data.receipts, purchaseId)
+		Track.event(player, "Bought_" .. item.key)
 		while #data.receipts > RECEIPTS_KEPT do
 			table.remove(data.receipts, 1)
 		end
@@ -81,6 +88,7 @@ local function passOwned(player: Player, data, item)
 	end
 	data.passes[item.key] = true
 	giveStarter(data)
+	Track.event(player, "Bought_" .. item.key)
 	hooks.say(player, item.name .. " is yours. Thank you for supporting the island.", "good")
 	hooks.changed(player, data)
 	DataService.save(player)
@@ -148,6 +156,7 @@ function StoreService.buy(player: Player, data, key)
 		hooks.say(player, "This item is not available for your account or region.", "bad")
 		return
 	end
+	Track.event(player, "Asked_" .. item.key)
 	if item.id == 0 then
 		if RunService:IsStudio() then
 			-- nothing is charged: a made-up purchase that goes the same way as a real one

@@ -2,43 +2,22 @@
 -- Roblox requires paid luck boosts to show real numbers before purchase: the store reads these same functions.
 local Odds = {}
 
-Odds.TIER_LUCK_CAP = 3 -- plant tiers stop improving past x3 luck
 Odds.VARIANT_CAP = 0.5 -- no single variant can pass 50%
 
 -- Chance of each tier for a plant growing back.
 -- Every tier above the first is multiplied by luck; an event multiplies its own tiers again (event.tierBoost from event.minTier up).
--- The first tier gives way. If that is not enough, the tiers the event does not lift give way next,
--- so an event's stated multiplier is always the real one.
+-- The chances are filled in from the rarest tier down. What luck adds at the top is taken away at the bottom: Common gives way
+-- first, then Rare, then Epic. So the multiplier on the rare tiers is always the real one, however lucky a player gets.
 function Odds.tier(tiers, luck: number, event)
-	luck = math.clamp(luck, 0, Odds.TIER_LUCK_CAP)
+	luck = math.max(luck, 0)
 	local p = table.create(#tiers, 0)
-	local lifted, rest = 0, 0
-	local function isLifted(k: number): boolean
-		return event ~= nil and event.tierBoost ~= nil and k >= event.minTier
+	local left = 1
+	for k = #tiers, 2, -1 do
+		local boost = if event ~= nil and event.tierBoost ~= nil and k >= event.minTier then event.tierBoost else 1
+		p[k] = math.min(left, tiers[k].odds * luck * boost)
+		left -= p[k]
 	end
-	for k = 2, #tiers do
-		p[k] = tiers[k].odds * luck * (if isLifted(k) then event.tierBoost else 1)
-		if isLifted(k) then
-			lifted += p[k]
-		else
-			rest += p[k]
-		end
-	end
-	if lifted > 1 then
-		for k = 2, #tiers do
-			p[k] = if isLifted(k) then p[k] / lifted else 0
-		end
-		lifted, rest = 1, 0
-	elseif lifted + rest > 1 then
-		local squeeze = (1 - lifted) / rest
-		for k = 2, #tiers do
-			if not isLifted(k) then
-				p[k] *= squeeze
-			end
-		end
-		rest *= squeeze
-	end
-	p[1] = math.max(0, 1 - lifted - rest)
+	p[1] = math.max(0, left)
 	return p
 end
 

@@ -45,7 +45,7 @@ end
 -- where animals live
 ----------------------------------------------------------------------------------------------------
 local WALKABLE = { LeafyGrass = true, Grass = true, Ground = true, Mud = true, Sand = true, Slate = true, Basalt = true }
-local function findHome(spec): Vector3?
+local function findHome(spec, zoneIndex: number): Vector3?
 	local allowed = nil
 	if spec.ground then
 		allowed = {}
@@ -53,26 +53,19 @@ local function findHome(spec): Vector3?
 			allowed[name] = true
 		end
 	end
-	-- weak animals often live near the camps so new players meet them; the strongest keep their distance
-	local near = spec.tier <= 2 and rng:NextNumber() < 0.35
-	local minDist = if spec.mood == "hunt" then 340 else 245
-	if spec.tier >= 5 then
-		minDist = 620
-	end
-	for try = 1, 160 do
-		local x, z
-		if near then
-			local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(minDist, minDist + 330)
-			x, z = HUB.X + math.cos(a) * d, HUB.Z + math.sin(a) * d
-		else
-			x, z = rng:NextNumber(-WORLD_HALF, WORLD_HALF), rng:NextNumber(-WORLD_HALF, WORLD_HALF)
-		end
-		if flat(Vector3.new(x, 0, z) - HUB).Magnitude >= minDist then
+	-- anywhere in its own ring; the ones that attack on sight keep a little further from the camps
+	local from = GameData.ZONES[zoneIndex].from + (if spec.mood == "hunt" then 110 else 30)
+	local to = GameData.ZONES[zoneIndex + 1] and GameData.ZONES[zoneIndex + 1].from or 2900
+	for try = 1, 220 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local d = math.sqrt(from ^ 2 + rng:NextNumber() * (to ^ 2 - from ^ 2)) -- even over the ring's area
+		local x, z = HUB.X + math.cos(a) * d, HUB.Z + math.sin(a) * d
+		if math.abs(x) < WORLD_HALF and math.abs(z) < WORLD_HALF then
 			local hit = groundAt(x, z)
 			if hit and hit.Position.Y > 1 and hit.Normal.Y > 0.82 then
 				local name = hit.Material.Name
-				-- after 120 misses a picky animal settles for any ground
-				if (allowed and try <= 120 and allowed[name]) or ((not allowed or try > 120) and WALKABLE[name]) then
+				-- after 160 misses a picky animal settles for any ground
+				if (allowed and try <= 160 and allowed[name]) or ((not allowed or try > 160) and WALKABLE[name]) then
 					return hit.Position
 				end
 			end
@@ -110,13 +103,13 @@ local function newPart(spec, state: string): Part
 	return part
 end
 
-local function spawnWild(spec, position: Vector3)
+local function spawnWild(spec, position: Vector3, zoneIndex: number?)
 	local part = newPart(spec, "idle")
 	part:SetAttribute("Hp", spec.hp)
 	part:SetAttribute("MaxHp", spec.hp)
 	part:SetAttribute("Hits", 0)
 	local record = {
-		part = part, spec = spec, hp = spec.hp, pos = position, home = position, yaw = rng:NextNumber(0, math.pi * 2),
+		part = part, spec = spec, zone = zoneIndex, hp = spec.hp, pos = position, home = position, yaw = rng:NextNumber(0, math.pi * 2),
 		state = "idle", since = os.clock(), damage = {}, target = nil, goal = nil, restUntil = 0, tiredUntil = 0,
 	}
 	place(record)
@@ -125,9 +118,9 @@ local function spawnWild(spec, position: Vector3)
 	return record
 end
 
-local function rollSpecies()
+local function rollSpecies(zoneIndex: number)
 	local u, tierIndex = rng:NextNumber(), 1
-	for i, odds in GameData.ANIMAL_ODDS do
+	for i, odds in GameData.ZONES[zoneIndex].animalOdds do
 		tierIndex = i
 		u -= odds
 		if u < 0 then
@@ -137,11 +130,11 @@ local function rollSpecies()
 	local choices = GameData.animalsByTier[tierIndex]
 	return choices[rng:NextInteger(1, #choices)]
 end
-local function arrive()
-	local spec = rollSpecies()
-	local home = findHome(spec)
+local function arrive(zoneIndex: number)
+	local spec = rollSpecies(zoneIndex)
+	local home = findHome(spec, zoneIndex)
 	if home then
-		spawnWild(spec, home)
+		spawnWild(spec, home, zoneIndex)
 	end
 end
 
@@ -284,7 +277,7 @@ local function think(record, now: number, nearest: Player?, nearestDist: number)
 
 	if not record.target and spec.mood == "hunt" and nearest and nearestDist < spec.sense and now > record.tiredUntil then
 		local root = living(nearest)
-		if root and not inCamp(root.Position) then
+		if root and not inCamp(root.Position) and hooks.huntable(nearest) then
 			record.target = nearest
 			record.chaseSince = now
 		end
@@ -363,7 +356,9 @@ local function die(record)
 	if best then
 		hooks.killed(best, record.spec)
 	end
-	task.delay(rng:NextNumber(GameData.ANIMAL_RESPAWN_SECONDS[1], GameData.ANIMAL_RESPAWN_SECONDS[2]), arrive)
+	if record.zone then
+		task.delay(rng:NextNumber(GameData.ANIMAL_RESPAWN_SECONDS[1], GameData.ANIMAL_RESPAWN_SECONDS[2]), arrive, record.zone)
+	end
 end
 
 -- one swing of a weapon. Everything is measured from where the server sees the player.
@@ -425,12 +420,13 @@ function AnimalService.showInPen(spec, cf: CFrame, earns: string): Part
 	return part
 end
 
-function AnimalService.count(): number
-	local n = 0
-	for _ in wild do
+function AnimalService.count(): (number, { number })
+	local n, byZone = 0, {}
+	for _, record in wild do
 		n += 1
+		byZone[record.zone or 0] = (byZone[record.zone or 0] or 0) + 1
 	end
-	return n
+	return n, byZone
 end
 
 function AnimalService.forget(player: Player)
@@ -462,10 +458,12 @@ function AnimalService.start(hub: Vector3, world: Instance, callbacks)
 	hooks = callbacks
 	blockParams.FilterDescendantsInstances = { world }
 	task.spawn(function()
-		for i = 1, GameData.ANIMALS_ON_MAP do
-			arrive()
-			if i % 6 == 0 then
-				task.wait()
+		for zoneIndex, zone in GameData.ZONES do
+			for i = 1, zone.animals do
+				arrive(zoneIndex)
+				if i % 6 == 0 then
+					task.wait()
+				end
 			end
 		end
 	end)

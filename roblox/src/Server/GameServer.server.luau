@@ -16,6 +16,11 @@ local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local BoardService = require(script.Parent:WaitForChild("BoardService"))
 local StoreService = require(script.Parent:WaitForChild("StoreService"))
+local DropService = require(script.Parent:WaitForChild("DropService"))
+local FriendService = require(script.Parent:WaitForChild("FriendService"))
+local RewardService = require(script.Parent:WaitForChild("RewardService"))
+local OwnerService = require(script.Parent:WaitForChild("OwnerService"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local rng = Random.new()
 
@@ -45,6 +50,13 @@ local currentEvent = nil -- the jungle event running now (an entry of GameData.E
 -- numbers
 ----------------------------------------------------------------------------------------------------
 local serverLuckEnds = 0 -- os.time() when the bought Luck x2 runs out; everyone on the server has it
+local partyEnds = 0 -- the same for the bought double income
+local zoneOf = {} -- [Player] = which ring of GameData.ZONES they stand in
+local plotOf = {} -- [Player] = their camp
+
+local function ringOf(position: Vector3): number
+	return GameData.zoneAt(((position - HUB) * Vector3.new(1, 0, 1)).Magnitude)
+end
 
 local function luckOf(data): number
 	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth) * (currentEvent and currentEvent.luck or 1)
@@ -66,9 +78,15 @@ local function baseIncomeOf(data): number
 	return math.round(sum * campMult(data))
 end
 
--- what it earns right now, event included
-local function incomeOf(data): number
-	return baseIncomeOf(data) * (currentEvent and currentEvent.income or 1) * (if data.rushLeft > 0 then GameData.RUSH_MULT else 1)
+-- what multiplies it for the moment: an event, Coin Rushes, friends on the server
+local function boostOf(player: Player, data): number
+	return (currentEvent and currentEvent.income or 1) * (if data.rushLeft > 0 then GameData.RUSH_MULT else 1)
+		* (if os.time() < partyEnds then GameData.RUSH_MULT else 1) * GameData.friendMult(FriendService.count(player))
+end
+
+-- what it earns right now
+local function incomeOf(player: Player, data): number
+	return math.round(baseIncomeOf(data) * boostOf(player, data))
 end
 
 local function bedsUsed(data): number
@@ -79,41 +97,66 @@ local function bedsUsed(data): number
 	return n
 end
 
--- the Index title a player has earned, shown over their head for everyone
+-- over a player's head, for everyone: their Index title and, below it, the rarest thing they ever found.
+-- The glow that goes with the find is drawn by each device from the attributes set here.
 local function showTitle(player: Player)
 	local data = DataService.get(player)
 	local head = player.Character and player.Character:FindFirstChild("Head")
-	if not data or not head then
+	if not data then
 		return
 	end
 	local title = GameData.titleFor(GameData.foundCount(data.found))
 	player:SetAttribute("Title", title)
+	player:SetAttribute("VIP", data.passes.vip == true)
+	local find = data.bestFind
+	local thing = find and GameData.itemById[find.p]
+	local variant = find and find.v and GameData.VARIANTS[find.v]
+	local color = if variant then variant.color elseif thing then GameData.TIERS[thing.tier].color else Color3.new(1, 1, 1)
+	player:SetAttribute("AuraLevel", if thing and not data.auraOff then GameData.auraLevel(data.bestOneIn) else 0)
+	player:SetAttribute("AuraColor", color)
+	if not head then
+		return
+	end
 	local gui = head:FindFirstChild("TitleTag")
 	if not gui then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "TitleTag"
-		gui.Size = UDim2.fromOffset(240, 22)
-		gui.StudsOffset = Vector3.new(0, 2.5, 0)
-		gui.MaxDistance = 60
+		gui.Size = UDim2.fromOffset(300, 44)
+		gui.StudsOffset = Vector3.new(0, 2.8, 0)
+		gui.MaxDistance = 70
 		gui.LightInfluence = 0
-		local label = Instance.new("TextLabel")
-		label.Name = "Text"
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Font = Enum.Font.FredokaOne
-		label.TextSize = 16
-		label.TextColor3 = Color3.fromRGB(255, 214, 110)
-		label.TextStrokeTransparency = 0
-		label.TextStrokeColor3 = Color3.fromRGB(40, 28, 12)
-		label.Parent = gui
+		for i, name in { "Text", "Best" } do
+			local label = Instance.new("TextLabel")
+			label.Name = name
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.new(1, 0, 0, 22)
+			label.Position = UDim2.fromOffset(0, (i - 1) * 21)
+			label.Font = Enum.Font.FredokaOne
+			label.TextSize = if i == 1 then 16 else 15
+			label.TextColor3 = Color3.fromRGB(255, 214, 110)
+			label.TextStrokeTransparency = 0
+			label.TextStrokeColor3 = Color3.fromRGB(40, 28, 12)
+			label.RichText = true
+			label.Parent = gui
+		end
 		gui.Parent = head
 	end
-	gui.Text.RichText = true
 	gui.Text.Text = (if data.passes.vip then '<font color="#ff9a3c">VIP</font>  ' else "") .. title
+	gui.Best.Text = if thing and data.bestOneIn >= GameData.AURA_AT[1] then (if variant then variant.name .. " " else "") .. thing.name .. "  1 in " .. GameData.commas(data.bestOneIn) else ""
+	gui.Best.TextColor3 = color
+end
+
+-- a find that beats their record: from now on that is what they glow with
+local function noteBest(player: Player, data, id: string, variantIndex: number?, oneIn: number)
+	if oneIn > data.bestOneIn then
+		data.bestOneIn = oneIn
+		data.bestFind = { p = id, v = variantIndex }
+		showTitle(player)
+	end
 end
 
 local carrying = {} -- [Player] = animal id held overhead
-local homeAt = {} -- [Player] = os.clock() when Return to Camp works again
+local homeAt = {} -- [Player] = os.clock() when To Camp works again
 
 local function today(): number
 	return math.floor(os.time() / 86400) -- UTC day number
@@ -134,33 +177,68 @@ local function dailyState(data)
 	return { day = day, canClaim = canClaim, wait = 86400 - os.time() % 86400, rewards = rewards }
 end
 
+-- pays for every step of the guide that is done and moves on to the next one
+local function checkGuide(player: Player, data)
+	while true do
+		local step = GameData.GUIDE[data.guide]
+		if not step or not step.done(data) then
+			return
+		end
+		data.guide += 1
+		data.coins += step.coins or 0
+		data.rushes += step.rushes or 0
+		Track.coins(player, step.coins or 0, "guide")
+		Track.step(player, data.guide - 1, step.id)
+		NotifyRemote:FireClient(player, { kind = "step", id = step.id, coins = step.coins, rushes = step.rushes })
+	end
+end
+
 local function sendState(player: Player)
 	local data = DataService.get(player)
 	if not data then
 		return
 	end
+	checkGuide(player, data)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Coins.Value = math.floor(data.coins)
 		stats.Rebirths.Value = data.rebirth
 	end
+	local income = incomeOf(player, data)
 	-- for the Camps panel on everyone's screen
-	player:SetAttribute("Income", incomeOf(data))
+	player:SetAttribute("Income", income)
 	player:SetAttribute("Rebirths", data.rebirth)
 	player:SetAttribute("Likes", data.likes)
 	player:SetAttribute("Best", data.bestOneIn)
-	local nextBed = GameData.BED_COSTS[data.bedCount - GameData.BEDS_START + 1]
+	player:SetAttribute("RunSpeed", GameData.runSpeed(data.speed))
+	-- what the two camp buttons would do
+	local put, _, rest, gain = GameData.bestPlan(data.bag, data.beds, data.bedCount)
+	local sellCoins = 0
+	for _, i in rest do
+		sellCoins += GameData.sellPrice(data.bag[i], data.rebirth, data.found)
+	end
+	local zone = zoneOf[player] or 1
 	StateRemote:FireClient(player, {
 		coins = math.floor(data.coins),
-		income = incomeOf(data),
+		income = income,
+		boost = boostOf(player, data),
+		friends = FriendService.count(player),
 		bag = #data.bag,
 		bagMax = GameData.BAG_MAX,
 		beds = bedsUsed(data),
 		bedCount = data.bedCount,
-		bedCost = if data.bedCount < GameData.BEDS_MAX then nextBed else nil,
+		plantCount = GameData.countOf(put),
+		plantGain = math.round(gain * campMult(data) * boostOf(player, data)),
+		sellCount = #rest,
+		sellCoins = sellCoins,
 		luck = data.luck,
-		luckMult = luckOf(data),
+		luckMult = luckOf(data) * GameData.ZONES[zone].luck, -- right here, this moment
 		luckCost = if data.luck < GameData.LUCK_MAX then GameData.luckCost(data.luck) else nil,
+		speed = data.speed,
+		speedCost = if data.speed < GameData.SPEED_MAX then GameData.speedCost(data.speed) else nil,
+		zone = zone,
+		visited = data.visited,
+		guide = data.guide,
 		rebirth = data.rebirth,
 		rebirthCost = if data.rebirth < GameData.REBIRTH_MAX then GameData.rebirthCost(data.rebirth) else nil,
 		saving = not DataService.isMemoryOnly(),
@@ -168,9 +246,13 @@ local function sendState(player: Player)
 		found = data.found,
 		foundVariants = data.foundVariants,
 		bestOneIn = data.bestOneIn,
+		bestFind = data.bestFind,
+		auraOff = data.auraOff,
+		musicOff = data.musicOff,
 		tierSets = GameData.tierSets(data.found),
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
+		gifts = RewardService.state(data, baseIncomeOf(data)),
 		pen = GameData.countOf(data.pen),
 		penSlots = GameData.penSlots(data.passes, data.penBought),
 		kills = data.kills,
@@ -183,12 +265,15 @@ local function sendState(player: Player)
 		rushes = data.rushes,
 		rushLeft = data.rushLeft,
 		autoOff = data.autoOff,
+		gildedOff = data.gildedOff,
 		restricted = StoreService.isRestricted(player),
 		playSeconds = data.playSeconds,
 		offers = data.offers,
 		likes = data.likes,
 		liked = if data.likedDay == today() then data.liked else {},
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
+		droppedTill = data.dropped and data.dropped.till or nil,
+		owner = OwnerService.isOwner(player),
 	})
 end
 
@@ -197,7 +282,7 @@ local function toast(player: Player, text: string, kind: string?)
 end
 
 ----------------------------------------------------------------------------------------------------
--- what a plant looks like (grey-box: a stem and a head in the tier colour; real models come in week 2)
+-- building blocks
 ----------------------------------------------------------------------------------------------------
 local function part(props): Part
 	local p = Instance.new("Part")
@@ -258,12 +343,11 @@ end
 ----------------------------------------------------------------------------------------------------
 local plots = {}
 for _, model in world:WaitForChild("Plots"):GetChildren() do
-	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {}, penShown = {} })
+	table.insert(plots, { model = model, owner = nil :: Player?, bedParts = {}, bedPrompts = {}, penShown = {}, plain = nil })
 end
 table.sort(plots, function(a, b)
 	return a.model.Name < b.model.Name
 end)
-local plotOf = {} -- [Player] = plot
 
 local function setSign(plot, text: string)
 	local label = plot.model:FindFirstChild("SignText", true)
@@ -283,19 +367,34 @@ end
 
 local function renderBed(plot, index: number)
 	local bed = plot.bedParts[index]
-	local old = bed:FindFirstChild("Display")
-	if old then
-		old:Destroy()
+	for _, name in { "Display", "Price" } do
+		local old = bed:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
 	local owner = plot.owner
 	local data = owner and DataService.get(owner)
 	local locked = data == nil or index > data.bedCount
+	local nextUp = data ~= nil and index == data.bedCount + 1
 	bed.Color = if locked then Color3.fromRGB(70, 62, 54) else Color3.fromRGB(104, 66, 38)
 	local item = data and data.beds[tostring(index)]
-	if not item then
+	local plant = item and GameData.itemById[item.p]
+	local prompt = plot.bedPrompts[index]
+	prompt.Enabled = data ~= nil and (not locked or nextUp)
+	prompt.HoldDuration = if nextUp then 0.35 else 0
+	if nextUp then
+		local cost = GameData.BED_COSTS[index - GameData.BEDS_START]
+		prompt.ActionText = "Open this bed"
+		prompt.ObjectText = GameData.commas(cost) .. " coins"
+		billboard(bed, {
+			{ text = "New bed", color = Color3.new(1, 1, 1), size = 16 },
+			{ text = GameData.commas(cost) .. " coins", color = Color3.fromRGB(255, 214, 110), size = 16 },
+		}, 2.2).Name = "Price"
 		return
 	end
-	local plant = GameData.itemById[item.p]
+	prompt.ActionText = if plant then "Take back" else "Plant your best"
+	prompt.ObjectText = if plant then plantTitle(plant, item.v) else "Soil bed"
 	if not plant then
 		return
 	end
@@ -362,12 +461,58 @@ local function renderBanner(plot)
 	m.Parent = plot.model
 end
 
+-- Gilded Camp: gold rails and posts, a marble deck, lanterns at the corners. Looks only.
+local GOLD, MARBLE, MARBLE_DARK = Color3.fromRGB(236, 178, 52), Color3.fromRGB(238, 232, 218), Color3.fromRGB(176, 164, 148)
+local GILDED = {
+	Deck = { MARBLE, Enum.Material.Marble }, Ramp = { MARBLE, Enum.Material.Marble }, Planter = { MARBLE_DARK, Enum.Material.Marble }, Stilt = { MARBLE_DARK, Enum.Material.Marble },
+	Post = { GOLD, Enum.Material.Metal }, Rail = { GOLD, Enum.Material.Metal }, SignPost = { GOLD, Enum.Material.Metal }, Gate = { GOLD, Enum.Material.Metal },
+}
+local function dressCamp(plot)
+	local data = plot.owner and DataService.get(plot.owner)
+	local gilded = data ~= nil and data.passes.gilded == true and not data.gildedOff
+	if gilded == (plot.plain ~= nil) then
+		return
+	end
+	local old = plot.model:FindFirstChild("Lanterns")
+	if old then
+		old:Destroy()
+	end
+	if not gilded then
+		for p, look in plot.plain do
+			p.Color, p.Material = look[1], look[2]
+		end
+		plot.plain = nil
+		return
+	end
+	plot.plain = {}
+	for _, p in plot.model:GetDescendants() do
+		local look = p:IsA("BasePart") and GILDED[p.Name]
+		if look and not p:FindFirstAncestor("Lanterns") then
+			plot.plain[p] = { p.Color, p.Material }
+			p.Color, p.Material = look[1], look[2]
+		end
+	end
+	local m = Instance.new("Model")
+	m.Name = "Lanterns"
+	for _, at in { Vector3.new(-23, 4.2, -19), Vector3.new(23, 4.2, -19), Vector3.new(-23, 4.2, 19), Vector3.new(23, 4.2, 19) } do
+		local base = plot.model:GetPivot() * CFrame.new(at)
+		part({ Size = Vector3.new(1.3, 0.3, 1.3), CFrame = base * CFrame.new(0, -0.9, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
+		part({ Size = Vector3.new(1.5, 0.35, 1.5), CFrame = base * CFrame.new(0, 0.95, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
+		local lamp = part({ Size = Vector3.new(0.9, 1.5, 0.9), CFrame = base, Color = Color3.fromRGB(255, 220, 140), Material = Enum.Material.Neon, Parent = m })
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 206, 120), 16, 1.1
+		light.Parent = lamp
+	end
+	m.Parent = plot.model
+end
+
 local function renderPlot(plot)
 	for index in plot.bedParts do
 		renderBed(plot, index)
 	end
 	renderPen(plot)
 	renderBanner(plot)
+	dressCamp(plot)
 end
 
 local function moveToCamp(player: Player)
@@ -417,7 +562,7 @@ local function plotCenter(plot): Vector3
 	return plot.model:GetPivot().Position
 end
 
--- a point on the island's ground: anywhere, or in a ring around `near`
+-- a point on the island's ground, in a ring around `near`
 local BARE = { [Enum.Material.Water] = true, [Enum.Material.CrackedLava] = true }
 -- landmarks that take up ground: { centre, radius }
 local keepClear = {}
@@ -430,17 +575,12 @@ do
 		end
 	end
 end
-local function findSpot(near: Vector3?, minDist: number?, maxDist: number?): Vector3?
-	for _ = 1, 80 do
-		local x, z
-		if near then
-			local angle = rng:NextNumber(0, math.pi * 2)
-			local d = rng:NextNumber(minDist or 10, maxDist or 30)
-			x, z = near.X + math.cos(angle) * d, near.Z + math.sin(angle) * d
-		else
-			x, z = rng:NextNumber(-WORLD_HALF, WORLD_HALF), rng:NextNumber(-WORLD_HALF, WORLD_HALF)
-		end
-		local ok = (x - HUB.X) ^ 2 + (z - HUB.Z) ^ 2 > 26 ^ 2
+local function findSpot(near: Vector3, minDist: number, maxDist: number): Vector3?
+	for _ = 1, 200 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local d = math.sqrt(minDist ^ 2 + rng:NextNumber() * (maxDist ^ 2 - minDist ^ 2)) -- even over the ring's area
+		local x, z = near.X + math.cos(angle) * d, near.Z + math.sin(angle) * d
+		local ok = (x - HUB.X) ^ 2 + (z - HUB.Z) ^ 2 > 34 ^ 2 and math.abs(x) < WORLD_HALF and math.abs(z) < WORLD_HALF
 		for _, c in keepClear do
 			if (x - c[1].X) ^ 2 + (z - c[1].Z) ^ 2 < c[2] ^ 2 then
 				ok = false
@@ -478,18 +618,21 @@ local function beacon(model: Model, position: Vector3, color: Color3, height: nu
 	})
 end
 
-local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?, event)
+local function spawnPlant(tierIndex: number, position: Vector3, zone: number, ownerId: number?, event)
 	local choices = GameData.plantsByTier[tierIndex]
 	local plant = choices[rng:NextInteger(1, #choices)]
 	local tier = GameData.TIERS[tierIndex]
 	local model = buildPlant(plant, nil, 1.2)
 	model:PivotTo(CFrame.new(position - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	model:SetAttribute("PlantId", plant.id)
+	model:SetAttribute("Zone", zone)
 	if event then
 		model:SetAttribute("Event", event.id) -- withers when the event ends
 		beacon(model, position, event.color, 26)
-	elseif tierIndex >= 5 then
-		beacon(model, position, tier.color, 40)
+	elseif tierIndex >= 4 then
+		beacon(model, position, tier.color, 30 + tierIndex * 6)
+	elseif ownerId then
+		beacon(model, position, Color3.fromRGB(255, 214, 110), 30)
 	end
 	if ownerId then
 		model:SetAttribute("OwnerId", ownerId) -- a new player's first plants: nobody else can take them
@@ -513,11 +656,13 @@ local function spawnPlant(tierIndex: number, position: Vector3, ownerId: number?
 	return model
 end
 
-local function regrow(luck: number)
-	local spot = findSpot()
+-- one plant grows somewhere in a ring. `luck`: of the player whose picking made room for it, before the ring's own
+local function regrow(zone: number, luck: number)
+	local ring, after = GameData.ZONES[zone], GameData.ZONES[zone + 1]
+	local spot = findSpot(HUB, math.max(ring.from, 45), if after then after.from else 2900)
 	if spot then
-		local chances = Odds.tier(GameData.TIERS, luck, currentEvent)
-		spawnPlant(Odds.pick(chances, rng:NextNumber()), spot)
+		local chances = Odds.tier(GameData.TIERS, luck * ring.luck, currentEvent)
+		spawnPlant(Odds.pick(chances, rng:NextNumber()), spot, zone)
 	end
 end
 
@@ -538,7 +683,7 @@ local function collect(player: Player, data, plant, variantIndex: number?, count
 		data.foundVariants[plant.id][variantId] = true
 	end
 	local oneIn = GameData.oneIn(plant.id, variantIndex)
-	data.bestOneIn = math.max(data.bestOneIn, oneIn)
+	noteBest(player, data, plant.id, variantIndex, oneIn)
 	if newSpecies then
 		local count = GameData.foundCount(data.found)
 		if GameData.titleFor(count) ~= GameData.titleFor(count - 1) then
@@ -588,7 +733,7 @@ function gather(player: Player, model: Model)
 		return
 	end
 	if #data.bag >= GameData.BAG_MAX then
-		toast(player, "Your bag is full. Plant something at your camp first.", "bad")
+		toast(player, "Your bag is full. Go home to plant and sell.", "bad")
 		return
 	end
 	local plant = GameData.plantById[model:GetAttribute("PlantId")]
@@ -597,8 +742,9 @@ function gather(player: Player, model: Model)
 	end
 	model:SetAttribute("Taken", true)
 
-	-- the roll
-	local chances = Odds.variant(GameData.VARIANTS, luckOf(data), currentEvent)
+	-- the roll, with the luck of the ring the plant stands in
+	local zone = model:GetAttribute("Zone") or 1
+	local chances = Odds.variant(GameData.VARIANTS, luckOf(data) * GameData.ZONES[zone].luck, currentEvent)
 	local variantIndex: number? = Odds.pick(chances, rng:NextNumber()) - 1
 	if variantIndex == 0 then
 		variantIndex = nil
@@ -617,14 +763,14 @@ function gather(player: Player, model: Model)
 	model:Destroy()
 	if not ownerId and not fromEvent then
 		local luck = luckOf(data)
-		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]) / (currentEvent and currentEvent.regrow or 1), regrow, luck)
+		task.delay(rng:NextNumber(GameData.REGROW_SECONDS[1], GameData.REGROW_SECONDS[2]) / (currentEvent and currentEvent.regrow or 1), regrow, zone, luck)
 	end
 	if isFirstEver then
 		-- inside the first minute: a Rare, close to the camp, for this player only
 		local plot = plotOf[player]
 		local spot = plot and findSpot(plotCenter(plot), 40, 58)
 		if spot then
-			spawnPlant(2, spot, player.UserId)
+			spawnPlant(2, spot, 1, player.UserId)
 		end
 	end
 	sendState(player)
@@ -652,7 +798,23 @@ local function useBed(player: Player, plot, index: number)
 		data.beds[key] = nil
 		table.insert(data.bag, planted)
 	elseif index > data.bedCount then
-		toast(player, "This bed is locked. Expand your camp to use it.", "bad")
+		local cost = GameData.BED_COSTS[index - GameData.BEDS_START]
+		if index ~= data.bedCount + 1 or not cost then
+			return
+		end
+		if data.coins < cost then
+			toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
+			return
+		end
+		data.coins -= cost
+		data.bedCount = index
+		Track.coins(player, -cost, "bed")
+		toast(player, "Bed " .. index .. " is open.", "good")
+		if plot.bedParts[index + 1] then
+			renderBed(plot, index + 1)
+		end
+		renderBed(plot, index)
+		sendState(player)
 		return
 	elseif #data.bag == 0 then
 		toast(player, "Your bag is empty. Pick a plant or catch a fish first.")
@@ -747,9 +909,8 @@ for _, plot in plots do
 		if index and bed:IsA("BasePart") then
 			plot.bedParts[index] = bed
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Plant / Take"
-			prompt.ObjectText = "Bed " .. index
-			prompt.HoldDuration = 0
+			plot.bedPrompts[index] = prompt
+			prompt.Enabled = false -- until someone lives here
 			prompt.MaxActivationDistance = 9
 			prompt.RequiresLineOfSight = false
 			prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by the HUD
@@ -804,7 +965,7 @@ function actions.SeenIndex(_player, data)
 	data.indexSeen = true
 end
 
-function actions.GoHome(player, _data)
+function actions.GoHome(player, data)
 	local wait = (homeAt[player] or 0) - os.clock()
 	if wait > 0 then
 		return
@@ -813,8 +974,85 @@ function actions.GoHome(player, _data)
 	if not humanoid or humanoid.Health <= 0 or not plotOf[player] then
 		return
 	end
-	homeAt[player] = os.clock() + GameData.HOME_COOLDOWN
+	homeAt[player] = os.clock() + (if data.passes.travel then GameData.HOME_COOLDOWN_PASS else GameData.HOME_COOLDOWN)
 	moveToCamp(player)
+end
+
+local function atCamp(player: Player): any
+	local plot = plotOf[player]
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return if plot and root and ((root.Position - plotCenter(plot)) * Vector3.new(1, 0, 1)).Magnitude < 50 then plot else nil
+end
+
+-- everything in the bag that beats what is planted goes on the beds, in one go
+function actions.PlantBest(player, data)
+	local plot = atCamp(player)
+	if not plot then
+		return
+	end
+	local before = baseIncomeOf(data)
+	local put, off, rest = GameData.bestPlan(data.bag, data.beds, data.bedCount)
+	if not next(put) then
+		return
+	end
+	local bag, changed = {}, {}
+	for _, i in rest do
+		table.insert(bag, data.bag[i])
+	end
+	for _, key in off do
+		table.insert(bag, data.beds[key])
+		data.beds[key] = nil
+		changed[key] = true
+	end
+	for i, key in put do
+		data.beds[key] = data.bag[i]
+		changed[key] = true
+	end
+	data.bag = bag
+	for key in changed do
+		renderBed(plot, tonumber(key) :: number)
+	end
+	NotifyRemote:FireClient(player, { kind = "planted", count = GameData.countOf(put), gain = math.round((baseIncomeOf(data) - before) * boostOf(player, data)) })
+end
+
+-- sells what no bed needs. Anything better than a planted one is kept back, so a good find is never sold by mistake.
+function actions.SellRest(player, data)
+	if not atCamp(player) then
+		return
+	end
+	local _, _, rest = GameData.bestPlan(data.bag, data.beds, data.bedCount)
+	if #rest == 0 then
+		return
+	end
+	local selling, sum = {}, 0
+	for _, i in rest do
+		selling[i] = true
+		sum += GameData.sellPrice(data.bag[i], data.rebirth, data.found)
+	end
+	local bag = {}
+	for i, item in data.bag do
+		if not selling[i] then
+			table.insert(bag, item)
+		end
+	end
+	data.bag = bag
+	data.coins += sum
+	Track.coins(player, sum, "sell")
+	NotifyRemote:FireClient(player, { kind = "sold", count = #rest, coins = sum })
+end
+
+function actions.BuySpeed(player, data)
+	if data.speed >= GameData.SPEED_MAX then
+		return
+	end
+	local cost = GameData.speedCost(data.speed)
+	if data.coins < cost then
+		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
+		return
+	end
+	data.coins -= cost
+	data.speed += 1
+	Track.coins(player, -cost, "speed")
 end
 
 -- step across the meadow to another camp. Only from the meadow, so it is never a free trip out of the jungle.
@@ -850,6 +1088,71 @@ function actions.ToggleAuto(_player, data)
 	data.autoOff = not data.autoOff
 end
 
+function actions.ToggleGilded(player, data)
+	data.gildedOff = not data.gildedOff
+	if plotOf[player] then
+		dressCamp(plotOf[player])
+	end
+end
+
+function actions.ToggleMusic(_player, data)
+	data.musicOff = not data.musicOff
+end
+
+function actions.ToggleAura(player, data)
+	data.auraOff = not data.auraOff
+	showTitle(player)
+end
+
+-- hands over a gift, a day's reward or a code: coins, Coin Rushes, or one plant of a known tier and variant
+local function hand(player: Player, data, what, label: string)
+	if what.coins then
+		data.coins += what.coins
+		Track.coins(player, what.coins, "reward")
+	end
+	if what.rushes then
+		data.rushes += what.rushes
+	end
+	if what.tier then
+		local choices = GameData.plantsByTier[what.tier]
+		collect(player, data, choices[rng:NextInteger(1, #choices)], GameData.variantIndex[what.variant], false)
+	else
+		local parts = {}
+		if what.coins then
+			table.insert(parts, GameData.commas(what.coins) .. " coins")
+		end
+		if what.rushes then
+			table.insert(parts, what.rushes .. (if what.rushes == 1 then " Coin Rush" else " Coin Rushes"))
+		end
+		toast(player, label .. ": " .. table.concat(parts, " and ") .. ".", "good")
+	end
+end
+
+function actions.TakeGift(player, data)
+	local gift, why = RewardService.take(data)
+	if not gift then
+		toast(player, why)
+		return
+	end
+	hand(player, data, { coins = gift.income and GameData.giftCoins(data.giftTaken, baseIncomeOf(data)), rushes = gift.rushes, tier = gift.tier, variant = gift.variant }, "Gift " .. data.giftTaken)
+	Track.event(player, "Gift", data.giftTaken)
+end
+
+local codeTries = {} -- [Player] = os.clock() of the last try
+function actions.Code(player, data, text)
+	if os.clock() - (codeTries[player] or -9) < 1 then
+		return -- no guessing machine
+	end
+	codeTries[player] = os.clock()
+	local code, why = RewardService.redeem(data, text)
+	if not code then
+		toast(player, why, "bad")
+		return
+	end
+	hand(player, data, code, "Code")
+	Track.event(player, "Code")
+end
+
 function actions.OfferSeen(_player, data)
 	data.offers += 1
 end
@@ -871,18 +1174,12 @@ function actions.ClaimDaily(player, data)
 		return
 	end
 	local reward = GameData.DAILY[day]
-	if reward.tier then
-		if #data.bag >= GameData.BAG_MAX then
-			toast(player, "Your bag is full. Plant something first, then take the reward.", "bad")
-			return
-		end
-		local choices = GameData.plantsByTier[reward.tier]
-		collect(player, data, choices[rng:NextInteger(1, #choices)], GameData.variantIndex[reward.variant], false)
-	else
-		local coins = GameData.dailyCoins(day, baseIncomeOf(data))
-		data.coins += coins
-		toast(player, "Day " .. day .. " reward: " .. GameData.commas(coins) .. " coins.", "good")
+	if reward.tier and #data.bag >= GameData.BAG_MAX then
+		toast(player, "Your bag is full. Plant or sell something first, then take the reward.", "bad")
+		return
 	end
+	hand(player, data, { coins = if reward.tier then nil else GameData.dailyCoins(day, baseIncomeOf(data)), tier = reward.tier, variant = reward.variant }, "Day " .. day)
+	Track.event(player, "Daily", day)
 	data.dailyDay = day
 	data.dailyLast = today()
 end
@@ -898,23 +1195,7 @@ function actions.BuyLuck(player, data)
 	end
 	data.coins -= cost
 	data.luck += 1
-end
-
-function actions.ExpandBeds(player, data)
-	local cost = GameData.BED_COSTS[data.bedCount - GameData.BEDS_START + 1]
-	if data.bedCount >= GameData.BEDS_MAX or not cost then
-		return
-	end
-	if data.coins < cost then
-		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
-		return
-	end
-	data.coins -= cost
-	data.bedCount += 1
-	local plot = plotOf[player]
-	if plot then
-		renderBed(plot, data.bedCount)
-	end
+	Track.coins(player, -cost, "luck")
 end
 
 function actions.Rebirth(player, data)
@@ -933,7 +1214,13 @@ function actions.Rebirth(player, data)
 	if plot then
 		renderPlot(plot) -- the labels show the new, higher income
 	end
+	Track.event(player, "Rebirth", data.rebirth)
 	NotifyRemote:FireClient(player, { kind = "rebirth", rebirth = data.rebirth })
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			NotifyRemote:FireClient(other, { kind = "feedText", text = player.DisplayName .. " did Rebirth " .. data.rebirth .. "." })
+		end
+	end
 end
 
 ActionRemote.OnServerEvent:Connect(function(player, name, a, b)
@@ -970,10 +1257,13 @@ local function grantOffline(player: Player, data)
 	local gone = os.time() - data.seen
 	local cap = if data.passes.offline then GameData.OFFLINE_CAP_PASS else GameData.OFFLINE_CAP_SECONDS
 	local counted = math.min(cap, gone)
-	local earned = math.floor(counted / GameData.TICK_SECONDS * baseIncomeOf(data) * GameData.OFFLINE_RATE)
+	local rate = if data.passes.offline then GameData.OFFLINE_RATE_PASS else GameData.OFFLINE_RATE
+	local earned = math.floor(counted / GameData.TICK_SECONDS * baseIncomeOf(data) * rate)
 	if gone >= 60 and earned > 0 then
 		data.coins += earned
-		NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, capped = gone > counted, hours = cap / 3600 })
+		if gone >= 300 then
+			NotifyRemote:FireClient(player, { kind = "offline", coins = earned, seconds = counted, gone = gone, capped = gone > counted })
+		end
 	end
 end
 
@@ -1018,6 +1308,7 @@ local function giveWeapons(player: Player, hold: string?)
 end
 
 local lastHurtBy = {} -- [Player] = animal name
+local lastSafe = {} -- [Player] = the last dry ground they stood on, clear of the lava
 
 local function outfit(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
@@ -1034,7 +1325,13 @@ local function outfit(player: Player, character: Model)
 		end
 		carrying[player] = nil
 		character:SetAttribute("Carrying", nil)
-		NotifyRemote:FireClient(player, { kind = "died", by = lastHurtBy[player], dropped = id and GameData.animalById[id].name })
+		-- out in the wild the bag stays behind; newcomers keep theirs
+		local data = DataService.get(player)
+		local left = 0
+		if data and data.gathers >= GameData.NEWCOMER_PICKS and (zoneOf[player] or 1) > 1 then
+			left = DropService.fell(player, data, lastSafe[player] or (root and root.Position) or HUB)
+		end
+		NotifyRemote:FireClient(player, { kind = "died", by = lastHurtBy[player], dropped = id and GameData.animalById[id].name, bag = left, seconds = GameData.DROP_SECONDS })
 		lastHurtBy[player] = nil
 		sendState(player)
 	end)
@@ -1052,6 +1349,7 @@ function actions.OpenCrate(player, data, kind, crateIndex)
 	end
 	data.coins -= crate.price
 	data.cratesOpened += 1
+	Track.coins(player, -crate.price, "crate")
 	local before = GameData.weaponStats(kind, GameData.bestWeapon(data.weapons[kind]))
 	local tier = Odds.pick(crate.odds, rng:NextNumber())
 	local what, level = GameData.grantWeapon(data.weapons[kind], tier)
@@ -1084,7 +1382,7 @@ FishingService.start(HUB, {
 			return false
 		end
 		if #data.bag >= GameData.BAG_MAX then
-			toast(player, "Your bag is full. Put something on a bed first.", "bad")
+			toast(player, "Your bag is full. Go home to plant and sell.", "bad")
 			return false
 		end
 		return true
@@ -1099,7 +1397,7 @@ FishingService.start(HUB, {
 		local new = not data.foundFish[spec.id]
 		data.foundFish[spec.id] = true
 		local oneIn = GameData.oneIn(spec.id)
-		data.bestOneIn = math.max(data.bestOneIn, oneIn)
+		noteBest(player, data, spec.id, nil, oneIn)
 		NotifyRemote:FireClient(player, { kind = "find", plant = spec.id, oneIn = oneIn, newSpecies = new, newVariant = false })
 		if oneIn >= 100 then
 			for _, other in Players:GetPlayers() do
@@ -1128,12 +1426,18 @@ TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: In
 	local coins = math.round(t.spec.coins * weapon.yield * GameData.incomeMult(data.rebirth, data.found))
 	data.coins += coins
 	data.treesFelled += 1
+	Track.coins(player, coins, "tree")
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	NotifyRemote:FireAllClients({ kind = "felled", tree = tree, from = root and root.Position or t.pos, by = player.UserId, coins = coins })
 	sendState(player)
 end)
 
 AnimalService.start(HUB, world, {
+	-- animals that attack on sight leave newcomers alone
+	huntable = function(player: Player): boolean
+		local data = DataService.get(player)
+		return data ~= nil and data.gathers >= GameData.NEWCOMER_PICKS
+	end,
 	hurt = function(player: Player, spec)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health > 0 then
@@ -1153,6 +1457,7 @@ AnimalService.start(HUB, world, {
 		local coins = GameData.KILL_COINS[spec.tier]
 		data.coins += coins
 		data.kills += 1
+		Track.coins(player, coins, "animal")
 		local first = not data.foundAnimals[spec.id]
 		data.foundAnimals[spec.id] = true
 		toast(player, "You beat " .. GameData.withArticle(spec.name) .. "  +" .. GameData.commas(coins) .. " coins." .. (if first then " Carry it to your pen to keep it." else ""), "good")
@@ -1194,8 +1499,18 @@ StoreService.start({
 			sendState(other)
 		end
 	end,
+	partyRush = function(player: Player)
+		partyEnds = math.max(partyEnds, os.time()) + GameData.PARTY_SECONDS
+		ReplicatedStorage:SetAttribute("PartyEnds", partyEnds)
+		NotifyRemote:FireAllClients({ kind = "partyRush", who = player.DisplayName, minutes = math.ceil((partyEnds - os.time()) / 60) })
+		for other in DataService.all() do
+			sendState(other)
+		end
+	end,
 	say = toast,
 })
+DropService.start({ changed = sendState, say = toast })
+FriendService.start(sendState)
 
 local function onPlayerAdded(player: Player)
 	local stats = Instance.new("Folder")
@@ -1246,12 +1561,16 @@ local function onPlayerAdded(player: Player)
 	end
 	grantOffline(player, data)
 	task.spawn(StoreService.load, player, data)
+	FriendService.joined(player)
+	DropService.show(player, data)
+	zoneOf[player] = 1
+	data.visited.meadow = true
 	if data.gathers == 0 then
 		-- ten seconds to the first gather: a plant on the path right in front of the camp
 		local plot = plotOf[player]
 		local spawnPart = plot and plot.model:FindFirstChild("FirstPlant", true)
 		if spawnPart then
-			spawnPlant(1, spawnPart.Position, player.UserId)
+			spawnPlant(1, spawnPart.Position, 1, player.UserId)
 		end
 	end
 	sendState(player)
@@ -1267,6 +1586,15 @@ Players.PlayerRemoving:Connect(function(player)
 	carrying[player] = nil
 	homeAt[player] = nil
 	lastHurtBy[player] = nil
+	lastSafe[player] = nil
+	zoneOf[player] = nil
+	codeTries[player] = nil
+	FriendService.left(player)
+	DropService.forget(player)
+	local leavingData = DataService.get(player)
+	if leavingData then
+		Track.flush(player, leavingData.coins)
+	end
 	AnimalService.forget(player)
 	StoreService.forget(player)
 	FishingService.forget(player)
@@ -1279,12 +1607,43 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
--- the island starts full
+-- the island starts full, the rings nearest the camps first
 task.spawn(function()
-	for i = 1, GameData.PLANTS_ON_MAP do
-		regrow(1)
-		if i % 25 == 0 then
-			task.wait()
+	for zoneIndex, zone in GameData.ZONES do
+		for i = 1, zone.plants do
+			regrow(zoneIndex, 1)
+			if i % 25 == 0 then
+				task.wait()
+			end
+		end
+	end
+end)
+
+-- which ring everyone is in, and the last safe ground they stood on
+task.spawn(function()
+	local crater = world:FindFirstChild("Landmarks") and world.Landmarks:FindFirstChild("VolcanoCrater")
+	local craterAt = crater and crater:GetAttribute("At")
+	while true do
+		task.wait(0.4)
+		for player, data in DataService.all() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if root and humanoid and humanoid.Health > 0 and plotOf[player] then
+				local floor = humanoid.FloorMaterial
+				if floor ~= Enum.Material.Air and floor ~= Enum.Material.Water and root.Position.Y > 2 and (not craterAt or ((root.Position - craterAt) * Vector3.new(1, 0, 1)).Magnitude > 84) then
+					lastSafe[player] = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+				end
+				local zone = ringOf(root.Position)
+				if zone ~= zoneOf[player] then
+					zoneOf[player] = zone
+					local id = GameData.ZONES[zone].id
+					local first = not data.visited[id]
+					data.visited[id] = true
+					NotifyRemote:FireClient(player, { kind = "zone", zone = zone, first = first })
+					sendState(player)
+				end
+			end
 		end
 	end
 end)
@@ -1292,7 +1651,7 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- jungle events
 ----------------------------------------------------------------------------------------------------
-local forced = nil -- Studio tests: { event, ends }
+local forced = nil -- an event the owner (or a Studio test) has started: { event, ends }
 
 local function endEvent()
 	currentEvent = nil
@@ -1313,7 +1672,7 @@ local function startEvent(event)
 			if i <= (event.sure or 0) then
 				tier = math.max(tier, event.minTier)
 			end
-			spawnPlant(tier, spot, nil, event)
+			spawnPlant(tier, spot, 1, nil, event)
 		end
 		if i % 10 == 0 then
 			task.wait()
@@ -1362,6 +1721,45 @@ task.spawn(function()
 		task.wait(1)
 	end
 end)
+
+----------------------------------------------------------------------------------------------------
+-- the owner's own buttons (see OwnerService): the same events and boosts everyone knows, started by hand
+----------------------------------------------------------------------------------------------------
+OwnerService.start({
+	event = function(id: string, seconds: number)
+		local event = GameData.eventById[id]
+		if event then
+			forced = { event = event, ends = os.time() + seconds }
+			eventTick()
+		end
+	end,
+	luck = function(who: string)
+		serverLuckEnds = math.max(serverLuckEnds, os.time()) + GameData.SERVER_LUCK_SECONDS
+		ReplicatedStorage:SetAttribute("ServerLuckEnds", serverLuckEnds)
+		NotifyRemote:FireAllClients({ kind = "serverLuck", who = who, minutes = math.ceil((serverLuckEnds - os.time()) / 60) })
+	end,
+	party = function(who: string)
+		partyEnds = math.max(partyEnds, os.time()) + GameData.PARTY_SECONDS
+		ReplicatedStorage:SetAttribute("PartyEnds", partyEnds)
+		NotifyRemote:FireAllClients({ kind = "partyRush", who = who, minutes = math.ceil((partyEnds - os.time()) / 60) })
+	end,
+	gift = function(who: string)
+		for player, data in DataService.all() do
+			data.rushes += 1
+			toast(player, who .. " gave everyone a Coin Rush. Start it from the Store.", "good")
+			sendState(player)
+		end
+	end,
+	refresh = function()
+		for player in DataService.all() do
+			sendState(player)
+		end
+	end,
+	say = toast,
+})
+function actions.Owner(player, _data, what, everywhere)
+	OwnerService.press(player, what, everywhere == true)
+end
 
 ----------------------------------------------------------------------------------------------------
 -- Auto Gather: picks what its owner walks past, one plant at a time, by the same rules as picking by hand
@@ -1429,10 +1827,17 @@ task.spawn(function()
 		task.wait(GameData.TICK_SECONDS)
 		for player, data in DataService.all() do
 			if plotOf[player] then
-				data.coins += incomeOf(data)
+				local income = incomeOf(player, data)
+				data.coins += income
+				Track.coins(player, income, "camp")
 				data.playSeconds += GameData.TICK_SECONDS
 				data.rushLeft = math.max(0, data.rushLeft - GameData.TICK_SECONDS)
+				RewardService.tick(data, GameData.TICK_SECONDS)
+				DropService.tick(player, data)
 				StoreService.daily(player, data)
+				if data.playSeconds % 60 < GameData.TICK_SECONDS then
+					Track.flush(player, data.coins)
+				end
 				sendState(player)
 			end
 		end
@@ -1504,7 +1909,14 @@ if RunService:IsStudio() then
 			return tostring(pos)
 		end
 		if change.animalCount then
-			return tostring(AnimalService.count())
+			local n, byZone = AnimalService.count()
+			return n .. " in all, by ring " .. game:GetService("HttpService"):JSONEncode(byZone)
+		end
+		if change.friend then
+			FriendService.debugLink(player, change.friend)
+		end
+		if change.fall then -- knocked out right here
+			return tostring(DropService.fell(player, data, player.Character.HumanoidRootPart.Position - Vector3.new(0, 3, 0)))
 		end
 		if change.daily then
 			-- e.g. { day = 2, ago = 1 }: day 2 was taken one day ago

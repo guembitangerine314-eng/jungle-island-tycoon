@@ -9,7 +9,6 @@ end
 GameData.TICK_SECONDS = 5 -- a plant's value is coins per tick
 GameData.GATHER_RANGE = 16
 GameData.BAG_MAX = 40
-GameData.PLANTS_ON_MAP = 600 -- about one per 100 x 100 studs of land
 GameData.REGROW_SECONDS = { 15, 45 }
 
 GameData.BEDS_START = 8
@@ -20,28 +19,71 @@ GameData.LUCK_MAX = 100 -- each level is +1% luck
 GameData.LUCK_COST_BASE = 400
 GameData.LUCK_COST_GROWTH = 1.12
 
+-- everyone breaks into a run after a moment of walking. Each Speed level makes the run faster, and Rebirth never takes it away.
+GameData.WALK_SPEED = 16
+GameData.RUN_SPEED = 22
+GameData.SPEED_STEP = 0.5
+GameData.SPEED_MAX = 30
+GameData.SPEED_COST_BASE = 300
+GameData.SPEED_COST_GROWTH = 1.3
+function GameData.runSpeed(level: number): number
+	return GameData.RUN_SPEED + GameData.SPEED_STEP * level
+end
+
 -- Rebirth: give up coins and luck levels, keep the camp, earn more for good.
--- Paced by test/economy_sim.luau (plants, animals and crates): with events: first rebirth at a median 13 minutes of steady play, the 5th at 1 hour.
+-- Paced by test/economy_sim.luau. A steady player on their own reaches the first Rebirth in about 8 minutes, the 5th in 45, the 10th in 6 hours.
 GameData.REBIRTH_MAX = 18
-GameData.REBIRTH_BASE = 60000
-GameData.REBIRTH_GROWTH = 3.4
+GameData.REBIRTH_BASE = 40000
+GameData.REBIRTH_GROWTH = 3.6
 GameData.REBIRTH_INCOME = 0.5 -- +50% income per rebirth
 GameData.REBIRTH_LUCK = 0.08 -- +8% luck per rebirth
 
 GameData.OFFLINE_CAP_SECONDS = 12 * 3600
 GameData.OFFLINE_RATE = 1 / 3
 
--- odds: chance that a plant growing back is of this tier, at luck x1
+-- odds: chance that a plant growing back is of this tier, at Luck x1
 GameData.TIERS = {
-	{ name = "Common", odds = 0.6969, color = rgb(112, 200, 255) },
-	{ name = "Rare", odds = 0.21, color = rgb(255, 120, 190) },
-	{ name = "Epic", odds = 0.065, color = rgb(176, 110, 255) },
-	{ name = "Legendary", odds = 0.0168, color = rgb(255, 76, 76) },
-	{ name = "Mythic", odds = 0.008, color = rgb(255, 160, 50) },
-	{ name = "Astral", odds = 0.0024, color = rgb(255, 220, 90) },
-	{ name = "God", odds = 0.0008, color = rgb(255, 255, 255) },
-	{ name = "Singularity", odds = 0.0001, color = rgb(255, 80, 220) },
+	{ name = "Common", odds = 0.71989, color = rgb(112, 200, 255) },
+	{ name = "Rare", odds = 0.2, color = rgb(255, 120, 190) }, -- 1 in 5
+	{ name = "Epic", odds = 0.0625, color = rgb(176, 110, 255) }, -- 1 in 16
+	{ name = "Legendary", odds = 0.0125, color = rgb(255, 76, 76) }, -- 1 in 80
+	{ name = "Mythic", odds = 0.004, color = rgb(255, 160, 50) }, -- 1 in 250
+	{ name = "Astral", odds = 0.001, color = rgb(255, 220, 90) }, -- 1 in 1,000
+	{ name = "God", odds = 0.0001, color = rgb(255, 255, 255) }, -- 1 in 10,000
+	{ name = "Singularity", odds = 0.00001, color = rgb(255, 80, 220) }, -- 1 in 100,000
 }
+
+-- The island is rings around the camps. The further out, the luckier and the more dangerous.
+-- luck: multiplies every player's Luck for plants there. plants, animals: how many live there at once (they grow back in the same ring).
+-- animalOdds: the tier of each animal living there, the same for everyone.
+GameData.ZONES = {
+	{ id = "meadow", name = "Camp Meadow", from = 0, luck = 1, plants = 16, animals = 0, color = rgb(150, 200, 96) },
+	{ id = "jungle", name = "Jungle", from = 215, luck = 1, plants = 170, animals = 44, color = rgb(64, 160, 70),
+		animalOdds = { 0.68, 0.32, 0, 0, 0, 0, 0, 0 } },
+	{ id = "deep", name = "Deep Jungle", from = 700, luck = 2, plants = 260, animals = 46, color = rgb(246, 190, 56),
+		animalOdds = { 0.2, 0.42, 0.29, 0.09, 0, 0, 0, 0 } },
+	{ id = "lost", name = "Lost Lands", from = 1400, luck = 4, plants = 330, animals = 44, color = rgb(196, 62, 44),
+		animalOdds = { 0, 0.1, 0.36, 0.3, 0.18, 0.05, 0.0085, 0.0015 } },
+}
+function GameData.zoneAt(distance: number): number
+	local at = 1
+	for i, zone in GameData.ZONES do
+		if distance >= zone.from then
+			at = i
+		end
+	end
+	return at
+end
+-- which rings a tier of animal lives in, in words
+function GameData.homesOf(tier: number): string
+	local names = {}
+	for _, zone in GameData.ZONES do
+		if zone.animalOdds and zone.animalOdds[tier] > 0 then
+			table.insert(names, zone.name)
+		end
+	end
+	return table.concat(names, ", ")
+end
 
 -- 24 plants, 3 per tier. No two earn the same. New ones are added here on Saturdays.
 GameData.PLANTS = {
@@ -57,18 +99,18 @@ GameData.PLANTS = {
 	{ id = "sacred_lotus", name = "Sacred Lotus", tier = 4, value = 94 },
 	{ id = "ghost_orchid", name = "Ghost Orchid", tier = 4, value = 110 },
 	{ id = "lions_mane", name = "Lion's Mane", tier = 4, value = 126 },
-	{ id = "jade_vine", name = "Jade Vine", tier = 5, value = 255 },
-	{ id = "nightlight_mushroom", name = "Night-light Mushroom", tier = 5, value = 300 },
-	{ id = "dragons_blood_tree", name = "Dragon's Blood Tree", tier = 5, value = 345 },
-	{ id = "corpse_flower", name = "Corpse Flower", tier = 6, value = 765 },
-	{ id = "coco_de_mer", name = "Coco de Mer", tier = 6, value = 900 },
-	{ id = "middlemist_red", name = "Middlemist Red", tier = 6, value = 1035 },
-	{ id = "rafflesia", name = "Rafflesia", tier = 7, value = 2550 },
-	{ id = "volcano_lotus", name = "Volcano Lotus", tier = 7, value = 3000 },
-	{ id = "golden_bamboo", name = "Golden Bamboo", tier = 7, value = 3450 },
-	{ id = "chrono_vine", name = "Chrono Vine", tier = 8, value = 10200 },
-	{ id = "gravity_lily", name = "Gravity Lily", tier = 8, value = 12000 },
-	{ id = "big_bang_seed", name = "Big Bang Seed", tier = 8, value = 13800 },
+	{ id = "jade_vine", name = "Jade Vine", tier = 5, value = 340 },
+	{ id = "nightlight_mushroom", name = "Night-light Mushroom", tier = 5, value = 400 },
+	{ id = "dragons_blood_tree", name = "Dragon's Blood Tree", tier = 5, value = 460 },
+	{ id = "corpse_flower", name = "Corpse Flower", tier = 6, value = 1360 },
+	{ id = "coco_de_mer", name = "Coco de Mer", tier = 6, value = 1600 },
+	{ id = "middlemist_red", name = "Middlemist Red", tier = 6, value = 1840 },
+	{ id = "rafflesia", name = "Rafflesia", tier = 7, value = 7700 },
+	{ id = "volcano_lotus", name = "Volcano Lotus", tier = 7, value = 9000 },
+	{ id = "golden_bamboo", name = "Golden Bamboo", tier = 7, value = 10300 },
+	{ id = "chrono_vine", name = "Chrono Vine", tier = 8, value = 46000 },
+	{ id = "gravity_lily", name = "Gravity Lily", tier = 8, value = 54000 },
+	{ id = "big_bang_seed", name = "Big Bang Seed", tier = 8, value = 62000 },
 }
 
 -- A second roll on every gather. oneIn is at luck x1. `event` variants only roll while that event runs (week 4).
@@ -117,6 +159,70 @@ end
 
 function GameData.luckCost(level: number): number
 	return roundTo2(GameData.LUCK_COST_BASE * GameData.LUCK_COST_GROWTH ^ level)
+end
+function GameData.speedCost(level: number): number
+	return roundTo2(GameData.SPEED_COST_BASE * GameData.SPEED_COST_GROWTH ^ level)
+end
+
+-- Anything in the bag that no bed needs can be sold for what it would have earned in this many ticks (three minutes).
+GameData.SELL_TICKS = 36
+function GameData.sellPrice(item, rebirth: number, found): number
+	return math.round(GameData.itemValue(item) * GameData.SELL_TICKS * GameData.incomeMult(rebirth, found))
+end
+
+-- The best use of what a player owns: which bag items go on which beds, and which of the planted ones come off.
+-- Returns { [bag index] = bed key }, { bed keys to empty first }, the bag indexes left over, and the gain in value.
+function GameData.bestPlan(bag, beds, bedCount: number)
+	local all = {}
+	for i = 1, bedCount do
+		local item = beds[tostring(i)]
+		if item then
+			table.insert(all, { value = GameData.itemValue(item), bed = i })
+		end
+	end
+	for i, item in bag do
+		table.insert(all, { value = GameData.itemValue(item), bag = i })
+	end
+	table.sort(all, function(a, b)
+		if a.value ~= b.value then
+			return a.value > b.value
+		end
+		return (a.bed or 1000 + (a.bag or 0)) < (b.bed or 1000 + (b.bag or 0)) -- on a tie, what is planted stays
+	end)
+	local keep, fromBag, gain = {}, {}, 0
+	for rank, one in all do
+		if rank <= bedCount then
+			if one.bed then
+				keep[one.bed] = true
+			else
+				table.insert(fromBag, one.bag)
+				gain += one.value
+			end
+		elseif one.bed then
+			gain -= one.value
+		end
+	end
+	local free, off = {}, {}
+	for i = 1, bedCount do
+		if not keep[i] then
+			table.insert(free, tostring(i))
+			if beds[tostring(i)] then
+				table.insert(off, tostring(i))
+			end
+		end
+	end
+	local put, used = {}, {}
+	for n, index in fromBag do
+		put[index] = free[n]
+		used[index] = true
+	end
+	local rest = {}
+	for i in bag do
+		if not used[i] then
+			table.insert(rest, i)
+		end
+	end
+	return put, off, rest, gain
 end
 
 -- Index: finding every plant of a tier adds to camp income for good; the number of species found gives a title
@@ -287,29 +393,41 @@ end
 ----------------------------------------------------------------------------------------------------
 GameData.RUSH_MULT = 2 -- a Coin Rush doubles camp income
 GameData.RUSH_SECONDS = 900
+GameData.PARTY_SECONDS = 900 -- the same for every camp on the server
 GameData.SERVER_LUCK_MULT = 2
 GameData.SERVER_LUCK_SECONDS = 900
 GameData.DOUBLE_MULT = 2
 GameData.VIP_MULT = 1.2
 GameData.AUTO_RANGE = 12 -- studs
 GameData.OFFLINE_CAP_PASS = 24 * 3600
+GameData.OFFLINE_RATE_PASS = 1 / 2
+GameData.HOME_COOLDOWN_PASS = 60
 GameData.PEN_BUY_MAX = 5
+GameData.RUSH_PACK = 3
 GameData.STARTER = { pen = 1, rushes = 3 }
 GameData.STORE = {
-	{ key = "starter", kind = "pass", id = 0, plan = 189, name = "Starter Pack",
+	{ key = "starter", kind = "pass", id = 0, plan = 49, name = "Starter Pack",
 		text = "1 more pen slot, 3 Coin Rushes and an expedition banner for your camp. One per player." },
 	{ key = "double", kind = "pass", id = 0, plan = 299, name = "Double Income",
 		text = "Your camp earns x2 for good, online and offline." },
-	{ key = "auto", kind = "pass", id = 0, plan = 299, name = "Auto Gather",
+	{ key = "vip", kind = "pass", id = 0, plan = 249, name = "VIP",
+		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head and in chat." },
+	{ key = "auto", kind = "pass", id = 0, plan = 149, name = "Auto Gather",
 		text = "Picks every plant within 12 studs of you as you walk. Turn it on and off here." },
-	{ key = "vip", kind = "pass", id = 0, plan = 299, name = "VIP",
-		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head." },
 	{ key = "offline", kind = "pass", id = 0, plan = 199, name = "Night Shift",
-		text = "While you are away your camp earns for up to 24 hours instead of 12." },
+		text = "While you are away your camp earns 1/2 instead of 1/3, for up to 24 hours instead of 12." },
+	{ key = "travel", kind = "pass", id = 0, plan = 79, name = "Fast Travel",
+		text = "To Camp works every 1 minute instead of every 6." },
+	{ key = "gilded", kind = "pass", id = 0, plan = 149, name = "Gilded Camp",
+		text = "Gold rails, a marble deck and lanterns. Looks only. Turn it on and off here." },
+	{ key = "rush", kind = "product", id = 0, plan = 49, name = "3 Coin Rushes",
+		text = "Each one makes your camp earn x2 for 15 minutes. Start them when you want." },
+	{ key = "party", kind = "product", id = 0, plan = 79, name = "Party Rush",
+		text = "Every camp on this server earns x2 for 15 minutes, yours too. Buying again adds 15 minutes." },
+	{ key = "luck", kind = "product", id = 0, plan = 99, name = "Server Luck", random = true, -- changes odds: full odds shown, hidden where restricted
+		text = "Luck x2 for everyone on this server for 15 minutes. Buying again adds 15 minutes." },
 	{ key = "pen", kind = "product", id = 0, plan = 99, name = "Pen Slot",
 		text = "Room for 1 more animal in your pen, for good. You can buy up to 5." },
-	{ key = "luck", kind = "product", id = 0, plan = 249, name = "Server Luck", random = true, -- changes odds: full odds shown, hidden where restricted
-		text = "Luck x2 for everyone on this server for 15 minutes. Buying again adds 15 minutes." },
 }
 GameData.storeByKey = {}
 for _, item in GameData.STORE do
@@ -326,15 +444,75 @@ function GameData.penSlots(passes, bought: number): number
 	return GameData.PEN_SLOTS + bought + (if passes.starter then GameData.STARTER.pen else 0)
 end
 
+----------------------------------------------------------------------------------------------------
+-- playing together: every friend on the same server adds to your camp's income while you are both there
+----------------------------------------------------------------------------------------------------
+GameData.FRIEND_INCOME = 0.1
+GameData.FRIEND_MAX = 5
+function GameData.friendMult(friends: number): number
+	return 1 + GameData.FRIEND_INCOME * math.min(friends, GameData.FRIEND_MAX)
+end
+
+----------------------------------------------------------------------------------------------------
+-- playtime gifts: six a day (UTC), counted in minutes played that day. The last one comes at 45 minutes, and then that is it for today.
+-- `income`: minutes of the camp's own income, never less than `floor`
+----------------------------------------------------------------------------------------------------
+GameData.GIFTS = {
+	{ minutes = 2, income = 3, floor = 200 },
+	{ minutes = 6, income = 5, floor = 800 },
+	{ minutes = 12, rushes = 1 },
+	{ minutes = 20, income = 10, floor = 3000 },
+	{ minutes = 30, tier = 3, variant = "gilded" },
+	{ minutes = 45, rushes = 2 },
+}
+function GameData.giftCoins(index: number, incomePerTick: number): number
+	local gift = GameData.GIFTS[index]
+	return math.max(gift.floor, math.floor(incomePerTick * gift.income * 60 / GameData.TICK_SECONDS))
+end
+
+----------------------------------------------------------------------------------------------------
+-- the guide: one next thing to do. The server checks each step and pays for it; the HUD words it for the player's device.
+----------------------------------------------------------------------------------------------------
+GameData.GUIDE = {
+	{ id = "pick", coins = 50, done = function(d) return d.gathers >= 1 end },
+	{ id = "plant", coins = 100, done = function(d) return next(d.beds) ~= nil or d.gathers >= 4 end },
+	{ id = "rare", coins = 150, done = function(d) return d.gathers >= 2 end },
+	{ id = "luck", coins = 150, done = function(d) return d.luck >= 1 or d.rebirth >= 1 end },
+	{ id = "beds", coins = 300, done = function(d) return GameData.countOf(d.beds) >= 4 or d.rebirth >= 1 end },
+	{ id = "speed", coins = 300, done = function(d) return d.speed >= 1 end },
+	{ id = "deep", coins = 600, done = function(d) return d.visited.deep == true or d.visited.lost == true end },
+	{ id = "crate", coins = 800, done = function(d) return d.cratesOpened >= 1 end },
+	{ id = "animal", coins = 1500, done = function(d) return next(d.pen) ~= nil end },
+	{ id = "rebirth", rushes = 1, done = function(d) return d.rebirth >= 1 end },
+	-- what else there is, once the island is familiar
+	{ id = "fish", rushes = 1, done = function(d) return d.fishCaught >= 1 end },
+	{ id = "lost", rushes = 1, done = function(d) return d.visited.lost == true end },
+	{ id = "species", rushes = 1, done = function(d) return GameData.foundCount(d.found) >= 10 end },
+}
+GameData.GUIDE_FIRST = 10 -- the steps up to the first Rebirth; the rest are shown as goals
+
+----------------------------------------------------------------------------------------------------
+-- the glow of a player's rarest find, worn for everyone to see: stronger at each of these odds
+----------------------------------------------------------------------------------------------------
+GameData.AURA_AT = { 100, 1000, 10000, 100000, 1000000 }
+function GameData.auraLevel(oneIn: number): number
+	local level = 0
+	for i, at in GameData.AURA_AT do
+		if oneIn >= at then
+			level = i
+		end
+	end
+	return level
+end
+
 GameData.LAVA_DAMAGE = 20 -- every half second in the crater
 
 ----------------------------------------------------------------------------------------------------
 -- animals
 ----------------------------------------------------------------------------------------------------
-GameData.ANIMALS_ON_MAP = 130
-GameData.ANIMAL_RESPAWN_SECONDS = { 20, 60 }
--- chance of each tier when an animal comes to the island (same for everyone, not changed by luck)
-GameData.ANIMAL_ODDS = { 0.49, 0.27, 0.12, 0.06, 0.04, 0.015, 0.004, 0.001 }
+GameData.ANIMAL_RESPAWN_SECONDS = { 20, 60 } -- which animals live where: see ZONES
+GameData.NEWCOMER_PICKS = 12 -- until a player has picked this many plants, no animal hunts them and a knock-out costs them nothing
+GameData.DROP_SECONDS = 300 -- a knocked-out player's bag lies where they fell for this long, for them alone
 GameData.SAFE_RADIUS = 215 -- no animal enters the camp meadow
 GameData.CARCASS_OWNER_SECONDS = 45 -- only the hunter can take it for this long
 GameData.CARCASS_SECONDS = 120
@@ -343,28 +521,28 @@ GameData.HOME_COOLDOWN = 360
 GameData.KILL_COINS = { 15, 45, 120, 350, 1000, 3000, 9000, 30000 }
 
 -- mood: "flee" runs away, "calm" fights back when hit, "hunt" attacks on sight
--- r: body radius, run in studs/s (players walk at 16), wind: seconds of warning before a strike
+-- r: body radius, run in studs/s (players run at 22 to 37), wind: seconds of warning before a strike
 GameData.ANIMALS = {
-	{ id = "junglefowl", name = "Red Junglefowl", tier = 1, value = 10, hp = 28, dmg = 0, mood = "flee", sense = 20, walk = 4, run = 13, r = 1.2 },
-	{ id = "mousedeer", name = "Mouse-deer", tier = 1, value = 12, hp = 34, dmg = 0, mood = "flee", sense = 24, walk = 5, run = 14, r = 1.4 },
-	{ id = "macaque", name = "Long-tailed Macaque", tier = 1, value = 13, hp = 42, dmg = 5, mood = "calm", sense = 0, walk = 5, run = 14, r = 1.4, range = 3, wind = 0.55 },
-	{ id = "leopardcat", name = "Leopard Cat", tier = 1, value = 15, hp = 46, dmg = 6, mood = "calm", sense = 0, walk = 4, run = 14, r = 1.5, range = 3, wind = 0.55 },
-	{ id = "capybara", name = "Capybara", tier = 2, value = 30, hp = 90, dmg = 0, mood = "flee", sense = 14, walk = 3, run = 13, r = 1.9 },
-	{ id = "pangolin", name = "Sunda Pangolin", tier = 2, value = 36, hp = 130, dmg = 8, mood = "calm", sense = 0, walk = 3, run = 8, r = 1.8, range = 3, wind = 0.7 },
-	{ id = "kingcobra", name = "King Cobra", tier = 2, value = 42, hp = 110, dmg = 12, mood = "hunt", sense = 24, walk = 3, run = 9, r = 1.6, range = 5, wind = 0.6 },
-	{ id = "wildboar", name = "Wild Boar", tier = 3, value = 85, hp = 260, dmg = 14, mood = "hunt", sense = 34, walk = 4, run = 16, r = 2.3, range = 4, wind = 0.75 },
-	{ id = "komodo", name = "Komodo Dragon", tier = 3, value = 100, hp = 320, dmg = 17, mood = "hunt", sense = 40, walk = 4, run = 14, r = 2.6, range = 4, wind = 0.6, ground = { "Sand", "Grass", "Basalt" } },
-	{ id = "cloudedleopard", name = "Clouded Leopard", tier = 3, value = 115, hp = 290, dmg = 16, mood = "hunt", sense = 46, walk = 5, run = 18, r = 2.3, range = 5, wind = 0.6 },
-	{ id = "orangutan", name = "Bornean Orangutan", tier = 4, value = 240, hp = 760, dmg = 24, mood = "calm", sense = 0, walk = 3, run = 13, r = 2.4, range = 5, wind = 0.7 },
-	{ id = "saltcroc", name = "Saltwater Crocodile", tier = 4, value = 275, hp = 900, dmg = 28, mood = "hunt", sense = 42, walk = 3, run = 13, r = 4, range = 5, wind = 0.55, ground = { "Mud", "Sand" } },
-	{ id = "blackpanther", name = "Black Panther", tier = 4, value = 310, hp = 820, dmg = 26, mood = "hunt", sense = 60, walk = 5, run = 18.5, r = 2.8, range = 6, wind = 0.55 },
-	{ id = "elephant", name = "Asian Elephant", tier = 5, value = 640, hp = 2600, dmg = 40, mood = "calm", sense = 0, walk = 4, run = 14, r = 4.8, range = 6, wind = 0.9 },
-	{ id = "rhino", name = "Sumatran Rhinoceros", tier = 5, value = 740, hp = 2300, dmg = 36, mood = "hunt", sense = 38, walk = 4, run = 17, r = 4, range = 6, wind = 0.85 },
-	{ id = "tiger", name = "Tiger", tier = 5, value = 860, hp = 2000, dmg = 34, mood = "hunt", sense = 70, walk = 5, run = 19, r = 3.4, range = 7, wind = 0.55 },
-	{ id = "mammoth", name = "Woolly Mammoth", tier = 6, value = 1900, hp = 6400, dmg = 48, mood = "calm", sense = 0, walk = 4, run = 14, r = 5.6, range = 7, wind = 0.95 },
-	{ id = "titanoboa", name = "Titanoboa", tier = 6, value = 2600, hp = 5600, dmg = 44, mood = "hunt", sense = 48, walk = 4, run = 14, r = 4.5, range = 9, wind = 0.7, ground = { "Mud", "LeafyGrass" } },
-	{ id = "trex", name = "Tyrannosaurus Rex", tier = 7, value = 7500, hp = 16000, dmg = 60, mood = "hunt", sense = 80, walk = 6, run = 18.5, r = 6, range = 9, wind = 0.85 },
-	{ id = "brachiosaurus", name = "Brachiosaurus", tier = 8, value = 30000, hp = 42000, dmg = 75, mood = "calm", sense = 0, walk = 5, run = 13, r = 11, range = 10, wind = 1.2 },
+	{ id = "junglefowl", name = "Red Junglefowl", tier = 1, value = 10, hp = 28, dmg = 0, mood = "flee", sense = 20, walk = 4, run = 16, r = 1.2 },
+	{ id = "mousedeer", name = "Mouse-deer", tier = 1, value = 12, hp = 34, dmg = 0, mood = "flee", sense = 24, walk = 5, run = 17, r = 1.4 },
+	{ id = "macaque", name = "Long-tailed Macaque", tier = 1, value = 13, hp = 42, dmg = 5, mood = "calm", sense = 0, walk = 5, run = 16, r = 1.4, range = 3, wind = 0.55 },
+	{ id = "leopardcat", name = "Leopard Cat", tier = 1, value = 15, hp = 46, dmg = 6, mood = "calm", sense = 0, walk = 4, run = 17, r = 1.5, range = 3, wind = 0.55 },
+	{ id = "capybara", name = "Capybara", tier = 2, value = 30, hp = 90, dmg = 0, mood = "flee", sense = 14, walk = 3, run = 15, r = 1.9 },
+	{ id = "pangolin", name = "Sunda Pangolin", tier = 2, value = 36, hp = 130, dmg = 8, mood = "calm", sense = 0, walk = 3, run = 9, r = 1.8, range = 3, wind = 0.7 },
+	{ id = "kingcobra", name = "King Cobra", tier = 2, value = 42, hp = 110, dmg = 12, mood = "hunt", sense = 24, walk = 3, run = 12, r = 1.6, range = 5, wind = 0.6 },
+	{ id = "wildboar", name = "Wild Boar", tier = 3, value = 85, hp = 260, dmg = 14, mood = "hunt", sense = 34, walk = 4, run = 20, r = 2.3, range = 4, wind = 0.75 },
+	{ id = "komodo", name = "Komodo Dragon", tier = 3, value = 100, hp = 320, dmg = 17, mood = "hunt", sense = 40, walk = 4, run = 17, r = 2.6, range = 4, wind = 0.6, ground = { "Sand", "Grass", "Basalt" } },
+	{ id = "cloudedleopard", name = "Clouded Leopard", tier = 3, value = 115, hp = 290, dmg = 16, mood = "hunt", sense = 46, walk = 5, run = 23, r = 2.3, range = 5, wind = 0.6 },
+	{ id = "orangutan", name = "Bornean Orangutan", tier = 4, value = 240, hp = 760, dmg = 24, mood = "calm", sense = 0, walk = 3, run = 16, r = 2.4, range = 5, wind = 0.7 },
+	{ id = "saltcroc", name = "Saltwater Crocodile", tier = 4, value = 275, hp = 900, dmg = 28, mood = "hunt", sense = 42, walk = 3, run = 16, r = 4, range = 5, wind = 0.55, ground = { "Mud", "Sand" } },
+	{ id = "blackpanther", name = "Black Panther", tier = 4, value = 310, hp = 820, dmg = 26, mood = "hunt", sense = 60, walk = 5, run = 25, r = 2.8, range = 6, wind = 0.55 },
+	{ id = "elephant", name = "Asian Elephant", tier = 5, value = 640, hp = 2600, dmg = 40, mood = "calm", sense = 0, walk = 4, run = 18, r = 4.8, range = 6, wind = 0.9 },
+	{ id = "rhino", name = "Sumatran Rhinoceros", tier = 5, value = 740, hp = 2300, dmg = 36, mood = "hunt", sense = 38, walk = 4, run = 22, r = 4, range = 6, wind = 0.85 },
+	{ id = "tiger", name = "Tiger", tier = 5, value = 860, hp = 2000, dmg = 34, mood = "hunt", sense = 70, walk = 5, run = 26, r = 3.4, range = 7, wind = 0.55 },
+	{ id = "mammoth", name = "Woolly Mammoth", tier = 6, value = 1900, hp = 6400, dmg = 48, mood = "calm", sense = 0, walk = 4, run = 18, r = 5.6, range = 7, wind = 0.95 },
+	{ id = "titanoboa", name = "Titanoboa", tier = 6, value = 2600, hp = 5600, dmg = 44, mood = "hunt", sense = 48, walk = 4, run = 19, r = 4.5, range = 9, wind = 0.7, ground = { "Mud", "LeafyGrass" } },
+	{ id = "trex", name = "Tyrannosaurus Rex", tier = 7, value = 7500, hp = 16000, dmg = 60, mood = "hunt", sense = 80, walk = 6, run = 27, r = 6, range = 9, wind = 0.85 },
+	{ id = "brachiosaurus", name = "Brachiosaurus", tier = 8, value = 30000, hp = 42000, dmg = 75, mood = "calm", sense = 0, walk = 5, run = 17, r = 11, range = 10, wind = 1.2 },
 }
 GameData.animalById = {}
 GameData.animalsByTier = {}
@@ -498,7 +676,7 @@ GameData.FISH = {
 	{ id = "featherback", name = "Clown Featherback", tier = 2, value = 25, r = 1.6, walk = 3 },
 	{ id = "arowana", name = "Asian Arowana", tier = 3, value = 62, r = 1.8, walk = 3.5 },
 	{ id = "stingray", name = "Giant Freshwater Stingray", tier = 4, value = 170, r = 2.4, walk = 2.5 },
-	{ id = "mekongcatfish", name = "Mekong Giant Catfish", tier = 5, value = 460, r = 2.8, walk = 2.5 },
+	{ id = "mekongcatfish", name = "Mekong Giant Catfish", tier = 5, value = 430, r = 2.8, walk = 2.5 },
 	{ id = "coelacanth", name = "Coelacanth", tier = 6, value = 1400, r = 2.4, walk = 2.5 },
 	{ id = "dunkleosteus", name = "Dunkleosteus", tier = 7, value = 5000, r = 3.4, walk = 3.5 },
 	{ id = "leviathan", name = "Moonlit Leviathan", tier = 8, value = 20000, r = 3.6, walk = 4 },
@@ -587,6 +765,21 @@ function GameData.commas(n: number): string
 	local digits = string.format("%.0f", math.floor(n))
 	local out = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (out:gsub("^,", ""))
+end
+
+-- big sums, short enough for a button: 950,000 stays as it is, 12,345,678 becomes 12.3M
+local SUFFIX = { "M", "B", "T", "Qa", "Qi", "Sx" }
+function GameData.short(n: number): string
+	if n < 1e6 then
+		return GameData.commas(n)
+	end
+	local step, v = 1, n / 1e6
+	while v >= 1000 and step < #SUFFIX do
+		step, v = step + 1, v / 1000
+	end
+	local digits = if v >= 100 then 0 elseif v >= 10 then 1 else 2
+	local scale = 10 ^ digits
+	return string.format("%." .. digits .. "f", math.floor(v * scale + 1e-9) / scale) .. SUFFIX[step]
 end
 
 -- "1 in N" shown to players: tier odds times variant odds, both at luck x1

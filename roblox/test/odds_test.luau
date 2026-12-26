@@ -11,17 +11,28 @@ local function near(a, b, tol) return math.abs(a - b) <= (tol or 1e-9) end
 local T, V = GameData.TIERS, GameData.VARIANTS
 
 check("tier odds in the data add up to 1", near(sum((function() local o = {} for i, t in T do o[i] = t.odds end return o end)()), 1))
-for _, luck in { 1, 1.25, 2, 3, 9 } do
+for _, luck in { 1, 1.25, 2, 3, 9, 16, 40 } do
 	local p = Odds.tier(T, luck, nil)
-	check("tiers sum to 1 at luck " .. luck, near(sum(p), 1))
-	local L = math.min(3, luck)
-	check("every tier above Common is exactly x" .. L, near(p[8] / T[8].odds, L) and near(p[2] / T[2].odds, L))
+	check("tiers sum to 1 at luck " .. luck, near(sum(p), 1) and math.min(table.unpack(p)) >= 0)
+	check("the four rarest tiers are exactly x" .. luck, near(p[8] / T[8].odds, luck) and near(p[7] / T[7].odds, luck) and near(p[6] / T[6].odds, luck) and near(p[5] / T[5].odds, luck))
+end
+do -- what the top gains comes off the bottom, one tier after the other
+	local p = Odds.tier(T, 9, nil)
+	check("at Luck x9 Common is gone, Rare is what is left", p[1] == 0 and near(p[3], 0.0625 * 9) and p[2] < 0.2 * 9 and p[2] > 0)
+	local last = 0
+	for luck = 1, 60 do
+		local q, mean = Odds.tier(T, luck, nil), 0
+		for i, c in q do mean += c * i end
+		assert(mean >= last - 1e-12, "more luck gave worse plants at x" .. luck)
+		last = mean
+	end
+	check("more Luck never gives worse plants", true)
 end
 local ember = GameData.eventById.ember_night
 local comet = GameData.eventById.comet_night
 for _, luck in { 1, 2, 3 } do
 	local p = Odds.tier(T, luck, ember)
-	check("Ember Night lifts Legendary+ by exactly x6 at luck " .. luck, near(p[4] / T[4].odds / luck, 6) and near(p[8] / T[8].odds / luck, 6) and near(sum(p), 1))
+	check("Ember Night lifts Legendary+ by exactly x6 at luck " .. luck, near(p[4] / T[4].odds / luck, 6) and near(p[8] / T[8].odds / luck, 6) and near(sum(p), 1) and near(p[3] / T[3].odds / luck, 1))
 	p = Odds.tier(T, luck, comet)
 	check("Comet Night lifts Astral+ by exactly x25 at luck " .. luck, near(p[6] / T[6].odds / luck, 25) and near(sum(p), 1))
 end
@@ -53,8 +64,8 @@ end
 check("tier rolls match the table", sample(Odds.tier(T, 1.5, ember), 400000) < 4.5)
 check("variant rolls match the table", sample(Odds.variant(V, 1.5, GameData.eventById.monsoon), 400000) < 4.5)
 
-check("costs: first rebirth 60,000, second 200,000", GameData.rebirthCost(0) == 60000 and GameData.rebirthCost(1) == 200000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
-check("Gilded Coconut is 1 in " .. GameData.oneIn("coconut", GameData.variantIndex.gilded), GameData.oneIn("coconut", GameData.variantIndex.gilded) == 215)
+check("costs: first rebirth 40,000, second 140,000", GameData.rebirthCost(0) == 40000 and GameData.rebirthCost(1) == 140000, GameData.rebirthCost(0) .. " " .. GameData.rebirthCost(1))
+check("Gilded Coconut is 1 in " .. GameData.oneIn("coconut", GameData.variantIndex.gilded), GameData.oneIn("coconut", GameData.variantIndex.gilded) == math.round(150 / T[1].odds))
 local seen = {}
 local dup = false
 for _, pl in GameData.PLANTS do if seen[pl.value] then dup = true end seen[pl.value] = true end
@@ -141,10 +152,16 @@ end
 -- animals
 do
 	local GD = require("../src/Shared/GameData")
-	local sum = 0
-	for _, o in GD.ANIMAL_ODDS do sum += o end
-	assert(math.abs(sum - 1) < 1e-9, "animal odds sum " .. sum)
-	assert(#GD.ANIMALS == 20 and #GD.ANIMAL_ODDS == #GD.TIERS)
+	local lives = {}
+	for _, zone in GD.ZONES do
+		if zone.animalOdds then
+			local sum = 0
+			for t, o in zone.animalOdds do sum += o if o > 0 then lives[t] = true end end
+			assert(math.abs(sum - 1) < 1e-9 and #zone.animalOdds == #GD.TIERS, zone.id .. " animal odds sum " .. sum)
+		end
+	end
+	for t = 1, #GD.TIERS do assert(lives[t], "no ring has animals of tier " .. t) end
+	assert(#GD.ANIMALS == 20 and GD.homesOf(1) == "Jungle, Deep Jungle" and GD.homesOf(8) == "Lost Lands", GD.homesOf(1))
 	local seen, top = {}, 0
 	for t = 1, 8 do
 		assert(#GD.animalsByTier[t] > 0, "empty tier " .. t)
@@ -227,6 +244,10 @@ do
 	has("starter", GD.STARTER.pen .. " more pen slot") has("starter", GD.STARTER.rushes .. " Coin Rushes")
 	has("double", "x" .. GD.DOUBLE_MULT) has("vip", "x" .. GD.VIP_MULT) has("auto", GD.AUTO_RANGE .. " studs")
 	has("offline", GD.OFFLINE_CAP_PASS / 3600 .. " hours instead of " .. GD.OFFLINE_CAP_SECONDS / 3600)
+	has("offline", "1/" .. 1 / GD.OFFLINE_RATE_PASS .. " instead of 1/" .. math.round(1 / GD.OFFLINE_RATE))
+	has("travel", "every " .. GD.HOME_COOLDOWN_PASS / 60 .. " minute instead of every " .. GD.HOME_COOLDOWN / 60)
+	has("rush", "x" .. GD.RUSH_MULT) has("rush", GD.RUSH_SECONDS / 60 .. " minutes") has("party", GD.PARTY_SECONDS / 60 .. " minutes") has("party", "x" .. GD.RUSH_MULT)
+	check("the pack holds what its name says", GD.storeByKey.rush.name:find("^" .. GD.RUSH_PACK .. " ") ~= nil)
 	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("luck", GD.SERVER_LUCK_SECONDS / 60 .. " minutes")
 	check("passes multiply: both is x2.4, none is x1", near(GD.passMult({ double = true, vip = true }), 2.4) and GD.passMult({}) == 1)
 	check("pen slots: 6 to 12", GD.penSlots({}, 0) == 6 and GD.penSlots({ starter = true }, GD.PEN_BUY_MAX) == 12)
@@ -236,5 +257,76 @@ do
 			assert(near(sum(a), 1) and near(sum(b), 1))
 		end
 	end
+end
+-- rings, running, selling, the best plan for the beds
+do
+	local GD = GameData
+	check("rings: 0 is the meadow, 215 the jungle, 1,400 the Lost Lands", GD.zoneAt(0) == 1 and GD.zoneAt(214.9) == 1 and GD.zoneAt(215) == 2 and GD.zoneAt(700) == 3 and GD.zoneAt(1400) == 4 and GD.zoneAt(9e9) == 4)
+	check("Speed: 22 to 37, faster than everything but what is worth fearing", GD.runSpeed(0) == 22 and GD.runSpeed(GD.SPEED_MAX) == 37)
+	local item = { p = "durian", v = GD.variantIndex.gilded } -- 34 x5
+	check("a sale pays three minutes of the plant's income", GD.sellPrice(item, 0, {}) == 34 * 5 * 36 and GD.sellPrice(item, 2, {}) == 34 * 5 * 36 * 2)
+	local bag = { { p = "coconut" }, { p = "durian" }, { p = "cacao" } }
+	local put, off, rest, gain = GD.bestPlan(bag, { ["1"] = { p = "wild_banana" }, ["2"] = { p = "coconut" } }, 3)
+	-- three beds, best three of 5, 4, 4, 34, 14: durian, cacao, banana. The planted coconut comes off.
+	check("best plan: the better plants go in, the weakest comes out", put[2] ~= nil and put[3] ~= nil and put[1] == nil and #off == 1 and off[1] == "2" and #rest == 1 and rest[1] == 1 and gain == 34 + 14 - 4, tostring(gain))
+	put, off, rest, gain = GD.bestPlan({ { p = "coconut" } }, { ["1"] = { p = "coconut" } }, 1)
+	check("on a tie nothing moves", next(put) == nil and #off == 0 and #rest == 1 and gain == 0)
+	local twice, beds = {}, {}
+	math.randomseed(3)
+	for _ = 1, 300 do -- never worse, never loses or doubles a plant
+		bag, beds = {}, {}
+		local n = math.random(1, 12)
+		for i = 1, math.random(0, 20) do bag[i] = { p = GD.PLANTS[math.random(#GD.PLANTS)].id, v = if math.random() < 0.3 then math.random(4) else nil } end
+		for i = 1, n do if math.random() < 0.6 then beds[tostring(i)] = { p = GD.PLANTS[math.random(#GD.PLANTS)].id } end end
+		put, off, rest, gain = GD.bestPlan(bag, beds, n)
+		local used = {}
+		for _, key in put do assert(not used[key]) used[key] = true assert(tonumber(key) <= n) end
+		for _, key in off do assert(beds[key] and used[key], "a bed was emptied and left empty") end
+		for key in used do assert(not beds[key] or table.find(off, key), "planted on top of a plant") end
+		assert(GD.countOf(put) + #rest == #bag and gain >= 0)
+	end
+	check("300 random camps: nothing lost, nothing doubled, income never falls", true)
+end
+-- the guide and the gifts
+do
+	local GD = GameData
+	local fresh = { gathers = 0, beds = {}, luck = 0, rebirth = 0, speed = 0, visited = {}, cratesOpened = 0, pen = {}, fishCaught = 0, found = {} }
+	for i, step in GD.GUIDE do assert(not step.done(fresh), step.id .. " is done before it began") assert(step.coins or step.rushes, step.id .. " pays nothing") assert(i > 1 or step.id == "pick") end
+	local paid = 0
+	for i = 1, GD.GUIDE_FIRST do paid += GD.GUIDE[i].coins or 0 end
+	check("the guide pays " .. paid .. " coins up to the first Rebirth: help, not the way there", paid < GD.rebirthCost(0) * 0.12)
+	local last = 0
+	for _, g in GD.GIFTS do assert(g.minutes > last) last = g.minutes end
+	check("gifts: six a day, the last at 45 minutes", #GD.GIFTS == 6 and last == 45 and GD.giftCoins(1, 0) == 200 and GD.giftCoins(1, 100) == 3600)
+	check("friends: +10% each, five at most", near(GD.friendMult(0), 1) and near(GD.friendMult(3), 1.3) and near(GD.friendMult(9), 1.5))
+	check("the glow grows at 100, 1,000 and so on", GD.auraLevel(99) == 0 and GD.auraLevel(100) == 1 and GD.auraLevel(5e6) == 5)
+end
+-- short numbers
+do
+	local GD = GameData
+	local cases = { { 0, "0" }, { 999999, "999,999" }, { 1e6, "1.00M" }, { 1234567, "1.23M" }, { 12345678, "12.3M" }, { 123456789, "123M" }, { 999999999, "999M" }, { 1e9, "1.00B" }, { 2.5e12, "2.50T" }, { 7e15, "7.00Qa" } }
+	for _, c in cases do assert(GD.short(c[1]) == c[2], "short(" .. c[1] .. ") gave " .. GD.short(c[1])) end
+	check("short numbers: " .. #cases .. " cases", true)
+end
+-- the map: every row in order, every way dry and connected
+do
+	local Map = require("../src/Shared/MapData")
+	local rows, bad = 0, 0
+	for line in (Map.map .. "\n"):gmatch("(.-)\n") do
+		rows += 1
+		local before = -1
+		for a, b in line:gmatch("(.)(.)[%d%.]") do
+			local x = (string.byte(a) - 48) * 64 + string.byte(b) - 48
+			if x <= before or x > Map.COLUMNS then bad += 1 end
+			before = x
+		end
+	end
+	check("the map has its " .. Map.ROWS .. " rows, each left to right", bad == 0 and rows == Map.ROWS + 1, rows .. " rows, " .. bad .. " out of order")
+	for _, way in { Map.toDeep, Map.toLost } do
+		assert(#way % 3 == 0)
+		for i = 4, #way, 3 do assert(way[i + 1] > 0.3 and math.sqrt((way[i] - way[i - 3]) ^ 2 + (way[i + 2] - way[i - 1]) ^ 2) < 40, "a gap or water at " .. way[i]) end
+	end
+	local function d(x, z) return math.sqrt((x - 407.36) ^ 2 + (z - 941.1) ^ 2) end
+	check("the lights end inside their rings", d(Map.toDeep[#Map.toDeep - 2], Map.toDeep[#Map.toDeep]) >= 700 and d(Map.toLost[#Map.toLost - 2], Map.toLost[#Map.toLost]) >= 1400)
 end
 print(if fails == 0 then "ALL PASSED, to the end" else fails .. " FAILED")

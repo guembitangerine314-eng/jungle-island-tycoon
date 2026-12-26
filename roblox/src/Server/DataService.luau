@@ -36,11 +36,18 @@ local function newProfile()
 		beds = {}, -- ["1".."12"] = { p, v }  (string keys: a list with gaps does not survive saving)
 		bedCount = GameData.BEDS_START,
 		luck = 0,
+		speed = 0, -- Speed levels; Rebirth keeps them
 		rebirth = 0,
 		gathers = 0,
 		found = {}, -- [plantId] = true
 		foundVariants = {}, -- [plantId] = { [variantId] = true }
 		bestOneIn = 0,
+		bestFind = false, -- { p, v } of the rarest find: the glow a player wears
+		auraOff = false,
+		musicOff = false,
+		guide = 1, -- the next step of GameData.GUIDE
+		visited = {}, -- [zone id] = true
+		dropped = false, -- { items, x, y, z, till }: the bag of a player who was knocked out, until they fetch it
 		seen = 0, -- os.time() of the last save, for offline income
 		playSeconds = 0,
 		receipts = {}, -- the last purchase ids already granted, so a repeated receipt never pays twice
@@ -51,6 +58,7 @@ local function newProfile()
 		rushLeft = 0, -- seconds left on the running one
 		vipDay = 0, -- the UTC day of the last free VIP Coin Rush
 		autoOff = false,
+		gildedOff = false,
 		offers = 0, -- times the Starter Pack card has been shown
 		pen = {}, -- ["1".."6"] = animal id
 		foundAnimals = {}, -- [animal id] = true
@@ -61,6 +69,10 @@ local function newProfile()
 		foundFish = {}, -- [fish id] = true
 		fishCaught = 0,
 		indexSeen = false,
+		giftDay = 0, -- the UTC day the two lines below belong to
+		giftSeconds = 0, -- seconds played that day
+		giftTaken = 0, -- how many of that day's gifts are taken
+		codes = {}, -- [code] = true: codes already used
 		dailyDay = 0, -- the last visit reward taken (1..7)
 		dailyLast = 0, -- the UTC day number it was taken on
 		likes = 0, -- Likes this camp has been given, ever

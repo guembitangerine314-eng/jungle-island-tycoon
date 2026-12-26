@@ -3,7 +3,6 @@
 -- Nothing here decides anything: every number comes from the server's State and Notify messages.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -30,7 +29,7 @@ end)
 local StateRemote, NotifyRemote, ActionRemote = Remotes:WaitForChild("State"), Remotes:WaitForChild("Notify"), Remotes:WaitForChild("Action")
 
 local player = Players.LocalPlayer
-local commas = GameData.commas
+local commas, short = GameData.commas, GameData.short
 
 local Ui = require(Shared:WaitForChild("UiKit"))
 local make = Ui.make
@@ -58,7 +57,6 @@ local BRASS = Ui.BRASS
 local BRASS_DARK = Ui.BRASS_DARK
 local STAMP = Ui.STAMP
 local TITLE_FONT = Ui.TITLE_FONT
-local BODY = Ui.BODY
 local BODY_HEAVY = Ui.BODY_HEAVY
 local rgb = Ui.rgb
 
@@ -99,7 +97,6 @@ local function portrait(parent: Instance, plantId: string, variant, size: UDim2,
 end
 
 local _, root = Ui.screen("Hud", 5)
-local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 ----------------------------------------------------------------------------------------------------
 -- coins
@@ -115,7 +112,8 @@ local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fr
 ----------------------------------------------------------------------------------------------------
 local buttons = {}
 local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 422), Position = UDim2.new(0, 16, 0.5, -196) }, root)
-for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
+local UPGRADES = { "BuyLuck", "BuySpeed", "Rebirth" }
+for i, action in UPGRADES do
 	local b = chunky(stack, UDim2.fromOffset(230, 70), UDim2.fromOffset(0, (i - 1) * 80), IDLE, IDLE_LIP)
 	local title = label({ Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(14, 9), Font = TITLE_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), Text = "" }, b.button)
 	local dot = coin(b.button, 16, UDim2.fromOffset(14, 39))
@@ -128,8 +126,11 @@ end
 local indexButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 248), LEATHER, LEATHER_DARK)
 label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Index", TextXAlignment = Enum.TextXAlignment.Center }, indexButton.button)
 local dailyButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(0, 308), LEATHER, LEATHER_DARK)
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Daily", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
--- a red dot on the button while today's reward is waiting
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = PAPER, Text = "Rewards", TextXAlignment = Enum.TextXAlignment.Center }, dailyButton.button)
+dailyButton.button.MouseButton1Click:Connect(function()
+	Ui.panel:Fire("rewards")
+end)
+-- a red dot on the button while a reward is waiting
 local dailyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -4, 0, -6), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = STAMP, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, dailyButton.holder)
 corner(dailyDot, 18)
 stroke(dailyDot, PAPER, 2)
@@ -359,99 +360,124 @@ local function showFind(info)
 end
 
 ----------------------------------------------------------------------------------------------------
--- the guide: one next thing to do, and a marker in the world showing where
+-- at home: plant the best of the bag in one press, sell what is left over
 ----------------------------------------------------------------------------------------------------
-local use = if touch then "tap the button on it" else "hold E"
-local STEPS = {
-	{ text = "Pick the plant growing beside your camp: walk up to it and " .. use .. ".", done = function(s) return s.gathers >= 1 end, target = "plant" },
-	{ text = "Carry it home. Stand at a soil bed on your camp deck and " .. use .. " to plant it.", done = function(s) return s.beds >= 1 or s.gathers >= 2 end, target = "camp" },
-	{ text = "A rare plant has come up near your camp. Go and pick it.", done = function(s) return s.gathers >= 2 end, target = "plant" },
-	{ text = "Fill four beds. Every planted bed pays coins every 5 seconds.", done = function(s) return s.beds >= 4 or s.rebirth >= 1 end, target = "camp" },
-	{ text = "Buy Luck once. Luck makes rare plants and variants turn up more often.", done = function(s) return s.luck >= 1 or s.rebirth >= 1 end },
-	{ text = "Beat an animal: walk out of the meadow, " .. (if touch then "tap" else "click") .. " to swing, then " .. use .. " to carry it to the pen behind your camp.", done = function(s) return s.pen >= 1 or s.rebirth >= 1 end },
-	{ text = "Open Supplies and drop a Field Crate. A better sword beats bigger animals; an axe fells trees for coins.", done = function(s) return next(s.weapons.sword) ~= nil or next(s.weapons.axe) ~= nil or s.rebirth >= 1 end },
-	{ text = "Fish: stand by any water with your rod out and " .. (if touch then "tap" else "click") .. " to cast. When the float goes under, " .. (if touch then "tap" else "click") .. " again.", done = function(s) return next(s.foundFish) ~= nil or s.rebirth >= 1 end },
-	{ text = "Open the Index to see every plant, animal and fish on the island.", done = function(s) return s.indexSeen end },
-	{ text = "Expand your camp to 9 beds.", done = function(s) return s.bedCount >= 9 end },
-	{ text = "Save up and Rebirth: coins and Luck start over, your camp earns x1.5 for good.", done = function(s) return s.rebirth >= 1 end },
-}
-local guide = paper({ Size = UDim2.fromOffset(560, 58), Position = UDim2.new(0.5, 0, 0, 102), AnchorPoint = Vector2.new(0.5, 0), Visible = false }, root)
-local guideBadge = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = LEATHER, BorderSizePixel = 0 }, guide)
-corner(guideBadge, 40)
-local guideCount = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 18, TextColor3 = PAPER, Text = "1/8", TextXAlignment = Enum.TextXAlignment.Center }, guideBadge)
-local guideText = label({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(60, 5), TextSize = 16, TextWrapped = true, Text = "" }, guide)
-local guideTrack = make("Frame", { Size = UDim2.new(1, -70, 0, 5), Position = UDim2.new(0, 60, 1, -11), BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0 }, guide)
-corner(guideTrack, 5)
-local guideFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = LEAF, BorderSizePixel = 0 }, guideTrack)
-corner(guideFill, 5)
-
-local marker = make("BillboardGui", { Name = "GuideMarker", Size = UDim2.fromOffset(150, 64), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false }, player.PlayerGui)
-local diamond = make("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0.5, 0, 1, -16), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, BackgroundColor3 = BRASS, BorderSizePixel = 0 }, marker)
-stroke(diamond, LEATHER_DARK, 3)
-local markerText = label({ Size = UDim2.new(1, 0, 0, 22), Font = TITLE_FONT, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, TextStrokeColor3 = LEATHER_DARK, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, marker)
-local guideTarget: string? = nil
-
-local function myPlot(): Model?
+local campBar = make("Frame", { Name = "CampBar", BackgroundTransparency = 1, Size = UDim2.fromOffset(424, 60), Position = UDim2.new(0.5, 0, 1, -158), AnchorPoint = Vector2.new(0.5, 1), Visible = false }, root)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, campBar)
+local campButtons = {}
+for i, def in { { action = "PlantBest", key = "F", face = LEAF, lip = LEAF_LIP, ink = Color3.new(1, 1, 1) }, { action = "SellRest", key = "R", face = BRASS, lip = BRASS_DARK, ink = INK } } do
+	local b = chunky(campBar, UDim2.fromOffset(206, 60), UDim2.new(), def.face, def.lip)
+	b.holder.LayoutOrder = i
+	b.button.Name = def.action
+	local cap = Ui.keyCap(b.button, def.key, 26, UDim2.new(1, -34, 0, 8))
+	campButtons[def.action] = {
+		holder = b.holder, cap = cap,
+		title = label({ Size = UDim2.new(1, -46, 0, 26), Position = UDim2.fromOffset(14, 5), Font = TITLE_FONT, TextSize = 21, TextColor3 = def.ink, Text = "" }, b.button),
+		sub = label({ Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(14, 30), FontFace = BODY_HEAVY, TextSize = 15, TextColor3 = def.ink, Text = "" }, b.button),
+	}
+	b.button.MouseButton1Click:Connect(function()
+		ActionRemote:FireServer(def.action)
+	end)
+end
+UserInputService.InputBegan:Connect(function(input, taken)
+	if taken or not campBar.Visible then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.F and campButtons.PlantBest.holder.Visible then
+		ActionRemote:FireServer("PlantBest")
+	elseif input.KeyCode == Enum.KeyCode.R and campButtons.SellRest.holder.Visible then
+		ActionRemote:FireServer("SellRest")
+	end
+end)
+local lastState = nil
+local function myDeck(): BasePart?
 	local world = workspace:FindFirstChild("World")
-	local plots = world and world:FindFirstChild("Plots")
-	for _, plot in if plots then plots:GetChildren() else {} do
+	for _, plot in world and world:FindFirstChild("Plots") and world.Plots:GetChildren() or {} do
 		if plot:GetAttribute("OwnerId") == player.UserId then
-			return plot
+			return plot:FindFirstChild("Deck") :: BasePart
 		end
 	end
 	return nil
 end
-local function myPlant(): Model?
-	local plants = workspace:FindFirstChild("Plants")
-	for _, plant in if plants then plants:GetChildren() else {} do
-		if plant:GetAttribute("OwnerId") == player.UserId and not plant:GetAttribute("Taken") then
-			return plant
-		end
+local function refreshCampBar()
+	local deck = myDeck()
+	local body = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local s = lastState
+	local home = s ~= nil and deck ~= nil and body ~= nil and ((body.Position - deck.Position) * Vector3.new(1, 0, 1)).Magnitude < 46
+	local plant, sell = home and s.plantCount > 0, home and s.sellCount > 0
+	campButtons.PlantBest.holder.Visible = plant
+	campButtons.SellRest.holder.Visible = sell
+	campBar.Visible = plant or sell
+	if plant then
+		campButtons.PlantBest.title.Text = "Plant best"
+		campButtons.PlantBest.sub.Text = "+" .. short(s.plantGain) .. " every " .. GameData.TICK_SECONDS .. " s"
 	end
-	return nil
+	if sell then
+		campButtons.SellRest.title.Text = "Sell " .. (if s.sellCount == 1 then "1 extra" else s.sellCount .. " extra")
+		campButtons.SellRest.sub.Text = short(s.sellCoins) .. " coins"
+	end
+	local keys = not Ui.isTouch()
+	campButtons.PlantBest.cap.Visible = keys
+	campButtons.SellRest.cap.Visible = keys
 end
 task.spawn(function()
 	while true do
-		local adornee: Instance? = nil
-		if guideTarget == "plant" then
-			local plant = myPlant()
-			adornee = plant and plant.PrimaryPart
-		elseif guideTarget == "camp" then
-			local plot = myPlot()
-			adornee = plot and plot:FindFirstChild("Deck")
-		end
-		marker.Adornee = adornee
-		marker.Enabled = adornee ~= nil
-		local character = player.Character
-		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-		if adornee and rootPart then
-			local studs = math.floor(((adornee :: BasePart).Position - rootPart.Position).Magnitude)
-			markerText.Text = (if guideTarget == "plant" then "Pick this" else "Your camp") .. "  " .. studs .. " studs"
-			marker.Enabled = studs > 9
-		end
-		task.wait(0.4)
+		refreshCampBar()
+		task.wait(0.25)
 	end
 end)
 
-local function updateGuide(state)
-	local at = #STEPS + 1
-	for i, step in STEPS do
-		if not step.done(state) then
-			at = i
-			break
+----------------------------------------------------------------------------------------------------
+-- a new player starts with an almost empty screen: each button appears when the guide gets to it
+----------------------------------------------------------------------------------------------------
+local REVEAL = {
+	{ button = buttons.BuyLuck, step = "luck" },
+	{ button = buttons.BuySpeed, step = "speed" },
+	{ button = buttons.Rebirth, step = "rebirth", early = function(s) return s.rebirth > 0 or (s.rebirthCost ~= nil and s.coins >= s.rebirthCost * 0.3) end },
+	{ button = indexButton, step = "luck" },
+	{ button = dailyButton, step = "beds" },
+	{ button = campsButton, step = "speed" },
+	{ button = homeButton, step = "deep" },
+	{ button = storeButton, step = "deep" },
+	{ button = suppliesButton, step = "crate" },
+}
+local stepAt = {}
+for i, step in GameData.GUIDE do
+	stepAt[step.id] = i
+end
+for _, r in REVEAL do
+	r.button.holder.Visible = false
+end
+local revealed = false -- after the first look everything that appears pops in
+local function reveal(s)
+	for _, r in REVEAL do
+		-- whoever goes their own way still gets every button after five minutes
+		local due = s.guide >= stepAt[r.step] or s.playSeconds >= 300 or (r.early ~= nil and r.early(s))
+		if due and not r.button.holder.Visible then
+			if revealed then
+				Ui.popIn(r.button.holder)
+				Ui.sound:Fire("pop")
+			else
+				r.button.holder.Visible = true
+			end
 		end
 	end
-	if at > #STEPS then
-		guide.Visible = false
-		guideTarget = nil
-		return
-	end
-	guide.Visible = true
-	guideCount.Text = at .. "/" .. #STEPS
-	guideText.Text = STEPS[at].text
-	guideTarget = STEPS[at].target
-	tween(guideFill, 0.3, { Size = UDim2.fromScale((at - 1) / #STEPS, 1) })
+	revealed = true
 end
+-- the button the guide is talking about glows
+local HINTS = { luck = buttons.BuyLuck, speed = buttons.BuySpeed, rebirth = buttons.Rebirth, crate = suppliesButton }
+local glow = stroke(buttons.BuyLuck.holder, BRASS, 0)
+glow.Parent = nil
+Ui.hint.Event:Connect(function(id: string)
+	local b = HINTS[id]
+	glow.Parent = if b then b.holder else nil
+end)
+task.spawn(function()
+	while true do
+		glow.Thickness = 2.5 + 2 * math.sin(os.clock() * 5)
+		task.wait(1 / 20)
+	end
+end)
 
 ----------------------------------------------------------------------------------------------------
 -- the Field Index
@@ -472,7 +498,6 @@ local detail = label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.new(0, 
 local bookBody = Ui.scroller(book, 80, 494, 11)
 Ui.fitPanel(book, 880, 640, bookBody, 80, 62)
 
-local lastState = nil
 -- three pages. `have`: which map in the server's state says what has been found
 local PAGES = {
 	{ name = "Plants", list = GameData.PLANTS, have = "found" },
@@ -503,7 +528,7 @@ local function describeCell(page, thing)
 	if page.name == "Plants" then
 		local odds = "1 in " .. commas(GameData.oneIn(thing.id, nil))
 		if not found then
-			detail.Text = "Not found yet.  " .. tierText .. " plant, " .. odds .. " each time a plant grows."
+			detail.Text = "Not found yet.  " .. tierText .. " plant, " .. odds .. " when a plant grows, at Luck x1."
 			return
 		end
 		local names = {}
@@ -515,7 +540,7 @@ local function describeCell(page, thing)
 		end
 		detail.Text = "<b>" .. thing.name .. "</b>  " .. tierText .. "  " .. odds .. "  earns " .. commas(thing.value) .. " coins every " .. GameData.TICK_SECONDS .. " s when planted.\nVariants found: " .. (if #names > 0 then table.concat(names, ", ") else "none yet") .. "."
 	elseif page.name == "Animals" then
-		local share = string.format("%.1f", GameData.ANIMAL_ODDS[thing.tier] * 100) .. "% of animals are " .. tier.name
+		local share = "Lives in: " .. GameData.homesOf(thing.tier)
 		if not found then
 			detail.Text = "Not beaten yet.  " .. tierText .. " animal. " .. share .. "."
 			return
@@ -633,91 +658,17 @@ shade.MouseButton1Click:Connect(function()
 	setIndex(false)
 end)
 
-----------------------------------------------------------------------------------------------------
--- daily rewards: seven days in a row, one card each
-----------------------------------------------------------------------------------------------------
-local dailyPanel = paper({ Name = "Daily", Size = UDim2.fromOffset(900, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 11 }, root)
-local dailyHead = make("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, dailyPanel)
-corner(dailyHead, 12)
-make("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BackgroundColor3 = LEATHER, BorderSizePixel = 0, ZIndex = 11 }, dailyHead)
-label({ Size = UDim2.fromOffset(400, 36), Position = UDim2.fromOffset(22, 8), Font = TITLE_FONT, TextSize = 30, TextColor3 = PAPER, Text = "Daily Rewards", ZIndex = 12 }, dailyHead)
-local dailySub = label({ Size = UDim2.new(1, -140, 0, 22), Position = UDim2.fromOffset(23, 44), TextSize = 16, TextColor3 = rgb(240, 220, 180), Text = "", ZIndex = 12 }, dailyHead)
-local dailyClose = chunky(dailyHead, UDim2.fromOffset(92, 44), UDim2.new(1, -108, 0, 14), STAMP, rgb(130, 36, 26))
-label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Close", TextXAlignment = Enum.TextXAlignment.Center }, dailyClose.button)
-Ui.fitPanel(dailyPanel, 900, 330)
-local dailyRow = make("Frame", { Size = UDim2.new(1, -32, 0, 220), Position = UDim2.fromOffset(16, 92), BackgroundTransparency = 1, ZIndex = 11 }, dailyPanel)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, dailyRow)
-local dailyCards = {}
-for i = 1, #GameData.DAILY do
-	local card = make("Frame", { Size = UDim2.fromOffset(117, 220), BackgroundColor3 = PAPER_DARK, BorderSizePixel = 0, LayoutOrder = i }, dailyRow)
-	corner(card, 10)
-	local edge = stroke(card, PAPER_EDGE, 2)
-	label({ Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 8), Font = TITLE_FONT, TextSize = 20, Text = "Day " .. i, TextXAlignment = Enum.TextXAlignment.Center }, card)
-	local icon = coin(card, 44, UDim2.new(0.5, 0, 0, 44), Vector2.new(0.5, 0))
-	local leaf = make("Frame", { Size = UDim2.fromOffset(40, 46), Position = UDim2.new(0.5, 0, 0, 42), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = LEAF, BorderSizePixel = 0, Rotation = 18, Visible = false }, card)
-	corner(leaf, 20)
-	stroke(leaf, LEAF_LIP, 3)
-	local reward = label({ Size = UDim2.new(1, -10, 0, 44), Position = UDim2.fromOffset(5, 98), FontFace = BODY_HEAVY, TextSize = 15, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, card)
-	local status = label({ Size = UDim2.new(1, -10, 0, 40), Position = UDim2.fromOffset(5, 168), TextSize = 13, TextColor3 = INK_SOFT, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Center }, card)
-	local claim = chunky(card, UDim2.new(1, -16, 0, 46), UDim2.fromOffset(8, 164), LEAF, LEAF_LIP)
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "Take", TextXAlignment = Enum.TextXAlignment.Center }, claim.button)
-	claim.button.MouseButton1Click:Connect(function()
-		ActionRemote:FireServer("ClaimDaily")
-	end)
-	dailyCards[i] = { card = card, edge = edge, icon = icon, leaf = leaf, reward = reward, status = status, claim = claim.holder }
-end
-local function refreshDaily(state)
-	local daily = state.daily
-	if not daily then
-		return
-	end
-	dailyDot.Visible = daily.canClaim
-	local hours, minutes = math.floor(daily.wait / 3600), math.floor(daily.wait % 3600 / 60)
-	dailySub.Text = if daily.canClaim then "Day " .. daily.day .. " is ready. Come back every day: miss one and the run starts again at day 1."
-		else "Day " .. daily.day .. " taken. Next reward in " .. hours .. " h " .. minutes .. " min."
-	for i, c in dailyCards do
-		local r = daily.rewards[i]
-		local taken = i < daily.day or (i == daily.day and not daily.canClaim)
-		local isToday = i == daily.day and daily.canClaim
-		c.icon.Visible = r.coins ~= nil
-		c.leaf.Visible = r.coins == nil
-		c.reward.Text = if r.coins then commas(r.coins) .. " coins" else r.text
-		c.claim.Visible = isToday
-		c.status.Text = if taken then "Taken" else ""
-		c.status.TextColor3 = if taken then STAMP else INK_SOFT
-		c.card.BackgroundColor3 = if isToday then PAPER elseif taken then PAPER_DARK else PAPER
-		c.card.BackgroundTransparency = if taken then 0.35 else 0
-		c.edge.Color = if isToday then LEAF_LIP else PAPER_EDGE
-		c.edge.Thickness = if isToday then 4 else 2
-	end
-end
-local function setDaily(open: boolean)
-	if open then
-		setIndex(false)
-		Ui.panel:Fire("daily")
-	end
-	shade.Visible = open
-	dailyPanel.Visible = open
-	if open and lastState then
-		refreshDaily(lastState)
-	end
-end
-dailyButton.button.MouseButton1Click:Connect(function()
-	setDaily(not dailyPanel.Visible)
+-- the glow of the rarest find, on or off
+local glowButton = chunky(book, UDim2.fromOffset(128, 40), UDim2.new(1, -148, 1, -54), LEATHER, LEATHER_DARK)
+glowButton.holder.ZIndex, glowButton.button.ZIndex = 12, 12
+local glowLabel = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 17, TextColor3 = PAPER, Text = "Glow: on", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 13 }, glowButton.button)
+glowButton.button.MouseButton1Click:Connect(function()
+	ActionRemote:FireServer("ToggleAura")
 end)
-dailyClose.button.MouseButton1Click:Connect(function()
-	setDaily(false)
-end)
-shade.MouseButton1Click:Connect(function()
-	dailyPanel.Visible = false
-end)
-indexButton.button.MouseButton1Click:Connect(function()
-	dailyPanel.Visible = false -- one panel at a time
-end)
+detail.Size = UDim2.new(1, -180, 0, 48)
 Ui.panel.Event:Connect(function(name: string)
-	if name == "supplies" or name == "camps" or name == "store" then
+	if name ~= "index" then
 		setIndex(false)
-		dailyPanel.Visible = false
 	end
 end)
 
@@ -726,6 +677,17 @@ end)
 ----------------------------------------------------------------------------------------------------
 ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
 	if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
+		return
+	end
+	local plot = prompt:FindFirstAncestorWhichIsA("Model")
+	while plot and plot:GetAttribute("OwnerId") == nil and plot.Parent and plot.Parent:IsA("Model") do
+		plot = plot.Parent
+	end
+	local theirs = plot and plot:GetAttribute("OwnerId")
+	if theirs and theirs ~= player.UserId and prompt.Name ~= "Like" then
+		return
+	end
+	if theirs == player.UserId and prompt.Name == "Like" then
 		return
 	end
 	local isTouch = inputType == Enum.ProximityPromptInputType.Touch
@@ -774,15 +736,20 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	elseif info.kind == "crateFeed" then
 		local w = GameData.WEAPONS[info.weapon][info.tier]
 		feedText(info.who .. ' pulled <font color="' .. hex(onPaper(GameData.WEAPON_TIERS[info.tier].color)) .. '">' .. w.name .. "</font> from a crate")
+	elseif info.kind == "feedText" then
+		feedText(info.text)
+	elseif info.kind == "planted" then
+		toast((if info.count == 1 then "Planted. " else "Planted " .. info.count .. ". ") .. "+" .. short(info.gain) .. " every " .. GameData.TICK_SECONDS .. " s.", "good", 2.4)
+	elseif info.kind == "sold" then
+		toast("Sold " .. info.count .. " for " .. short(info.coins) .. " coins.", "good", 2.4)
+	elseif info.kind == "partyRush" then
+		toast(info.who .. " started a Party Rush: every camp here earns x" .. GameData.RUSH_MULT .. " for " .. info.minutes .. " minutes.", "good", 6)
 	elseif info.kind == "serverLuck" then
 		toast(info.who .. " gave everyone here Luck x" .. GameData.SERVER_LUCK_MULT .. " for " .. info.minutes .. " minutes.", "good", 6)
 	elseif info.kind == "hurt" then
 		showHurt(info.dmg)
 	elseif info.kind == "died" then
-		toast((if info.by == "lava" then "The lava got you." elseif info.by then (GameData.withArticle(info.by):gsub("^a", "A")) .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else " You keep your coins and your bag."), "bad", 6)
-	elseif info.kind == "offline" then
-		local hours, minutes = math.floor(info.seconds / 3600), math.floor(info.seconds % 3600 / 60)
-		toast("While you were away (" .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min) your camp earned " .. commas(info.coins) .. " coins." .. (if info.capped then " That is the " .. info.hours .. " hour limit." else ""), "good", 7)
+		toast((if info.by == "lava" then "The lava got you." elseif info.by then (GameData.withArticle(info.by):gsub("^a", "A")) .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else "") .. (if info.bag > 0 then " Your bag is lying there too. Fetch it within " .. info.seconds // 60 .. " minutes." else " You keep your coins and your bag."), "bad", 7)
 	elseif info.kind == "rebirth" then
 		toast("Rebirth " .. info.rebirth .. ". Your camp now earns x" .. string.format("%.1f", 1 + GameData.REBIRTH_INCOME * info.rebirth) .. " for good.", "good", 6)
 	end
@@ -808,12 +775,13 @@ task.spawn(function()
 		end
 	end)
 end)
+local showButtons = nil -- set below
 local small = { suppliesButton, indexButton, dailyButton, campsButton, storeButton, homeButton }
 Ui.onLayout(function(m)
 	local c = m.compact
 	stack.Position = if c then UDim2.fromOffset(12, 74) else UDim2.new(0, 16, 0.5, -184)
 	stack.Size = if c then UDim2.new(1, -24, 0, 190) else UDim2.fromOffset(230, 422)
-	for i, action in { "BuyLuck", "ExpandBeds", "Rebirth" } do
+	for i, action in UPGRADES do
 		local b = buttons[action]
 		b.holder.Size = if c then UDim2.fromOffset(158, 52) else UDim2.fromOffset(230, 70)
 		b.holder.Position = if c then UDim2.new(1, -158, 0, (i - 1) * 58) else UDim2.fromOffset(0, (i - 1) * 80)
@@ -841,12 +809,6 @@ Ui.onLayout(function(m)
 	incomeLabel.Position = UDim2.fromOffset(if c then 53 else 69, if c then 32 else 48)
 	incomeLabel.TextSize = if c then 13 else 16
 
-	guide.Position = UDim2.new(0.5, 0, 0, if c then 72 else 102)
-	guide.Size = UDim2.fromOffset(if c then math.clamp(m.width - 2 * 218, 300, 520) else 560, 58)
-	guideText.TextSize = if c then 13 else 16
-	guideText.Size = UDim2.new(1, -70, 0, 44)
-	guideText.Position = UDim2.fromOffset(60, if c then 2 else 5)
-
 	bagPlate.Size = if c then UDim2.fromOffset(300, 44) else UDim2.fromOffset(420, 62)
 	bagPlate.Position = UDim2.new(0.5, 0, 1, if c then -math.round(66 / m.scale) else -84)
 	healthTrack.Position = UDim2.fromOffset(12, if c then 6 else 9)
@@ -855,23 +817,37 @@ Ui.onLayout(function(m)
 	bagLabel.Position = UDim2.fromOffset(0, if c then 22 else 33)
 	bagLabel.Size = UDim2.new(1, 0, 0, if c then 20 else 24)
 	bagLabel.TextSize = if c then 13 else 16
-	toastList.Position = UDim2.new(0.5, 0, 1, bagPlate.Position.Y.Offset - bagPlate.Size.Y.Offset - 12)
 	-- on phones finds are announced under the guide: the right side belongs to the upgrade buttons
 	feed.AnchorPoint = Vector2.new(if c then 0.5 else 1, 0)
 	feed.Position = if c then UDim2.new(0.5, 0, 0, 138) else UDim2.new(1, -16, 0, 134)
+	campBar.Position = UDim2.new(0.5, 0, 1, bagPlate.Position.Y.Offset - bagPlate.Size.Y.Offset - 10)
+	toastList.Position = UDim2.new(0.5, 0, 1, campBar.Position.Y.Offset - 70)
 	feedLayout.HorizontalAlignment = if c then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Right
 	saveLabel.Visible = not c
+	if showButtons then
+		showButtons() -- the prices sit beside their coins, which have just moved
+	end
 end)
 
 local function setButton(action: string, title: string, cost: number?, coins: number, doneText: string)
 	local b = buttons[action]
 	local canPay = cost ~= nil and coins >= cost
 	b.title.Text = title
-	b.sub.Text = if cost then commas(cost) else doneText
+	b.sub.Text = if cost then short(cost) else doneText
 	b.dot.Visible = cost ~= nil
 	b.sub.Position = UDim2.fromOffset(if cost then b.dot.Position.X.Offset + 22 else b.dot.Position.X.Offset, b.dot.Position.Y.Offset - 2)
 	b.button.BackgroundColor3 = if canPay then LEAF else IDLE
 	b.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP
+end
+
+function showButtons()
+	local state = lastState
+	if not state then
+		return
+	end
+	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "At the maximum")
+	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed)):gsub("%.0$", ""), state.speedCost, state.coins, "At the maximum")
+	setButton("Rebirth", "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
 end
 
 local shownCoins = 0
@@ -883,20 +859,23 @@ StateRemote.OnClientEvent:Connect(function(state)
 		tween(coinLabel, 0.25, { TextSize = coinSize })
 	end
 	shownCoins = state.coins
-	coinLabel.Text = commas(state.coins)
-	local event = GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
-	incomeLabel.Text = "+" .. commas(state.income) .. " every " .. GameData.TICK_SECONDS .. " s" .. (if event and event.income then "  (x" .. event.income .. ")" else "")
-	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "At the maximum")
-	setButton("ExpandBeds", "Beds " .. state.bedCount .. " of " .. GameData.BEDS_MAX, state.bedCost, state.coins, "All beds open")
-	setButton("Rebirth", "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
+	coinLabel.Text = if state.coins < 1e9 then commas(state.coins) else short(state.coins)
+	incomeLabel.Text = "+" .. short(state.income) .. " every " .. GameData.TICK_SECONDS .. " s" .. (if state.boost > 1 then "  (x" .. string.format("%.1f", state.boost):gsub("%.0$", "") .. ")" else "")
+	showButtons()
 	bagLabel.Text = "Bag <b>" .. state.bag .. "</b> of " .. state.bagMax .. "     Beds <b>" .. state.beds .. "</b> of " .. state.bedCount .. "     Pen <b>" .. state.pen .. "</b> of " .. state.penSlots
 	homeReadyAt = os.clock() + state.homeWait
 	saveLabel.Text = if state.saving then "" else "Test session: progress is not saved"
-	updateGuide(state)
+	reveal(state)
+	refreshCampBar()
+	glowLabel.Text = if state.auraOff then "Glow: off" else "Glow: on"
 	if book.Visible then
 		refreshIndex(state)
 	end
-	refreshDaily(state)
+	local waiting = state.daily.canClaim
+	for _, gift in state.gifts do
+		waiting = waiting or (not gift.taken and gift.wait <= 0)
+	end
+	dailyDot.Visible = waiting
 end)
 
 -- the wait on Return to Camp, counted down here between server messages

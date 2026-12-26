@@ -11,7 +11,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local StateRemote, NotifyRemote, ActionRemote = Remotes:WaitForChild("State"), Remotes:WaitForChild("Notify"), Remotes:WaitForChild("Action")
 
 local make, label, paper, chunky, coin, corner, stroke, tween = Ui.make, Ui.label, Ui.paper, Ui.chunky, Ui.coin, Ui.corner, Ui.stroke, Ui.tween
-local commas, onPaper, hex, rgb = GameData.commas, Ui.onPaper, Ui.hex, Ui.rgb
+local commas, onPaper, rgb = GameData.commas, Ui.onPaper, Ui.rgb
 local CENTRE = Enum.TextXAlignment.Center
 local TIERS = GameData.WEAPON_TIERS
 

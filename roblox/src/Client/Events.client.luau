@@ -23,7 +23,7 @@ local title = label({ Font = Ui.TITLE_FONT, Text = "" }, plate)
 local clock = label({ Font = Ui.TITLE_FONT, Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plate)
 local about = label({ TextSize = 15, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, plate)
 local layout = nil
--- what else is running: bought Server Luck, a Coin Rush
+-- what else is running: bought Server Luck, a Party Rush, a Coin Rush
 local chips = {}
 local function chip(name: string, color: Color3)
 	local c = paper({ Visible = false }, root)
@@ -36,12 +36,16 @@ local function chip(name: string, color: Color3)
 	return this
 end
 local luckChip = chip("Server Luck x" .. GameData.SERVER_LUCK_MULT, Ui.LEAF)
+local partyChip = chip("Party Rush x" .. GameData.RUSH_MULT, rgb(214, 120, 70))
 local rushChip = chip("Coin Rush x" .. GameData.RUSH_MULT, Ui.BRASS)
+local fresh = true -- a brand-new player: no clock and no announcements until they know what planting is
 ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("State").OnClientEvent:Connect(function(state)
 	rushChip.ends = workspace:GetServerTimeNow() + state.rushLeft
+	fresh = state.guide < 5 and state.playSeconds < 300 and state.rebirth == 0
 end)
 local function drawChips(now: number)
 	luckChip.ends = ReplicatedStorage:GetAttribute("ServerLuckEnds") or 0
+	partyChip.ends = ReplicatedStorage:GetAttribute("PartyEnds") or 0
 	local n = 0
 	for _, c in chips do
 		local left = math.ceil(c.ends - now)
@@ -82,7 +86,7 @@ local function tick()
 	drawChips(now)
 	local shown = event or GameData.eventById[ReplicatedStorage:GetAttribute("NextEvent") or ""]
 	local at = ReplicatedStorage:GetAttribute(if event then "EventEnds" else "NextEventAt")
-	if not shown or not at then
+	if fresh or not shown or not at then
 		plate.Visible = false
 		return
 	end
@@ -243,6 +247,9 @@ local function changed(first: boolean)
 	rain.Enabled = event ~= nil and event.id == "monsoon"
 	embers.Enabled = event ~= nil and event.id == "ember_night"
 	setSky(event and event.id, if first then 1 else 5)
+	if fresh then
+		return
+	end
 	if event then
 		announce(event.name, event.text .. " Extra plants stand on the camp meadow.", event.color, 7)
 	elseif before then

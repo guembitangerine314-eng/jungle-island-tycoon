@@ -1,6 +1,5 @@
 -- Fishing. Real fish live in the water; a float only draws the ones near it, and only the fish that takes it is caught.
 -- Fish are unseen parts in workspace.Animals, like the land animals; players' devices draw them (State "swim" or "lured").
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 local Odds = require(ReplicatedStorage.Shared:WaitForChild("Odds"))

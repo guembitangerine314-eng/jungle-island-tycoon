@@ -83,10 +83,59 @@ local PICTURES = {
 		end
 	end,
 }
+function PICTURES.travel(tile)
+	-- a tent, and an arrow on its way back to it
+	local tent = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(54, 56), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, BackgroundColor3 = Ui.LEATHER, BorderSizePixel = 0 }, tile)
+	corner(tent, 4)
+	local ground = make("Frame", { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -28), BackgroundColor3 = rgb(140, 172, 108), BorderSizePixel = 0 }, tile)
+	corner(ground, 10)
+	make("Frame", { Size = UDim2.fromOffset(12, 20), Position = UDim2.fromOffset(48, 36), BackgroundColor3 = Ui.LEATHER_DARK, BorderSizePixel = 0 }, tile)
+	for i = 0, 2 do
+		make("Frame", { Size = UDim2.fromOffset(6, 5), Position = UDim2.fromOffset(6 + i * 9, 20), BackgroundColor3 = Ui.BRASS_DARK, BorderSizePixel = 0 }, tile)
+	end
+	for _, turn in { 40, -40 } do
+		local head = make("Frame", { Size = UDim2.fromOffset(14, 5), Position = UDim2.fromOffset(38, 22 - (if turn > 0 then 4 else -4)), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = turn, BackgroundColor3 = Ui.BRASS_DARK, BorderSizePixel = 0 }, tile)
+		corner(head, 2)
+	end
+end
+function PICTURES.gilded(tile)
+	local m = Instance.new("Model")
+	local function block(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material)
+		make("Part", { Size = Vector3.new(sx, sy, sz), CFrame = CFrame.new(x, y, z), Color = color, Material = material, Anchored = true }, m)
+	end
+	local gold, marble = rgb(236, 178, 52), rgb(238, 232, 218)
+	block(0, 0, 0, 8, 0.7, 6, marble, Enum.Material.Marble)
+	for _, x in { -3.7, 3.7 } do
+		for _, z in { -2.7, 2.7 } do
+			block(x, 1.4, z, 0.6, 2.4, 0.6, gold, Enum.Material.SmoothPlastic)
+			block(x, 2.9, z, 0.9, 0.9, 0.9, rgb(255, 226, 150), Enum.Material.Neon)
+		end
+	end
+	block(0, 2, -2.7, 7, 0.4, 0.4, gold, Enum.Material.SmoothPlastic)
+	block(-3.7, 2, 0, 0.4, 0.4, 5, gold, Enum.Material.SmoothPlastic)
+	block(3.7, 2, 0, 0.4, 0.4, 5, gold, Enum.Material.SmoothPlastic)
+	modelView(tile, m, 1.1, 0.5)
+end
+function PICTURES.rush(tile)
+	coin(tile, 40, UDim2.fromOffset(8, 8))
+	coin(tile, 40, UDim2.fromOffset(34, 14))
+	coin(tile, 40, UDim2.fromOffset(18, 34))
+	label({ Size = UDim2.fromOffset(44, 30), Position = UDim2.fromOffset(38, 50), Font = Ui.TITLE_FONT, TextSize = 26, TextColor3 = Ui.STAMP, TextStrokeColor3 = Ui.PAPER, TextStrokeTransparency = 0, Text = "x2", TextXAlignment = CENTRE, ZIndex = 4 }, tile)
+end
+function PICTURES.party(tile)
+	-- three heads under one coin
+	for i, c in { rgb(90, 150, 200), rgb(214, 120, 70), rgb(110, 160, 80) } do
+		round(tile, 20, 18 + (i - 1) * 24, 52, c)
+		local body = make("Frame", { Size = UDim2.fromOffset(22, 20), Position = UDim2.fromOffset(18 + (i - 1) * 24, 64), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = c, BorderSizePixel = 0 }, tile)
+		corner(body, 8)
+	end
+	coin(tile, 30, UDim2.fromOffset(27, 7))
+end
 local function picture(parent: Instance, key: string, position: UDim2)
 	local tile = make("Frame", { Size = UDim2.fromOffset(84, 84), Position = position, BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, parent)
 	corner(tile, 10)
 	stroke(tile, Ui.PAPER_EDGE, 2)
+	tile.ClipsDescendants = true
 	PICTURES[key](tile)
 	return tile
 end
@@ -98,8 +147,16 @@ local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Store")
 headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins are never sold."
-local ROWS = math.ceil(#GameData.STORE / 2)
-local LIST_HEIGHT = 76 + ROWS * 138 + 4
+-- what is bought once and kept, then what runs for a while or can be bought again
+local SECTIONS = { { title = "Yours for good", items = {} }, { title = "Boosts and more", items = {} } }
+for _, item in GameData.STORE do
+	table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
+end
+local LIST_HEIGHT = 80
+for _, section in SECTIONS do
+	section.y = LIST_HEIGHT
+	LIST_HEIGHT += 36 + math.ceil(#section.items / 2) * 138 + 8
+end
 local body = Ui.scroller(panel, 74, LIST_HEIGHT)
 Ui.fitPanel(panel, 900, 74 + LIST_HEIGHT + 6, body, 74, 4)
 local list = make("Frame", { Name = "List", Size = UDim2.new(1, 0, 0, LIST_HEIGHT), BackgroundTransparency = 1 }, body)
@@ -118,9 +175,9 @@ end)
 
 local cards = {}
 local openOdds -- defined below
-for i, item in GameData.STORE do
-	local column, row = (i - 1) % 2, (i - 1) // 2
-	local card = make("Frame", { Name = item.key, Size = UDim2.fromOffset(426, 130), Position = UDim2.fromOffset(18 + column * 435, 76 + row * 138), BackgroundColor3 = CARD, BorderSizePixel = 0 }, list)
+local SWITCH = { auto = { action = "ToggleAuto", off = "autoOff" }, gilded = { action = "ToggleGilded", off = "gildedOff" } } -- passes that can be turned off
+local function buildCard(item, x: number, y: number)
+	local card = make("Frame", { Name = item.key, Size = UDim2.fromOffset(426, 130), Position = UDim2.fromOffset(x, y), BackgroundColor3 = CARD, BorderSizePixel = 0 }, list)
 	corner(card, 10)
 	stroke(card, Ui.PAPER_EDGE, 2)
 	picture(card, item.key, UDim2.fromOffset(12, 23))
@@ -134,8 +191,8 @@ for i, item in GameData.STORE do
 		if not state then
 			return
 		end
-		if item.key == "auto" and state.passes.auto then
-			ActionRemote:FireServer("ToggleAuto")
+		if SWITCH[item.key] and state.passes[item.key] then
+			ActionRemote:FireServer(SWITCH[item.key].action)
 		elseif item.random then
 			openOdds(item)
 		else
@@ -143,6 +200,12 @@ for i, item in GameData.STORE do
 		end
 	end)
 	cards[item.key] = { card = card, note = note, buy = buy, word = word }
+end
+for _, section in SECTIONS do
+	label({ Size = UDim2.fromOffset(400, 30), Position = UDim2.fromOffset(20, section.y), Font = Ui.TITLE_FONT, TextSize = 22, Text = section.title }, list)
+	for i, item in section.items do
+		buildCard(item, 18 + (i - 1) % 2 * 435, section.y + 34 + (i - 1) // 2 * 138)
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -205,6 +268,10 @@ end
 local function serverLuckLeft(): number
 	return math.max(0, (ReplicatedStorage:GetAttribute("ServerLuckEnds") or 0) - workspace:GetServerTimeNow())
 end
+local RING_LUCK = ""
+for i, zone in GameData.ZONES do
+	RING_LUCK ..= (if i > 1 then ", " else "") .. zone.name .. " x" .. zone.luck
+end
 local function fillOdds()
 	local event = GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
 	local running = serverLuckLeft() > 0
@@ -222,9 +289,10 @@ local function fillOdds()
 	fill(variantRows, v0, v1)
 	fill(tierRows, t0, t1)
 	fine.Text = (if running then "Server Luck is running already: another one adds 15 minutes, not more luck. " else "")
-		.. string.format("Worked out for your own Luck this moment: x%.2f now, x%.2f with it.", now, with)
+		.. string.format("Worked out for you, where you stand now (%s): Luck x%.2f, and x%.2f with it.", GameData.ZONES[state.zone].name, now, with)
+		.. " Rings multiply Luck: " .. RING_LUCK .. "."
 		.. (if event then " " .. event.name .. " is counted in." else "")
-		.. " Rainfed, Emberlit and Stardust only appear during their own events. Plant odds stop improving at Luck x" .. Odds.TIER_LUCK_CAP .. ". Figures are rounded, so a column may not add up to exactly 100%."
+		.. " Rainfed, Emberlit and Stardust only appear during their own events. A plant's tier is rolled when it grows back, its variant when you pick it. Figures are rounded, so a column may not add up to exactly 100%."
 end
 
 local shownItem = nil
@@ -283,9 +351,11 @@ function refresh()
 		local text, note = price or "Soon", ""
 		if owned then
 			text = "Owned"
-			if item.key == "auto" then
-				text, live = if state.autoOff then "Turn on" else "Turn off", true
-				note = if state.autoOff then "Yours. It is off." else "Yours. It is on."
+			local switch = SWITCH[item.key]
+			if switch then
+				local off = state[switch.off]
+				text, live = if off then "Turn on" else "Turn off", true
+				note = if off then "Yours. It is off." else "Yours. It is on."
 			end
 		elseif full then
 			text = "All bought"
@@ -385,6 +455,74 @@ local function offer()
 	end)
 	task.delay(25, leave)
 end
+
+----------------------------------------------------------------------------------------------------
+-- back after a while: what the camp earned meanwhile. The coins are in the purse already; the card only tells.
+----------------------------------------------------------------------------------------------------
+local function welcome(info)
+	while not state do
+		task.wait(0.2)
+	end
+	local night = GameData.storeByKey.offline
+	-- what Night Shift would have made of the same absence, worked out from the same income
+	local perHour = info.coins / math.max(info.seconds, 1) / GameData.OFFLINE_RATE * GameData.OFFLINE_RATE_PASS
+	local would = math.floor(perHour * math.min(info.gone or info.seconds, GameData.OFFLINE_CAP_PASS))
+	local tip = not state.passes.offline and state.playSeconds >= GameData.OFFER_AFTER_SECONDS and priceText(night) ~= nil and would > info.coins * 1.2
+	local card = paper({ Name = "Welcome", Size = UDim2.fromOffset(440, if tip then 292 else 214), Position = UDim2.fromScale(0.5, 0.46), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 4 }, root)
+	local grow = make("UIScale", { Scale = 0.6 }, card)
+	tween(grow, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	label({ Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 14), Font = Ui.TITLE_FONT, TextSize = 30, Text = "Welcome back", TextXAlignment = CENTRE }, card)
+	local hours, minutes = info.seconds // 3600, info.seconds % 3600 // 60
+	label({ Size = UDim2.new(1, -30, 0, 20), Position = UDim2.fromOffset(15, 52), TextSize = 16, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE,
+		Text = "Your camp worked for " .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min" .. (if info.capped then ", its limit" else "") .. " and earned" }, card)
+	local sum = make("Frame", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 80), BackgroundTransparency = 1 }, card)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, sum)
+	coin(sum, 34, UDim2.new()).LayoutOrder = 1
+	local number = label({ AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 44), Font = Ui.TITLE_FONT, TextSize = 40, Text = "0", LayoutOrder = 2 }, sum)
+	task.spawn(function()
+		local began = os.clock()
+		while number.Parent do
+			local k = math.min(1, (os.clock() - began) / 0.9)
+			number.Text = GameData.short(math.floor(info.coins * (1 - (1 - k) ^ 3)))
+			if k >= 1 then
+				break
+			end
+			task.wait()
+		end
+	end)
+	local ok = chunky(card, UDim2.fromOffset(220, 56), UDim2.new(0.5, -110, 0, 140), Ui.LEAF, Ui.LEAF_LIP)
+	ok.button.Name = "Ok"
+	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 23, TextColor3 = WHITE, Text = "Nice", TextXAlignment = CENTRE }, ok.button)
+	local gone = false
+	local function leave()
+		if not gone then
+			gone = true
+			tween(grow, 0.18, { Scale = 0.6 })
+			task.wait(0.16)
+			card:Destroy()
+		end
+	end
+	ok.button.MouseButton1Click:Connect(leave)
+	if tip then
+		local strip = make("Frame", { Size = UDim2.new(1, -28, 0, 66), Position = UDim2.new(0, 14, 1, -80), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, card)
+		corner(strip, 10)
+		label({ Size = UDim2.new(1, -160, 1, 0), Position = UDim2.fromOffset(14, 0), TextSize = 15, TextWrapped = true, Text = "With <b>Night Shift</b> it would have been <b>" .. GameData.short(would) .. "</b>." }, strip)
+		local buy = chunky(strip, UDim2.fromOffset(126, 46), UDim2.new(1, -136, 0, 10), Ui.LEATHER, Ui.LEATHER_DARK)
+		buy.button.Name = "NightShift"
+		label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = Ui.PAPER, Text = priceText(night) or "", TextXAlignment = CENTRE }, buy.button)
+		buy.button.MouseButton1Click:Connect(function()
+			ActionRemote:FireServer("Buy", "offline")
+			leave()
+		end)
+	end
+	lastPanel = os.clock() -- the Starter Pack card waits its turn
+	task.delay(40, leave)
+end
+Remotes:WaitForChild("Notify").OnClientEvent:Connect(function(info)
+	if info.kind == "offline" then
+		welcome(info)
+	end
+end)
 
 StateRemote.OnClientEvent:Connect(function(s)
 	state = s
