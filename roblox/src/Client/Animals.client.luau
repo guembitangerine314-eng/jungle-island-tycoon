@@ -75,10 +75,8 @@ local bodies = {} -- [server part] = body
 local function flash(body)
 	for _, entry in body.rig.parts do
 		local p = entry.part
-		local original = entry.color or p.Color
-		entry.color = original
-		p.Color = Color3.fromRGB(255, 250, 240)
-		TweenService:Create(p, TweenInfo.new(0.22), { Color = original }):Play()
+		p.Color = Color3.fromRGB(255, 96, 84) -- the paint of the body, reddened for a moment
+		TweenService:Create(p, TweenInfo.new(0.28), { Color = Color3.new(1, 1, 1) }):Play()
 	end
 end
 
@@ -183,7 +181,8 @@ local function movesOf(body, state: string, t: number, speed: number)
 		elseif j.kind == "paddle" then
 			moves[name] = CFrame.Angles(0, 0, math.sin(t * 2.6 + body.seed) * 0.32 * j.amp)
 		elseif j.kind == "seg" then
-			moves[name] = CFrame.new(math.sin(t * (1.5 + speed * 0.5) - j.phase) * j.amp, 0, 0)
+			local wave = t * (1.5 + speed * 0.5) - j.phase
+			moves[name] = CFrame.new(math.sin(wave) * j.amp, 0, 0) * CFrame.Angles(0, -math.atan(math.cos(wave) * j.amp * j.turn), 0)
 		end
 	end
 	return moves
