@@ -67,8 +67,8 @@ local function describe(plantId: string, variantIndex: number?)
 	return plant, tier, variant
 end
 
--- a small 3D picture of a plant
-local function portrait(parent: Instance, plantId: string, variant, size: UDim2, position: UDim2)
+-- a small 3D picture of a plant, an animal or a fish. `still`: it will not turn, so an animal can fill the frame
+local function portrait(parent: Instance, plantId: string, variant, size: UDim2, position: UDim2, still: boolean?)
 	local view = make("ViewportFrame", { Size = size, Position = position, BackgroundTransparency = 1, Ambient = rgb(170, 170, 170), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -2, -1) }, parent)
 	local model: Model
 	local turn = 0
@@ -83,7 +83,7 @@ local function portrait(parent: Instance, plantId: string, variant, size: UDim2,
 		turn = -1.5
 	end
 	model.Parent = view
-	if turn ~= 0 then
+	if still and turn ~= 0 then
 		Ui.fitModel(view, model, Vector3.new(math.cos(0.9 + turn), 0.42, math.sin(0.9 + turn)), 30, size.X.Offset / size.Y.Offset)
 		return view, function() end
 	end
@@ -591,7 +591,7 @@ local function buildPage(page)
 		corner(cell, 8)
 		local edge = stroke(cell, PAPER_EDGE, 2)
 		local plants = page.name == "Plants"
-		local view = portrait(cell, thing.id, nil, if plants then UDim2.fromOffset(74, 74) else UDim2.fromOffset(112, 82), if plants then UDim2.new(0.5, -37, 0, 2) else UDim2.new(0.5, -56, 0, 2))
+		local view = portrait(cell, thing.id, nil, if plants then UDim2.fromOffset(74, 74) else UDim2.fromOffset(112, 82), if plants then UDim2.new(0.5, -37, 0, 2) else UDim2.new(0.5, -56, 0, 2), true)
 		view.ZIndex = 13
 		local name = label({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(3, if plants then 76 else 88), TextSize = 13, Text = "", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 }, cell)
 		local dots = {}
