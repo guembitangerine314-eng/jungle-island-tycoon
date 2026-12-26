@@ -46,5 +46,6 @@ loadstring(game:GetService("HttpService"):GetAsync(root .. "src/Tools/Install.lu
 1. Publish the place (private), set server size 8, avatar type R15, and allow Studio access to API services.
 2. Run `Tools/UploadArt`.
 3. Create the passes and products from `GameData.STORE` and put their ids there; set `GROUP_ID` if the game moves to a group.
+   Make the five badges in `GameData.BADGES` the same way (five a day are free) and put their ids there.
 4. Test saving, one real purchase of each kind, the all-server boards and invites with two accounts.
 5. Maturity questionnaire, icon, three thumbnails, private servers.
