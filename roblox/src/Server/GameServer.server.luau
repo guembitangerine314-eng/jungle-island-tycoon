@@ -674,7 +674,8 @@ local function regrow(zone: number, luck: number)
 end
 
 -- A plant goes into the bag: the Index, the best-find record, the find moment and the server feed.
--- `counts`: it was picked in the jungle (rewards handed out by the game do not count as picking).
+-- `counts`: it was picked in the jungle. What the game hands out goes in the bag and the Index, but it is no find:
+-- it sets no record, lights no glow and is not told to the server.
 local function collect(player: Player, data, plant, variantIndex: number?, counts: boolean)
 	table.insert(data.bag, { p = plant.id, v = variantIndex })
 	if counts then
@@ -690,7 +691,9 @@ local function collect(player: Player, data, plant, variantIndex: number?, count
 		data.foundVariants[plant.id][variantId] = true
 	end
 	local oneIn = GameData.oneIn(plant.id, variantIndex)
-	noteBest(player, data, plant.id, variantIndex, oneIn)
+	if counts then
+		noteBest(player, data, plant.id, variantIndex, oneIn)
+	end
 	if newSpecies then
 		local count = GameData.foundCount(data.found)
 		if GameData.titleFor(count) ~= GameData.titleFor(count - 1) then
@@ -716,7 +719,7 @@ local function collect(player: Player, data, plant, variantIndex: number?, count
 
 	local find = { kind = "find", plant = plant.id, variant = variantIndex, oneIn = oneIn, newSpecies = newSpecies, newVariant = newVariant }
 	NotifyRemote:FireClient(player, find)
-	if oneIn >= 100 then
+	if counts and oneIn >= 100 then
 		-- the whole server hears about a big find
 		for _, other in Players:GetPlayers() do
 			if other ~= player then

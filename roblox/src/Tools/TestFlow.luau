@@ -32,16 +32,20 @@ end
 local function near(a: number, b: number, slack: number)
 	return math.abs(a - b) <= slack
 end
-local none = { passes = {}, rushLeft = 0, rebirth = 0, luck = 0, speed = 0, bag = {}, beds = {}, bedCount = 8, pen = {}, found = {}, gathers = 30, guide = 99, dropped = false, coins = 0, codes = {}, giftDay = 0, giftTaken = 0, giftSeconds = 0, dailyDay = 0, dailyLast = 0, rushes = 0, visited = { meadow = true }, receipts = {}, penBought = 0 }
+local none = { passes = {}, rushLeft = 0, rebirth = 0, luck = 0, speed = 0, bag = {}, beds = {}, bedCount = 8, pen = {}, found = {}, gathers = 30, guide = 99, dropped = false, coins = 0, codes = {}, giftDay = 0, giftTaken = 0, giftSeconds = 0, dailyDay = 0, dailyLast = 0, rushes = 0, visited = { meadow = true }, receipts = {}, penBought = 0, bestOneIn = 0, bestFind = false }
 set(none)
 home()
 task.wait(1)
 
 -- planting and selling
-debug:Invoke(player, { bag = { { p = "coconut" }, { p = "durian", v = "gilded" }, { p = "cacao" }, { p = "coconut" } }, set = { bedCount = 2 } })
+local six = {}
+for i = 3, 8 do
+	six[tostring(i)] = { p = "sacred_lotus" }
+end
+debug:Invoke(player, { bag = { { p = "coconut" }, { p = "durian", v = "gilded" }, { p = "cacao" }, { p = "coconut" } }, set = { beds = six } })
 act("PlantBest")
 local beds = peek("beds")
-check("Plant best fills the two beds with the two best", GameData.countOf(beds) == 2 and (beds["1"].p == "durian" or beds["2"].p == "durian") and (beds["1"].p == "cacao" or beds["2"].p == "cacao") and #peek("bag") == 2)
+check("Plant best fills the two free beds with the two best", GameData.countOf(beds) == 8 and (beds["1"].p == "durian" or beds["2"].p == "durian") and (beds["1"].p == "cacao" or beds["2"].p == "cacao") and #peek("bag") == 2)
 local before = peek("coins")
 act("SellRest")
 check("Sell pays 36 ticks of each plant", near(peek("coins") - before, 2 * 4 * GameData.SELL_TICKS, 200) and #peek("bag") == 0, peek("coins") - before)
@@ -79,7 +83,7 @@ for _ = 1, 8 do
 end
 check("six gifts and no more", peek("giftTaken") == 6 and peek("rushes") == 3 and #peek("bag") == 1, "rushes " .. peek("rushes") .. ", plants " .. #peek("bag"))
 bag = peek("bag")
-check("the 30 minute gift is a Gilded Epic plant", GameData.plantById[bag[1].p].tier == 3 and bag[1].v == GameData.variantIndex.gilded)
+check("the 30 minute gift is a Gilded Epic plant, and no record", GameData.plantById[bag[1].p].tier == 3 and bag[1].v == GameData.variantIndex.gilded and peek("bestOneIn") == 0, peek("bestOneIn"))
 
 -- codes
 set({ rushes = 0, codes = {} })
