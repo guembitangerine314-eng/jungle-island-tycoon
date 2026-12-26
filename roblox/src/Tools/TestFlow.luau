@@ -33,6 +33,7 @@ local function near(a: number, b: number, slack: number)
 	return math.abs(a - b) <= slack
 end
 local none = { passes = {}, rushLeft = 0, rebirth = 0, luck = 0, speed = 0, bag = {}, beds = {}, bedCount = 8, pen = {}, found = {}, gathers = 30, guide = 99, dropped = false, coins = 0, codes = {}, giftDay = 0, giftTaken = 0, giftSeconds = 0, dailyDay = 0, dailyLast = 0, rushes = 0, visited = { meadow = true }, receipts = {}, penBought = 0, bestOneIn = 0, bestFind = false }
+debug:Invoke(player, { event = "off", seconds = 600 }) -- a real Golden Hour would double the income below
 set(none)
 home()
 task.wait(1)
