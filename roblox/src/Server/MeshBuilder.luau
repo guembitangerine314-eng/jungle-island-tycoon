@@ -1,3 +1,5 @@
+--!native
+--!optimize 2
 -- The art of the game comes out of roblox/art as one pack. Uploaded, it is simply a folder of MeshParts in ReplicatedStorage.Meshes.
 -- Until then the server makes that folder itself when it starts, from the pack in ServerStorage.MeshPack.
 local AssetService = game:GetService("AssetService")
@@ -63,21 +65,37 @@ end
 -- the shapes as parts that live as long as this server
 function Builder.temporary(text: string, parent: Instance)
 	local head, raw = Builder.read(text)
-	parent:SetAttribute("Count", #head.list)
-	for i, entry in head.list do
-		local mesh = Builder.mesh(raw, entry.o)
-		local result, content = AssetService:CreateDataModelContentAsync(Content.fromObject(mesh))
-		if result == Enum.CreateContentResult.Success then
-			Builder.part(content, entry).Parent = parent
-			mesh:Destroy()
-		else
-			warn("shape " .. entry.n .. " not made: " .. tostring(result))
+	local list = head.list
+	parent:SetAttribute("Count", #list)
+	-- most of the time goes into waiting for the engine, so many are on their way at once
+	local taken, busy, slice = 0, 0, os.clock()
+	local function work()
+		while taken < #list do
+			taken += 1
+			local entry = list[taken]
+			local mesh = Builder.mesh(raw, entry.o)
+			local result, content = AssetService:CreateDataModelContentAsync(Content.fromObject(mesh))
+			if result == Enum.CreateContentResult.Success then
+				Builder.part(content, entry).Parent = parent
+				mesh:Destroy()
+			else
+				warn("shape " .. entry.n .. " not made: " .. tostring(result))
+			end
+			if os.clock() - slice > 0.05 then
+				task.wait()
+				slice = os.clock()
+			end
 		end
-		if i % 12 == 0 then
-			task.wait()
-		end
+		busy -= 1
 	end
-	return #head.list
+	for _ = 1, 32 do
+		busy += 1
+		task.spawn(work)
+	end
+	while busy > 0 do
+		task.wait()
+	end
+	return #list
 end
 
 -- called once when the server starts
