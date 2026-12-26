@@ -81,7 +81,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- a camp
 ----------------------------------------------------------------------------------------------------
-local GOLD, MARBLE, MARBLE_DARK = rgb(246, 190, 56), rgb(236, 230, 218), rgb(176, 166, 152)
+local GOLD, MARBLE, MARBLE_DARK = rgb(255, 200, 74), rgb(252, 248, 240), rgb(206, 196, 180)
 local GILT = {
 	Deck = { MARBLE, M.Marble }, Ramp = { MARBLE, M.Marble }, Planter = { MARBLE_DARK, M.Marble }, Pillar = { MARBLE_DARK, M.Marble },
 	Post = { GOLD, M.Metal }, Rope = { GOLD, M.Metal }, Rail = { GOLD, M.Metal }, Fence = { GOLD, M.Metal }, Sign = { GOLD, M.Metal },
@@ -214,7 +214,7 @@ local function build(camp)
 		end
 		put(near, "cPot", ground * CF(side * 12, DECK, -17.7) * CFrame.Angles(0, side, 0), 0.95)
 		core(near, ground * CF(side * 12, DECK + 0.8, -17.7), V3(1.1, 1.3, 1.1))
-		local hay = ground * CF(side * 29.5, 0, 71) * CFrame.Angles(0, side * 0.6, 0)
+		local hay = ground * CF(side * 37.6, 0, 60) * CFrame.Angles(0, math.pi / 2 + side * 0.12, 0) -- outside the fence: big animals fill the pen
 		put(near, "cHay", hay, 1, SOLID)
 		core(near, hay * CF(0, 1.1, 0), V3(3.4, 1.5, 1.5))
 	end

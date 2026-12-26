@@ -18,9 +18,9 @@ for name, color in colors do
 	terrain:SetMaterialColor(Enum.Material[name], color)
 end
 terrain.Decoration = true -- grass blades on Grass
-terrain.WaterColor = Color3.fromRGB(20, 158, 176)
-terrain.WaterTransparency = 0.78 -- clear enough to see the fish
-terrain.WaterReflectance = 0.35
+terrain.WaterColor = Color3.fromRGB(16, 108, 132) -- the engine draws it far brighter than this
+terrain.WaterTransparency = 0.66 -- clear enough to see the fish
+terrain.WaterReflectance = 0.14
 terrain.WaterWaveSize = 0.14
 terrain.WaterWaveSpeed = 9
 
@@ -56,6 +56,6 @@ if blur then
 end
 
 -- how much of the island a device holds at once
-workspace.StreamingTargetRadius = 512
+workspace.StreamingTargetRadius = 400
 workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic
 return "look set"

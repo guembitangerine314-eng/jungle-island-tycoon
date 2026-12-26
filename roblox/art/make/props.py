@@ -143,7 +143,7 @@ def way():
     for x in (-1, 1): [m.add(*(lambda e: (e[0], e[1], mix(ST0, ST1, np.clip(e[2][:, 1] * .5 + .5, 0, 1)), e[2]))(ellipsoid(V(x * 7.0 + np.cos(a) * .85, -7.1, .4 + np.sin(a) * .85), (.55, .42, .5), 1, amp=.2, seed=int(a * 3)))) for a in np.arange(4) * 1.571]
     return m
 def grey(m):  # the same shape in greys, for the Gilded Camp
-    q = Mesh(); q.v, q.n, q.f, q.g = m.v, m.n, m.f, m.g; l = m.c @ V(.3, .55, .15); lo, hi = np.percentile(l, 3), np.percentile(l, 97); q.c = np.repeat((np.clip((l - lo) / max(hi - lo, .05), 0, 1) * .5 + .5)[:, None], 3, 1); return q
+    q = Mesh(); q.v, q.n, q.f, q.g = m.v, m.n, m.f, m.g; l = m.c @ V(.3, .55, .15); lo, hi = np.percentile(l, 3), np.percentile(l, 97); q.c = np.repeat((np.clip((l - lo) / max(hi - lo, .05), 0, 1) * .4 + .6)[:, None], 3, 1); return q
 def shapes():
     M, X = {}, {}
     def put(n, m, mat='Plaster', d=2.2, ground=0., g=False, **k): m.bake(d, 40, .03, ground=ground, dark=(.52, .50, .56), power=.8); m.sky(.10); m.clean(); M['c' + n] = m; X['c' + n] = dict(m=mat, **k); g and (M.__setitem__('c' + n + 'N', grey(m)), X.__setitem__('c' + n + 'N', dict(m='SmoothPlastic', **k)))

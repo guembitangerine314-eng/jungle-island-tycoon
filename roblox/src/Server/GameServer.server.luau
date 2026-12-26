@@ -1957,6 +1957,9 @@ if RunService:IsStudio() then
 		if change.fishing then
 			return tostring(FishingService.debug(player, change.fishing))
 		end
+		if change.render and plotOf[player] then -- draw the camp again after `set`
+			renderPlot(plotOf[player])
+		end
 		if change.event then -- { event = "monsoon", seconds = 60 } or { event = "off" }
 			forced = { event = GameData.eventById[change.event], ends = os.time() + (change.seconds or 60) }
 			eventTick()
