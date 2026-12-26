@@ -139,7 +139,13 @@ local function bossArrives()
 		local a, d = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * B.radius
 		local x, z = B.near[1] + math.cos(a) * d, B.near[2] + math.sin(a) * d
 		local hit = groundAt(x, z)
-		if hit and hit.Position.Y > 1 and hit.Normal.Y > 0.82 and WALKABLE[hit.Material.Name] and GameData.zoneAt(flat(hit.Position - HUB).Magnitude) == B.zone then
+		local open = hit ~= nil and hit.Position.Y > 1 and WALKABLE[hit.Material.Name] and GameData.zoneAt(flat(hit.Position - HUB).Magnitude) == B.zone
+		-- level ground all round: room for a fight, and to be seen coming
+		for k = 0, 7 do
+			local side = open and groundAt(x + math.cos(k * math.pi / 4) * 16, z + math.sin(k * math.pi / 4) * 16)
+			open = side and math.abs(side.Position.Y - hit.Position.Y) < 5
+		end
+		if open then
 			boss = spawnWild(spec, hit.Position, nil)
 			boss.boss = true
 			hooks.boss("back", nil)

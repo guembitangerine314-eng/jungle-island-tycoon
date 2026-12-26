@@ -529,7 +529,7 @@ GameData.CARCASS_SECONDS = 120
 GameData.PEN_SLOTS = 6
 GameData.HOME_COOLDOWN = 360
 -- one of these always lives in its ring. Beaten, it is back after `back` seconds, near `near`.
-GameData.BOSS = { id = "trex", zone = 4, back = 600, name = "The T-Rex", near = { -30, -640 }, radius = 300 }
+GameData.BOSS = { id = "trex", zone = 4, back = 600, name = "The T-Rex", near = { -430, -520 }, radius = 230 }
 GameData.KILL_COINS = { 15, 45, 120, 350, 1000, 3000, 9000, 30000 }
 
 -- mood: "flee" runs away, "calm" fights back when hit, "hunt" attacks on sight
