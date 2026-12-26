@@ -17,7 +17,7 @@ local AWAY = CFrame.new(0, 30000, 0)
 
 -- what grows where: how full the ground is, then { shape, share }
 local SETS = {
-	meadow = { full = 0.8, { "Grass2", 34 }, { "Grass0", 26 }, { "Flower0", 9 }, { "Flower1", 9 }, { "Flower2", 7 }, { "Flower3", 10 }, { "Pebbles", 2 }, { "Litter", 3 } },
+	meadow = { full = 1, { "Grass2", 40 }, { "Grass0", 26 }, { "Flower0", 9 }, { "Flower1", 9 }, { "Flower2", 7 }, { "Flower3", 10 }, { "Pebbles", 2 }, { "Litter", 3 } },
 	jungle = { full = 0.92, { "Fern0", 21 }, { "Fern1", 15 }, { "BigLeaf0", 11 }, { "BigLeaf1", 9 }, { "Grass0", 18 }, { "Grass2", 6 }, { "Flower0", 3 }, { "Flower2", 2 }, { "Flower3", 2 }, { "Bromeliad", 4 }, { "Mushrooms", 2 }, { "Pebbles", 3 }, { "Log", 0.7 }, { "Litter", 5 } },
 	field = { full = 0.75, { "Grass0", 34 }, { "Grass2", 28 }, { "Flower1", 11 }, { "Flower3", 9 }, { "Flower2", 6 }, { "Pebbles", 3 } },
 	savanna = { full = 0.7, { "GrassDry", 74 }, { "Grass0", 10 }, { "Flower1", 6 }, { "Pebbles", 6 } },
@@ -114,8 +114,8 @@ local function fill(cx: number, cz: number, share: number, quick: boolean)
 	local cell = { x = cx, z = cz, items = {} }
 	for n = 1, 2 do
 		-- thick and thin patches a few dozen studs across
-		local patch = math.noise(cx * CELL / 46, cz * CELL / 46, 7.3) * 0.9 + 0.62
-		if rand(cx, cz, n) > patch * share * (if n == 1 then 1 else 0.6) then
+		local patch = math.noise(cx * CELL / 46, cz * CELL / 46, 7.3) * 0.9 + 0.7
+		if rand(cx, cz, n) > patch * share * (if n == 1 then 1 else 0.7) then
 			continue
 		end
 		local x, z = (cx + rand(cx, cz, n + 10)) * CELL, (cz + rand(cx, cz, n + 20)) * CELL
@@ -163,7 +163,7 @@ local function fill(cx: number, cz: number, share: number, quick: boolean)
 			continue
 		end
 		local part = take(shape)
-		local s = 0.8 + rand(cx, cz, n + 50) * 0.6
+		local s = 0.85 + rand(cx, cz, n + 50) * 0.7
 		-- lean half-way with the slope
 		local up = (hit.Normal + Vector3.yAxis).Unit
 		local side = up:Cross(Vector3.zAxis).Unit
