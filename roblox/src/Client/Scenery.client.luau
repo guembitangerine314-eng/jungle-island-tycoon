@@ -567,6 +567,7 @@ end)
 ----------------------------------------------------------------------------------------------------
 local moved, frames = {}, {}
 local nextLook, nextDance = 0, 0
+local lifted, risen, beat = 0, 0, 0
 local dark = false
 RunService.RenderStepped:Connect(function()
 	local camera = workspace.CurrentCamera
@@ -607,14 +608,23 @@ RunService.RenderStepped:Connect(function()
 		end
 		local wet = (FALL - eye).Magnitude < 420
 		-- far ground is drawn in big rough triangles: lift both sights clear of it
-		local clear = math.clamp(((FALL - eye).Magnitude - 380) / 300, 0, 1) * 7
-		fall.CFrame, strands.CFrame = fallAt + FALL_WAY * clear, strandsAt + FALL_WAY * clear
-		lava.CFrame = lavaAt + V3(0, math.clamp(((PIT - eye).Magnitude - 520) / 400, 0, 1) * 6, 0)
+		local clear = math.round(math.clamp(((FALL - eye).Magnitude - 380) / 300, 0, 1) * 14) / 2
+		local rise = math.round(math.clamp(((PIT - eye).Magnitude - 520) / 400, 0, 1) * 12) / 2
+		if clear ~= lifted then
+			lifted = clear
+			fall.CFrame, strands.CFrame = fallAt + FALL_WAY * clear, strandsAt + FALL_WAY * clear
+		end
+		if rise ~= risen then
+			risen = rise
+			lava.CFrame = lavaAt + V3(0, rise, 0)
+		end
 		for _, r in running do
 			r.Enabled = wet
 		end
-		local heat = 0.9 + 0.1 * math.sin(now * 1.4)
-		lava.Color = Color3.new(1, heat, heat)
+		if (PIT - eye).Magnitude < 1300 then
+			local heat = 0.9 + 0.1 * math.sin(now * 1.4)
+			lava.Color = Color3.new(1, heat, heat)
+		end
 		rainbow.Transparency = if dark or ReplicatedStorage:GetAttribute("Event") == "monsoon" then 1 else 0.86
 	end
 	if now < nextDance then
@@ -622,10 +632,12 @@ RunService.RenderStepped:Connect(function()
 	end
 	nextDance = now + 1 / 32
 	Eye.update()
+	beat += 1
 	table.clear(moved)
 	table.clear(frames)
-	for _, camp in camps do
-		if camp.close and camp.flames and Eye.sees(camp.at, 34) then
+	for n, camp in camps do
+		-- flames across the meadow flicker a third as often
+		if camp.close and camp.flames and (camp.shown and (camp.at - eye).Magnitude < 62 or (beat + (tonumber(n) or 0)) % 3 == 0) and Eye.sees(camp.at, 34) then
 			for _, f in camp.flames do
 				local t = now * 9 + f[3]
 				table.insert(moved, f[1])
@@ -644,7 +656,11 @@ RunService.RenderStepped:Connect(function()
 	end
 	if (HUB - eye).Magnitude < 170 and Eye.sees(HUB + V3(0, 14, 0), 24) then
 		local top = crown.Position.Y - 2
-		for _, p in petals do
+		local half = (HUB - eye).Magnitude > 48
+		for i, p in petals do
+			if half and (i + beat) % 2 == 0 then
+				continue
+			end
 			local t = now * 0.115 + p[2]
 			local fall = t % 1
 			local a = p[3] + math.floor(t) * 2.4 + fall * 1.5
