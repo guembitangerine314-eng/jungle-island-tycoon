@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MeshKit = require(Shared:WaitForChild("MeshKit"))
+local Eye = require(Shared:WaitForChild("Eye"))
 local Quality = require(Shared:WaitForChild("Quality"))
 
 MeshKit.wait()
@@ -69,6 +70,9 @@ local function flyBirds(t: number, dt: number, eye: Vector3)
 		local wobble = 1 + 0.18 * math.sin(a * 2.3)
 		local lead = Vector3.new(flock.centre.X + math.cos(a) * flock.radius * wobble, math.max(eye.Y, 20) + flock.height + math.sin(a * 1.7) * 9, flock.centre.Z + math.sin(a) * flock.radius * wobble)
 		local dir = Vector3.new(-math.sin(a), 0, math.cos(a)) * math.sign(flock.speed)
+		if not Eye.sees(lead, 40) then
+			continue
+		end
 		local frame = CFrame.lookAt(lead, lead + dir) * CFrame.Angles(0, 0, -0.22 * math.sign(flock.speed))
 		for _, bird in flock.birds do
 			local s = flock.scale
@@ -127,6 +131,9 @@ local function flutter(t: number, dt: number, eye: CFrame, jungle: boolean, day:
 		local dir = (at - before) * Vector3.new(1, 0, 1)
 		fly.at = at
 		fly.face = if dir.Magnitude > 1e-3 then (fly.face or dir.Unit):Lerp(dir.Unit, math.min(1, dt * 6)) else fly.face or Vector3.zAxis
+		if not Eye.sees(at, 2) then
+			continue
+		end
 		local frame = CFrame.lookAt(at, at + fly.face) * CFrame.Angles(0.25, 0, 0)
 		local flap = 0.35 + math.abs(math.sin(t * 13 + fly.seed)) * 0.95
 		put(fly[1], frame * CFrame.Angles(0, 0, flap) * CFrame.new(wingMid * fly.s))
@@ -149,7 +156,9 @@ local function flutter(t: number, dt: number, eye: CFrame, jungle: boolean, day:
 		end
 		local u = t + leaf.seed
 		leaf.at -= Vector3.new(math.sin(u * 1.7) * 2.2 - 0.8, 3.1 + math.sin(u * 3.4) * 1.1, math.cos(u * 1.3) * 1.8) * dt
-		put(leaf[1], CFrame.new(leaf.at) * CFrame.Angles(math.sin(u * 1.7) * 0.9, u * 0.8, math.cos(u * 2.1) * 0.9) * CFrame.new(leafMid))
+		if Eye.sees(leaf.at, 2) then
+			put(leaf[1], CFrame.new(leaf.at) * CFrame.Angles(math.sin(u * 1.7) * 0.9, u * 0.8, math.cos(u * 2.1) * 0.9) * CFrame.new(leafMid))
+		end
 	end
 end
 
@@ -302,12 +311,14 @@ local world = workspace:WaitForChild("World")
 local HUB = world:GetAttribute("Hub") :: Vector3
 local nextLook = 0
 local jungle, day = false, true
+local waited = 0
 RunService.RenderStepped:Connect(function(dt)
-	local camera = workspace.CurrentCamera
-	if not camera then
+	waited += dt
+	if waited < 1 / 32 or not Eye.update() then
 		return
 	end
-	local eye = camera.CFrame
+	dt, waited = math.min(waited, 0.1), 0
+	local eye = workspace.CurrentCamera.CFrame
 	local t = os.clock()
 	if t > nextLook then
 		nextLook = t + 0.5
@@ -323,8 +334,10 @@ RunService.RenderStepped:Connect(function(dt)
 	air.CFrame = CFrame.new(eye.Position + eye.LookVector * Vector3.new(26, 0, 26))
 	table.clear(moved)
 	table.clear(frames)
-	flyBirds(t, math.min(dt, 0.1), eye.Position)
-	flutter(t, math.min(dt, 0.1), eye, jungle, day)
-	shine(math.min(dt, 0.1), eye.Position)
-	workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	flyBirds(t, dt, eye.Position)
+	flutter(t, dt, eye, jungle, day)
+	shine(dt, eye.Position)
+	if #moved > 0 then
+		workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end)

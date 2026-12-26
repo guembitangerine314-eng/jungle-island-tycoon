@@ -214,6 +214,7 @@ end
 
 ----------------------------------------------------------------------------------------------------
 local queue, nextPlan, nextSpots = {}, 0, 0
+local plannedAt = nil -- what the camera saw at the last plan
 local level = Quality.level
 Quality.changed:Connect(function(now)
 	level = now
@@ -221,7 +222,7 @@ Quality.changed:Connect(function(now)
 		empty(cell)
 		cells[k] = nil
 	end
-	nextPlan = 0
+	nextPlan, plannedAt = 0, nil
 end)
 
 local function plan(eye: CFrame)
@@ -283,7 +284,11 @@ RunService.RenderStepped:Connect(function()
 	end
 	if now > nextPlan then
 		nextPlan = now + 0.2
-		plan(camera.CFrame)
+		local frame = camera.CFrame
+		if not plannedAt or (plannedAt.Position - frame.Position).Magnitude > 2.5 or plannedAt.LookVector:Dot(frame.LookVector) < 0.985 then
+			plannedAt = frame
+			plan(frame)
+		end
 	end
 	local budget = if now - started < 8 then 0.004 else 0.0009
 	while #queue > 0 and os.clock() - now < budget do

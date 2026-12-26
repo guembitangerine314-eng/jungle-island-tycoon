@@ -104,8 +104,13 @@ local function myPlot(): Instance?
 	end
 	return nil
 end
--- the nearest plant to `at`; only the player's own special ones if `mine`
+-- the nearest plant to `at`; only the player's own special ones if `mine`. Looks again every other second, or once the last one is gone
+local lastPlant, lastMine, looked = nil :: BasePart?, false, 0
 local function nearestPlant(at: Vector3, mine: boolean): BasePart?
+	if lastPlant and mine == lastMine and os.clock() - looked < 2 and lastPlant:IsDescendantOf(workspace) and not (lastPlant.Parent :: Instance):GetAttribute("Taken") then
+		return lastPlant
+	end
+	lastMine, looked = mine, os.clock()
 	local best, bestAt = nil, 420
 	for _, plant in workspace:FindFirstChild("Plants") and workspace.Plants:GetChildren() or {} do
 		local owner = plant:GetAttribute("OwnerId")
@@ -116,6 +121,7 @@ local function nearestPlant(at: Vector3, mine: boolean): BasePart?
 			end
 		end
 	end
+	lastPlant = best
 	return best
 end
 -- the nearest animal a beginner's blade can deal with

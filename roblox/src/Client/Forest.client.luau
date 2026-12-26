@@ -352,8 +352,9 @@ end
 ----------------------------------------------------------------------------------------------------
 readFelled()
 local nextPlan, nextPosts, started = 0, 0, os.clock()
+local plannedAt = nil -- where the eye was at the last plan
 Quality.changed:Connect(function()
-	nextPlan = 0
+	nextPlan, plannedAt = 0, nil
 end)
 RunService.RenderStepped:Connect(function()
 	local camera = workspace.CurrentCamera
@@ -364,7 +365,10 @@ RunService.RenderStepped:Connect(function()
 	local eye = camera.CFrame.Position
 	if now > nextPlan and #queue == 0 then
 		nextPlan = now + 0.25
-		plan(eye)
+		if not plannedAt or (plannedAt - eye).Magnitude > 5 then
+			plannedAt = eye
+			plan(eye)
+		end
 	end
 	-- a small slice of every frame; more while the player is still arriving
 	local budget = if now - started < 8 then 0.008 else 0.0016

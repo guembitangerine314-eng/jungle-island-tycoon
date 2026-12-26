@@ -8,6 +8,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameData = require(Shared:WaitForChild("GameData"))
 local AnimalModels = require(Shared:WaitForChild("AnimalModels"))
+local Eye = require(Shared:WaitForChild("Eye"))
+local Quality = require(Shared:WaitForChild("Quality"))
 local NotifyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Notify")
 
 local player = Players.LocalPlayer
@@ -16,7 +18,7 @@ local stage = Instance.new("Folder")
 stage.Name = "AnimalBodies"
 stage.Parent = workspace
 
-local DRAW_RANGE = 420
+local SIGHT = { 32, 46, 60 } -- how far off an animal is drawn, in its own lengths, by quality level
 local OUTLINE = Color3.fromRGB(46, 34, 24)
 
 local function textLabel(parent: Instance, size: UDim2, position: UDim2, textSize: number, color: Color3): TextLabel
@@ -88,7 +90,10 @@ local function addBody(part: Instance)
 	if not spec then
 		return
 	end
-	local body = { spec = spec, rig = nil, tag = nil, pos = nil, yaw = 0, walk = math.random() * 6, connections = {}, seed = math.random() * 100 }
+	local body = {
+		spec = spec, rig = nil, tag = nil, pos = nil, yaw = 0, walk = math.random() * 6, connections = {}, seed = math.random() * 100,
+		length = AnimalModels.length(spec.id), due = 0, dt = 0, -- when it is moved next, and the time since it was
+	}
 	bodies[part] = body
 	table.insert(body.connections, part:GetAttributeChangedSignal("Hits"):Connect(function()
 		if body.rig then
@@ -105,6 +110,7 @@ local function dropDrawing(body)
 	if body.rig then
 		body.rig.model:Destroy()
 		body.rig = nil
+		body.rested = nil
 	end
 	if body.tag then
 		body.tag.gui:Destroy()
@@ -160,7 +166,11 @@ end
 
 -- where the joints are for this body at this moment
 local function movesOf(body, state: string, t: number, speed: number)
-	local rig, moves = body.rig, {}
+	local rig, moves = body.rig, body.moves
+	if not moves then
+		moves = {}
+		body.moves = moves
+	end
 	local stride = math.clamp(speed / 9, 0, 1)
 	for name, j in rig.joints do
 		if j.kind == "leg" then
@@ -190,17 +200,12 @@ end
 
 local batchParts, batchFrames = {}, {}
 
-local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: number)
-	local ground = part.Position - Vector3.new(0, part.Size.Y / 2, 0)
-	local far = (ground - eye).Magnitude
-	if far > DRAW_RANGE + body.spec.r * 14 then
-		dropDrawing(body)
-		body.pos = nil
-		return
-	end
+local function updateBody(part: BasePart, body, dt: number, t: number)
 	if not body.rig then
 		draw(part, body)
+		body.half = Vector3.new(0, part.Size.Y / 2, 0)
 	end
+	local ground = part.Position - body.half
 	local state = part:GetAttribute("State")
 	local _, targetYaw = part.CFrame:ToOrientation()
 	local surface = part:GetAttribute("Surface")
@@ -247,7 +252,11 @@ local function updateBody(part: BasePart, body, eye: Vector3, dt: number, t: num
 
 	local base = CFrame.new(nextPos) * CFrame.Angles(0, body.yaw, 0)
 	if state == "dead" then
+		if body.rested and (body.rested - ground).Magnitude < 0.02 then
+			return -- it lies still
+		end
 		body.fall = math.min(1, (body.fall or 0) + dt * 3)
+		body.rested = if body.fall == 1 and (nextPos - ground).Magnitude < 0.05 then ground else nil
 		base *= CFrame.new(0, body.spec.r * 0.35 * body.fall, 0) * CFrame.Angles(0, 0, math.rad(86) * body.fall)
 		AnimalModels.pose(body.rig, base, nil, batchParts, batchFrames)
 		return
@@ -360,17 +369,41 @@ RunService.Stepped:Connect(function()
 	end
 end)
 
+-- Close and in the picture: every frame. Smaller in the picture: less often. Behind the camera: five times a second.
+local function redraw(part: BasePart, body, t: number, sight: number)
+	local at = part.Position
+	local far = (at - Eye.at).Magnitude
+	local reach = math.clamp(body.length * sight, 130, 460)
+	if far > reach + (if body.rig then 18 else 0) then
+		if body.rig then
+			dropDrawing(body)
+		end
+		body.pos = nil
+		body.due = t + 0.3 + math.min((far - reach) / 100, 2)
+		return
+	end
+	local size = far / body.length
+	body.due = t + (if not Eye.sees(at, body.length) then 0.2 elseif size < 13 then 0 elseif size < 26 then 1 / 32 elseif size < 50 then 1 / 16 else 1 / 9)
+	updateBody(part, body, math.min(body.dt, 0.4), t)
+	body.dt = 0
+end
+
+local lastJump = 0
 RunService.RenderStepped:Connect(function(dt)
-	local camera = workspace.CurrentCamera
-	if not camera then
+	if not Eye.update() then
 		return
 	end
 	local t = os.clock()
 	table.clear(batchParts)
 	table.clear(batchFrames)
-	local eye = camera.CFrame.Position
+	local sight = SIGHT[Quality.level]
+	local all = Eye.jumped ~= lastJump
+	lastJump = Eye.jumped
 	for part, body in bodies do
-		updateBody(part :: BasePart, body, eye, dt, t)
+		body.dt += dt
+		if all or t >= body.due then
+			redraw(part :: BasePart, body, t, sight)
+		end
 	end
 	updateCarried(t)
 	updateFloats(t)

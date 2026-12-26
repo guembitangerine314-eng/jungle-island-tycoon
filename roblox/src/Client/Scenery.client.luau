@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MeshKit = require(Shared:WaitForChild("MeshKit"))
 local Quality = require(Shared:WaitForChild("Quality"))
+local Eye = require(Shared:WaitForChild("Eye"))
 
 MeshKit.wait()
 local rgb = Color3.fromRGB
@@ -612,16 +613,19 @@ RunService.RenderStepped:Connect(function()
 		for _, r in running do
 			r.Enabled = wet
 		end
+		local heat = 0.9 + 0.1 * math.sin(now * 1.4)
+		lava.Color = Color3.new(1, heat, heat)
 		rainbow.Transparency = if dark or ReplicatedStorage:GetAttribute("Event") == "monsoon" then 1 else 0.86
 	end
 	if now < nextDance then
 		return
 	end
-	nextDance = now + 1 / 30
+	nextDance = now + 1 / 32
+	Eye.update()
 	table.clear(moved)
 	table.clear(frames)
 	for _, camp in camps do
-		if camp.close and camp.flames then
+		if camp.close and camp.flames and Eye.sees(camp.at, 34) then
 			for _, f in camp.flames do
 				local t = now * 9 + f[3]
 				table.insert(moved, f[1])
@@ -638,7 +642,7 @@ RunService.RenderStepped:Connect(function()
 			end
 		end
 	end
-	if (HUB - eye).Magnitude < 170 then
+	if (HUB - eye).Magnitude < 170 and Eye.sees(HUB + V3(0, 14, 0), 24) then
 		local top = crown.Position.Y - 2
 		for _, p in petals do
 			local t = now * 0.115 + p[2]
@@ -650,22 +654,22 @@ RunService.RenderStepped:Connect(function()
 			table.insert(frames, CF(HUB.X + math.cos(a) * r, y, HUB.Z + math.sin(a) * r) * CFrame.Angles(math.sin(now * 1.9 + p[2]) * 0.9, now + p[2], math.cos(now * 2.3 + p[2]) * 0.9) * CF(petalMiddle * 0.62))
 		end
 	end
-	if (TEMPLE.Position - eye).Magnitude < 420 then
+	if (TEMPLE.Position - eye).Magnitude < 260 and Eye.sees(TEMPLE.Position, 45) then
 		for _, h in hearths do
 			local t = now * 8 + h[3]
 			table.insert(moved, h[1])
 			table.insert(frames, h[2] * CFrame.Angles(math.sin(t * 1.3) * 0.06, now * 1.7 + h[3], math.sin(t) * 0.06))
 		end
 	end
-	if (boatAt.Position - eye).Magnitude < 300 then
+	if (boatAt.Position - eye).Magnitude < 180 and Eye.sees(boatAt.Position, 10) then
 		table.insert(moved, boat)
 		table.insert(frames, boatAt * CF(0, math.sin(now * 0.9) * 0.16, 0) * CFrame.Angles(math.sin(now * 0.8) * 0.035, 0, math.sin(now * 0.63) * 0.02))
 	end
-	if (FALL - eye).Magnitude < 420 then
+	if (FALL - eye).Magnitude < 300 and Eye.sees(FALL, 50) then
 		table.insert(moved, foam)
 		table.insert(frames, foamAt * CF(math.sin(now * 1.3) * 0.5, math.sin(now * 2.6) * 0.28 - 0.1, math.cos(now * 1.1) * 0.5))
 	end
-	local heat = 0.9 + 0.1 * math.sin(now * 1.4)
-	lava.Color = Color3.new(1, heat, heat)
-	workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	if #moved > 0 then
+		workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end)

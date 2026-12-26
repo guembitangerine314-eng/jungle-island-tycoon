@@ -20,7 +20,7 @@ local places = {
 local report = {}
 for _, item in {
 	{ "Shared", "GameData" }, { "Shared", "Odds" }, { "Shared", "PlantModels" }, { "Shared", "AnimalModels" }, { "Shared", "WeaponModels" }, { "Shared", "UiKit" }, { "Shared", "MapData" }, { "Shared", "Lava" }, { "Shared", "SoundBank" },
-	{ "Shared", "ForestData" }, { "Shared", "AnimalData" }, { "Shared", "Forest" }, { "Shared", "MeshKit" }, { "Shared", "Quality" }, { "Server", "MeshBuilder" },
+	{ "Shared", "ForestData" }, { "Shared", "AnimalData" }, { "Shared", "Forest" }, { "Shared", "MeshKit" }, { "Shared", "Quality" }, { "Shared", "Eye" }, { "Server", "MeshBuilder" },
 	{ "Server", "DataService" }, { "Server", "AnimalService" }, { "Server", "TreeService" }, { "Server", "FishingService" }, { "Server", "BoardService" }, { "Server", "StoreService" }, { "Server", "DropService" }, { "Server", "FriendService" }, { "Server", "RewardService" },
 	{ "Server", "OwnerService" }, { "Server", "Track" }, { "Server", "GameServer", "server", "Script" },
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
