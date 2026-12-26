@@ -731,7 +731,7 @@ local function fillAsk()
 	local canPay = s.coins >= s.rebirthCost
 	askTitle.Text = "Rebirth " .. s.rebirth + 1
 	askGain.Text = "Camp income x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth)) .. " to x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth + 1))
-	askLines.Text = "<b>You keep</b> your plants, beds, animals, weapons, Speed and Index.\n<b>You start over</b> with coins and Luck.\nLuck starts " .. math.round(GameData.REBIRTH_LUCK * 100) .. "% higher with every Rebirth."
+	askLines.Text = "<b>You give</b> " .. commas(s.rebirthCost) .. " coins, and Luck starts over, " .. math.round(GameData.REBIRTH_LUCK * 100) .. "% higher than last time.\n<b>You keep</b> everything else: plants, beds, animals, weapons, Speed and your Index."
 	askYesText.Text = if canPay then "Rebirth" else short(s.rebirthCost - s.coins) .. " to go"
 	askYes.button.BackgroundColor3 = if canPay then LEAF else IDLE
 	askYes.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP

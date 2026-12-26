@@ -504,7 +504,7 @@ local function welcome(info)
 	label({ Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 14), Font = Ui.TITLE_FONT, TextSize = 30, Text = "Welcome back", TextXAlignment = CENTRE }, card)
 	local hours, minutes = info.seconds // 3600, info.seconds % 3600 // 60
 	label({ Size = UDim2.new(1, -30, 0, 20), Position = UDim2.fromOffset(15, 52), TextSize = 16, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE,
-		Text = "Your camp worked for " .. (if hours > 0 then hours .. " h " else "") .. minutes .. " min" .. (if info.capped then ", its limit" else "") .. " and earned" }, card)
+		Text = "Your camp worked for " .. (if hours > 0 then hours .. " h" else "") .. (if hours > 0 and minutes > 0 then " " else "") .. (if minutes > 0 then minutes .. " min" else "") .. (if info.capped then " (its limit)" else "") .. " and earned" }, card)
 	local sum = make("Frame", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 80), BackgroundTransparency = 1 }, card)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, sum)
 	coin(sum, 34, UDim2.new()).LayoutOrder = 1

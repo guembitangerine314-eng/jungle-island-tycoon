@@ -1217,7 +1217,8 @@ function actions.Rebirth(player, data)
 		toast(player, "You need " .. GameData.commas(math.ceil(cost - data.coins)) .. " more coins.", "bad")
 		return
 	end
-	data.coins = 0
+	data.coins -= cost -- what is left over stays: after a night away there can be enough for the next one too
+	Track.coins(player, -cost, "rebirth")
 	data.luck = 0
 	data.rebirth += 1
 	local plot = plotOf[player]
