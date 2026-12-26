@@ -18,10 +18,10 @@ def note(*a): REC is not None and REC.append(a)
 def trunk(m, path, r0, r1, sides=8, butt=0, fins=5, tone='warm', moss=6., n=7, seed=0, flare=1.):
     note('path', path, r0, r1); p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
     # more rings near the ground, where the roots flare
-    p = curve(path, 24); y = p[:, 1]; want = H * np.linspace(0, 1, n) ** 1.7; idx = np.interp(want, y, np.arange(24)); p = np.stack([np.interp(idx, np.arange(24), p[:, k]) for k in range(3)], 1)
-    r = r0 + (r1 - r0) * (want / H) ** .8; r = r * (1 + .55 * flare * np.exp(-want / 1.6))
+    p = curve(path, 24); y = p[:, 1]; want = np.concatenate([[path[0][1]], H * np.linspace(0, 1, n) ** 1.7]); n += 1; t = np.linspace(0, 1, n); idx = np.interp(want, y, np.arange(24)); p = np.stack([np.interp(idx, np.arange(24), p[:, k]) for k in range(3)], 1)
+    up = np.maximum(want, 0); r = r0 + (r1 - r0) * (up / H) ** .8; r = r * (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6))
     ph = np.random.RandomState(seed).uniform(0, 6)
-    shp = (lambda t_, a: 1 + butt * np.exp(-(t_ ** 1.7) * H / (2.2 + butt * 1.3)) * np.clip(np.cos((a + ph) * fins), 0, 1) ** 1.5) if butt else None
+    shp = (lambda t_, a: 1 + butt * np.exp(-np.interp(t_, t, up) / (2.2 + butt * 1.3)) * np.clip(np.cos((a + ph) * fins), 0, 1) ** 1.5) if butt else None
     v, f, nn, tt, a = tube(p, r, sides, shp, cap=False)
     m.add(v, f, bark_col(v, nn, tt, a, tone, moss, seed=seed), nn)
     return p

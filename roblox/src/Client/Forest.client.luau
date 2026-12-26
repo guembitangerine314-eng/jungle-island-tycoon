@@ -16,7 +16,7 @@ MeshKit.wait()
 local trees = Forest.load()
 
 -- how far whole trees, simple trees and far trees reach, by quality level
-local REACH = { { 90, 280, 1000 }, { 130, 400, 1500 }, { 190, 540, 2200 } }
+local REACH = { { 80, 260, 1000 }, { 110, 380, 1500 }, { 145, 520, 2200 } }
 local SINK = 0.7 -- the ground is not quite where the height map says
 local AWAY = CFrame.new(0, 30000, 0)
 

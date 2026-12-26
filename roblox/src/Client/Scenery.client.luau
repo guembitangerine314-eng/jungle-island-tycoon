@@ -34,8 +34,20 @@ local function put(parent: Instance, name: string, at: CFrame, scale: any, props
 	part.Parent = parent
 	return part
 end
-local SHADOW = { CastShadow = true }
-local SOLID = { CastShadow = true, CanCollide = true }
+local SOLID = { CanCollide = true }
+-- a plain block hidden inside a shape: it throws the shadow, for a hundredth of the work
+local function core(parent: Instance, at: CFrame, size: Vector3, color: Color3?)
+	local part = Instance.new("Part")
+	part.Name = "Core"
+	part.Size = size
+	part.CFrame = at
+	part.Color = color or rgb(52, 36, 26)
+	part.Material = M.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.Parent = parent
+	return part
+end
 
 ----------------------------------------------------------------------------------------------------
 -- flames and lamps
@@ -74,7 +86,7 @@ local GILT = {
 	Deck = { MARBLE, M.Marble }, Ramp = { MARBLE, M.Marble }, Planter = { MARBLE_DARK, M.Marble }, Pillar = { MARBLE_DARK, M.Marble },
 	Post = { GOLD, M.Metal }, Rope = { GOLD, M.Metal }, Rail = { GOLD, M.Metal }, Fence = { GOLD, M.Metal }, Sign = { GOLD, M.Metal },
 }
-local HIDE = { Planter = true, Stilt = true, Post = true, Tent = true, Crate = true, SignPost = true, SignBoard = true, Rail = true, Gate = true }
+local HIDE = { Planter = true, Stilt = true, Post = true, Tent = true, SignPost = true, SignBoard = true, Rail = true, Gate = true }
 local UNDER = rgb(58, 40, 28) -- what shows between the boards
 
 local camps = {}
@@ -84,6 +96,10 @@ local function restyle(block: Instance)
 	end
 	if block.Name == "Deck" or block.Name == "Ramp" then
 		block.Color, block.Material = UNDER, M.Wood
+	elseif block.Name == "Crate" then
+		block.Color, block.Material = UNDER, M.SmoothPlastic
+		block:SetAttribute("Full", block:GetAttribute("Full") or block.Size)
+		block.Size = block:GetAttribute("Full") * 0.88 -- inside the boards
 	elseif HIDE[block.Name] or block.Name:match("^Bed%d+$") then
 		block.LocalTransparencyModifier = 1
 		block.CastShadow = false
@@ -139,18 +155,24 @@ local function build(camp)
 			if block.Name == "Ramp" then
 				piece(far, "Ramp", block.CFrame * CF(0, 0.5, 0), 1)
 			elseif block.Name == "Stilt" then
-				piece(far, "Pillar", block.CFrame * CF(0, -block.Size.Y / 2, 0), 1, SHADOW)
+				piece(far, "Pillar", block.CFrame * CF(0, -block.Size.Y / 2, 0), 1)
 			elseif block.Name == "Planter" then
 				piece(far, "Planter", block.CFrame * CF(0, -0.5, 0), 1)
 				put(far, "cSoil", block.CFrame * CF(0, -0.5, 0), 1)
 			elseif block.Name == "Crate" then
-				put(far, "cCrate", block.CFrame * CF(0, -block.Size.Y / 2, 0), block.Size.Y / 4, SHADOW)
+				local full = (block:GetAttribute("Full") or block.Size).Y
+				put(far, "cCrate", block.CFrame * CF(0, -full / 2, 0), full / 4)
 			elseif block.Name == "SignBoard" then
-				piece(far, "Sign", block.CFrame, 1, SHADOW)
+				piece(far, "Sign", block.CFrame, 1)
+				core(far, block.CFrame * CF(0, -2.4, 0.08), V3(10.6, 8, 0.12))
 			end
 		end
 	end
-	put(far, "cTent", ground * CF(-14, DECK + 0.05, 13.4), 0.84, SHADOW)
+	local tent = ground * CF(-14, DECK + 0.05, 13.4)
+	put(far, "cTent", tent, 0.84)
+	for _, side in { -1, 1 } do
+		core(far, tent * CF(side * 2.1, 2.7, 0) * CFrame.Angles(0, 0, side * -0.873), V3(7, 0.05, 10.2), rgb(214, 198, 158))
+	end
 	local pen = plot:FindFirstChild("Pen")
 	for _, block in if pen then pen:GetChildren() else {} do
 		if block.Name == "Post" or block.Name == "Gate" then
@@ -165,7 +187,8 @@ local function build(camp)
 		end
 	end
 	for _, x in { -8, 8 } do
-		put(far, "cTorch", ground * CF(x, DECK, -19), 1, SHADOW)
+		put(far, "cTorch", ground * CF(x, DECK, -19), 1)
+		core(far, ground * CF(x, DECK + 3, -19), V3(0.22, 6, 0.22))
 		flame(far, "cTorchG", ground * CF(x, DECK, -19), 1, 20, 1.6, 5)
 	end
 	-- what you see when you are there
@@ -189,14 +212,21 @@ local function build(camp)
 			put(near, "cLantern", ground * CF(x, DECK + 3.45, z), 1)
 			flame(near, "cLanternG", ground * CF(x, DECK + 3.45, z), 1, 14, 1.1, 0)
 		end
-		put(near, "cPot", ground * CF(side * 12, DECK, -17.7) * CFrame.Angles(0, side, 0), 0.95, SHADOW)
-		put(near, "cHay", ground * CF(side * 29.5, 0, 71) * CFrame.Angles(0, side * 0.6, 0), 1, SOLID)
+		put(near, "cPot", ground * CF(side * 12, DECK, -17.7) * CFrame.Angles(0, side, 0), 0.95)
+		core(near, ground * CF(side * 12, DECK + 0.8, -17.7), V3(1.1, 1.3, 1.1))
+		local hay = ground * CF(side * 29.5, 0, 71) * CFrame.Angles(0, side * 0.6, 0)
+		put(near, "cHay", hay, 1, SOLID)
+		core(near, hay * CF(0, 1.1, 0), V3(3.4, 1.5, 1.5))
 	end
-	put(near, "cBarrel", ground * CF(12.4, DECK, 16.2), 0.9, SOLID)
-	put(near, "cBarrel", ground * CF(21, DECK, 16.8) * CFrame.Angles(0, 1, 0), 0.8, SOLID)
+	for _, b in { { 12.4, 16.2, 0.9 }, { 21, 16.8, 0.8 } } do
+		put(near, "cBarrel", ground * CF(b[1], DECK, b[2]) * CFrame.Angles(0, b[1], 0), b[3], SOLID)
+		core(near, ground * CF(b[1], DECK + 1.4 * b[3], b[2]), V3(1.6, 2.7, 1.6) * b[3])
+	end
 	put(near, "cTable", ground * CF(5.6, DECK, 15.4), 0.95, SOLID)
+	core(near, ground * CF(5.6, DECK + 2.47, 15.4), V3(5, 0.14, 2.5))
 	put(near, "cTrough", ground * CF(0, 0, 71), 1, SOLID)
-	put(near, "cFire", ground * CF(17.5, 0.1, -29.5), 1, SHADOW)
+	core(near, ground * CF(0, 0.75, 71), V3(6, 1, 1.5))
+	put(near, "cFire", ground * CF(17.5, 0.1, -29.5), 1)
 	flame(near, "cFireG", ground * CF(17.5, 0.1, -29.5), 1, 30, 2.2, 14)
 	camp.flags = put(near, "cFlags", ground * CF(0, DECK + 6.4, -19), V3(0.66, 0.9, 1))
 	camp.flagsAt = camp.flags.CFrame
@@ -266,7 +296,7 @@ local function dress(holder: Instance, name: string, shape: string, hide)
 				clean(block)
 			end
 			model.ChildAdded:Connect(clean)
-			put(stage, shape, (board :: BasePart).CFrame, 1, SHADOW)
+			put(stage, shape, (board :: BasePart).CFrame, 1) -- the board itself throws the shadow
 		end)
 	end
 	holder.ChildAdded:Connect(one)
