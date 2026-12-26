@@ -47,7 +47,7 @@ local function newProfile()
 		musicOff = false,
 		guide = 1, -- the next step of GameData.GUIDE
 		visited = {}, -- [zone id] = true
-		dropped = false, -- { items, x, y, z, till }: the bag of a player who was knocked out, until they fetch it
+		dropped = false, -- { items, x, y, z, left }: the bag of a player who was knocked out, until they fetch it
 		seen = 0, -- os.time() of the last save, for offline income
 		playSeconds = 0,
 		receipts = {}, -- the last purchase ids already granted, so a repeated receipt never pays twice

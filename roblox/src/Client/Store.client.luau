@@ -452,7 +452,12 @@ end)
 local function offer()
 	offered = true
 	ActionRemote:FireServer("OfferSeen")
-	local card = paper({ Name = "Offer", Size = UDim2.fromOffset(330, 190), Position = UDim2.new(1, 350, 0.5, 40), AnchorPoint = Vector2.new(1, 0.5) }, root)
+	local phone = workspace.CurrentCamera.ViewportSize.Y < 500 or workspace:GetAttribute("TestView") ~= nil
+	local away, there = UDim2.new(1, 350, 0.5, 40), UDim2.new(1, -16, 0.5, 40)
+	if phone then
+		away, there = UDim2.new(0.5, 165, 0, -110), UDim2.new(0.5, 165, 0, 236)
+	end
+	local card = paper({ Name = "Offer", Size = UDim2.fromOffset(330, 190), Position = away, AnchorPoint = Vector2.new(1, 0.5) }, root)
 	picture(card, "starter", UDim2.fromOffset(14, 14))
 	label({ Size = UDim2.new(1, -120, 0, 28), Position = UDim2.fromOffset(110, 12), Font = Ui.TITLE_FONT, TextSize = 23, Text = "Starter Pack" }, card)
 	label({ Size = UDim2.new(1, -120, 0, 72), Position = UDim2.fromOffset(110, 40), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = GameData.storeByKey.starter.text }, card)
@@ -462,14 +467,14 @@ local function offer()
 	local no = chunky(card, UDim2.fromOffset(122, 52), UDim2.fromOffset(194, 124), Ui.LEATHER, Ui.LEATHER_DARK)
 	no.button.Name = "NotNow"
 	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Ui.PAPER, Text = "Not now", TextXAlignment = CENTRE }, no.button)
-	tween(card, 0.4, { Position = UDim2.new(1, -16, 0.5, 40) }, Enum.EasingStyle.Back)
+	tween(card, 0.4, { Position = there }, Enum.EasingStyle.Back)
 	local gone = false
 	local function leave()
 		if gone then
 			return
 		end
 		gone = true
-		tween(card, 0.25, { Position = UDim2.new(1, 350, 0.5, 40) })
+		tween(card, 0.25, { Position = away })
 		task.wait(0.3)
 		card:Destroy()
 	end

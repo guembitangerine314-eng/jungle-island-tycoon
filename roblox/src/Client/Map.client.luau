@@ -185,6 +185,11 @@ for _, l in keyCap:GetDescendants() do
 		l.ZIndex = 13
 	end
 end
+local function showKey()
+	keyCap.Visible = not Ui.isTouch()
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(showKey)
+showKey()
 local side = 180
 Ui.onLayout(function(m)
 	local c = m.compact

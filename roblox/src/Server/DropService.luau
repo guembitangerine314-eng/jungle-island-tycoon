@@ -1,5 +1,5 @@
 -- The bag of a player who was knocked out in the wild. It lies where they fell for a few minutes, for them alone.
--- It is part of the save, so leaving and coming back neither loses it nor brings it home for free.
+-- It is part of the save, and its time only runs while they are playing: a lost connection does not lose the bag.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameData"))
 
@@ -57,7 +57,7 @@ function DropService.show(player: Player, data)
 	local model = Instance.new("Model")
 	model.Name = "Bag"
 	model:SetAttribute("OwnerId", player.UserId)
-	model:SetAttribute("Till", d.till)
+	model:SetAttribute("Till", math.floor(workspace:GetServerTimeNow()) + d.left)
 	local at = CFrame.new(d.x, d.y, d.z)
 	local body = part(model, Vector3.new(2.2, 1.7, 1.1), at * CFrame.new(0, 0.85, 0) * CFrame.Angles(0, 0.5, 0.08), LEATHER)
 	part(model, Vector3.new(2.3, 0.9, 1.25), at * CFrame.new(0, 1.45, 0) * CFrame.Angles(0, 0.5, 0.08), LEATHER_DARK)
@@ -96,7 +96,7 @@ function DropService.fell(player: Player, data, at: Vector3): number
 		end
 	end
 	data.bag = {}
-	data.dropped = { items = items, x = math.round(at.X), y = math.round(at.Y * 10) / 10, z = math.round(at.Z), till = os.time() + GameData.DROP_SECONDS }
+	data.dropped = { items = items, x = math.round(at.X), y = math.round(at.Y * 10) / 10, z = math.round(at.Z), left = GameData.DROP_SECONDS }
 	DropService.show(player, data)
 	return count
 end
@@ -105,9 +105,13 @@ function DropService.forget(player: Player)
 	clear(player)
 end
 
--- once a second or so
-function DropService.tick(player: Player, data)
-	if data.dropped and os.time() >= data.dropped.till then
+-- every few seconds of play
+function DropService.tick(player: Player, data, seconds: number)
+	if not data.dropped then
+		return
+	end
+	data.dropped.left -= seconds
+	if data.dropped.left <= 0 then
 		data.dropped = false
 		clear(player)
 		hooks.say(player, "The jungle has swallowed the bag you left behind.", "bad")

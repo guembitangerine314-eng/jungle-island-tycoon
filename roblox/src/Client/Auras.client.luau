@@ -42,7 +42,7 @@ local function build(player: Player, level: number, color: Color3)
 		}, base)
 	end
 	ring(5.4 + level * 0.5, 1.6, 1.5)
-	make("PointLight", { Color = color, Range = 7 + level * 2.5, Brightness = 0.5 + level * 0.25, Shadows = false }, base)
+	make("PointLight", { Color = color, Range = 7 + level * 2.5, Brightness = 0.45 + level * 0.15, Shadows = false }, base)
 	if level >= 2 then
 		local wide = make("Part", { Name = "Sparks", Size = Vector3.new(4.5, 0.2, 4.5), Transparency = 1, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, base)
 		a.wide = wide

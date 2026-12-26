@@ -272,7 +272,6 @@ local function sendState(player: Player)
 		likes = data.likes,
 		liked = if data.likedDay == today() then data.liked else {},
 		homeWait = math.max(0, math.ceil((homeAt[player] or 0) - os.clock())),
-		droppedTill = data.dropped and data.dropped.till or nil,
 		owner = OwnerService.isOwner(player),
 	})
 end
@@ -1841,7 +1840,7 @@ task.spawn(function()
 				data.playSeconds += GameData.TICK_SECONDS
 				data.rushLeft = math.max(0, data.rushLeft - GameData.TICK_SECONDS)
 				RewardService.tick(data, GameData.TICK_SECONDS)
-				DropService.tick(player, data)
+				DropService.tick(player, data, GameData.TICK_SECONDS)
 				StoreService.daily(player, data)
 				if data.playSeconds % 60 < GameData.TICK_SECONDS then
 					Track.flush(player, data.coins)
@@ -1862,6 +1861,9 @@ if RunService:IsStudio() then
 		local data = DataService.get(player)
 		if not data then
 			return "no data"
+		end
+		if change.peek then -- a copy of one field of the save
+			return data[change.peek]
 		end
 		if change.coins then
 			data.coins = change.coins
