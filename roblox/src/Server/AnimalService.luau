@@ -130,6 +130,28 @@ local function rollSpecies(zoneIndex: number)
 	local choices = GameData.animalsByTier[tierIndex]
 	return choices[rng:NextInteger(1, #choices)]
 end
+-- the one that is always there
+local boss = nil
+local function bossArrives()
+	local B = GameData.BOSS
+	local spec = GameData.animalById[B.id]
+	for _ = 1, 300 do
+		local a, d = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * B.radius
+		local x, z = B.near[1] + math.cos(a) * d, B.near[2] + math.sin(a) * d
+		local hit = groundAt(x, z)
+		if hit and hit.Position.Y > 1 and hit.Normal.Y > 0.82 and WALKABLE[hit.Material.Name] and GameData.zoneAt(flat(hit.Position - HUB).Magnitude) == B.zone then
+			boss = spawnWild(spec, hit.Position, nil)
+			boss.boss = true
+			hooks.boss("back", nil)
+			return
+		end
+	end
+	warn("[Animals] no place for the boss")
+end
+-- where it is now, for everyone's map; nil while it is gone
+function AnimalService.bossAt(): Vector3?
+	return if boss and wild[boss.part] then boss.pos else nil
+end
 local function arrive(zoneIndex: number)
 	local spec = rollSpecies(zoneIndex)
 	local home = findHome(spec, zoneIndex)
@@ -357,6 +379,10 @@ local function die(record)
 	if best then
 		hooks.killed(best, record.spec)
 	end
+	if record.boss then
+		hooks.boss("beaten", best)
+		task.delay(GameData.BOSS.back, bossArrives)
+	end
 	if record.zone then
 		task.delay(rng:NextNumber(GameData.ANIMAL_RESPAWN_SECONDS[1], GameData.ANIMAL_RESPAWN_SECONDS[2]), arrive, record.zone)
 	end
@@ -467,6 +493,7 @@ function AnimalService.start(hub: Vector3, world: Instance, callbacks)
 				end
 			end
 		end
+		bossArrives()
 	end)
 	task.spawn(function()
 		while true do

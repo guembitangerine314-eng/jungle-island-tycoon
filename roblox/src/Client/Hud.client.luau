@@ -838,6 +838,13 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		else
 			feedText((GameData.withArticle(tier.name):gsub("^a", "A")) .. ' plant has grown: <font color="' .. hex(onPaper(tier.color)) .. '">' .. plant.name .. "</font>, " .. where .. ". See your map.")
 		end
+	elseif info.kind == "boss" then
+		local where = GameData.ZONES[GameData.BOSS.zone].name
+		if info.what == "back" then
+			feedText(GameData.BOSS.name .. " is back in the " .. where .. ". See your map.")
+		else
+			feedText((info.who or "Someone") .. " beat " .. GameData.BOSS.name:gsub("^The", "the") .. ".")
+		end
 	elseif info.kind == "feedText" then
 		feedText(info.text)
 	elseif info.kind == "planted" then

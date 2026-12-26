@@ -301,12 +301,12 @@ local function part(props): Part
 	return p
 end
 
-local function billboard(adornee: BasePart, lines: { { text: string, color: Color3, size: number } }, height: number)
+local function billboard(adornee: BasePart, lines: { { text: string, color: Color3, size: number } }, height: number, seenFrom: number?)
 	local gui = Instance.new("BillboardGui")
 	gui.Adornee = adornee
 	gui.Size = UDim2.fromOffset(220, 22 * #lines + 6)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = 70
+	gui.MaxDistance = seenFrom or 70
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
 	local layout = Instance.new("UIListLayout")
@@ -407,8 +407,8 @@ local function renderBed(plot, index: number)
 	local earns = math.round(GameData.itemValue(item) * campMult(data))
 	billboard(display.PrimaryPart, {
 		{ text = plantTitle(plant, item.v), color = Color3.new(1, 1, 1), size = 17 },
-		{ text = "+" .. GameData.commas(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
-	}, 1.5)
+		{ text = "+" .. GameData.short(earns) .. " / " .. GameData.TICK_SECONDS .. "s", color = tier.color, size = 15 },
+	}, 1.5, 30)
 	display.Parent = bed
 end
 
@@ -427,7 +427,7 @@ local function renderPen(plot)
 	for key, id in data.pen do
 		local spec, slot = GameData.animalById[id], pen:FindFirstChild("Slot" .. key)
 		if spec and slot then
-			table.insert(plot.penShown, AnimalService.showInPen(spec, slot.CFrame, "+" .. GameData.commas(math.round(spec.value * mult)) .. " / " .. GameData.TICK_SECONDS .. "s"))
+			table.insert(plot.penShown, AnimalService.showInPen(spec, slot.CFrame, "+" .. GameData.short(math.round(spec.value * mult)) .. " / " .. GameData.TICK_SECONDS .. "s"))
 		end
 	end
 end
@@ -1471,6 +1471,11 @@ TreeService.start(world:WaitForChild("Trees"), function(player: Player, tree: In
 end)
 
 AnimalService.start(HUB, world, {
+	boss = function(what: string, by: Player?)
+		if os.clock() > quietUntil then
+			NotifyRemote:FireAllClients({ kind = "boss", what = what, who = by and by.DisplayName })
+		end
+	end,
 	-- animals that attack on sight leave newcomers alone
 	huntable = function(player: Player): boolean
 		local data = DataService.get(player)
@@ -1656,6 +1661,15 @@ task.spawn(function()
 				task.wait()
 			end
 		end
+	end
+end)
+
+-- where the T-Rex is, for the maps
+task.spawn(function()
+	while true do
+		local at = AnimalService.bossAt()
+		ReplicatedStorage:SetAttribute("BossAt", at and Vector3.new(math.round(at.X), 0, math.round(at.Z)))
+		task.wait(2)
 	end
 end)
 

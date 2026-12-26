@@ -147,6 +147,10 @@ local function marks(parent: Instance, big: boolean)
 				dot(plant.PrimaryPart.Position, (if big then 9 else 7) + (if spec.tier >= 6 then 3 else 0) + (if spec.tier >= 7 then 3 else 0), GameData.TIERS[spec.tier].color, rgb(40, 28, 20), false, if big and spec.tier >= 7 then GameData.TIERS[spec.tier].name else nil)
 			end
 		end
+		local boss = ReplicatedStorage:GetAttribute("BossAt")
+		if boss then
+			dot(boss, if big then 17 else 13, rgb(96, 128, 60), rgb(200, 40, 30), true, if big then GameData.BOSS.name else nil)
+		end
 		for _, bag in workspace:FindFirstChild("Dropped") and workspace.Dropped:GetChildren() or {} do
 			if bag:GetAttribute("OwnerId") == player.UserId and bag.PrimaryPart then
 				dot(bag.PrimaryPart.Position, if big then 14 else 11, Ui.STAMP, Ui.PAPER, true, if big then "Your bag" else nil)

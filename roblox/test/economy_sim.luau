@@ -12,6 +12,7 @@ local function run(opt)
 	local marks, spent, crates = {}, 0, 0
 	local clock = 1.8e9 + math.random(0, 1e6)
 	local rushLeft, rushes, homeAt, gift = 0, 0, 0, 1
+	local nextRex = 0
 	local passes = opt.passes or {}
 	local stats = { picks = 0, sold = 0, earned = 0, firstTier = {}, ko = 0, zone = { 0, 0, 0, 0 } }
 	local function camp()
@@ -114,6 +115,19 @@ local function run(opt)
 					if slot then pen[slot] = a.id end
 					break
 				end
+			end
+		end
+		-- the T-Rex that always lives in the Lost Lands: worth it once it falls within 75 s; somebody else has it every third time
+		if zone == 4 and t >= nextRex then
+			local rex = GD.animalById[GD.BOSS.id]
+			local seconds = rex.hp / GD.weaponStats("sword", GD.bestWeapon(owned)).dmg * 0.55
+			if seconds <= 75 then
+				pass(seconds * 1.3 + 25)
+				coins += GD.KILL_COINS[rex.tier]
+				stats.rex = (stats.rex or 0) + 1
+				local slot = GD.penSlotFor(pen, GD.penSlots(passes, 0), rex.id)
+				if slot then pen[slot] = rex.id end
+				nextRex = t + GD.BOSS.back * 1.5
 			end
 		end
 		local risk = ({ 0, 0.01, 0.1, 0.2 })[zone] * (if speed >= 16 then 0.5 else 1)
