@@ -15,6 +15,7 @@ local StoreService = {}
 local RECEIPTS_KEPT = 200
 local restricted = {} -- [Player] = true: paid odds are not allowed for them. Unknown counts as restricted.
 local hooks
+local giftFor = {} -- [Player] = the UserId their next gift is for
 
 local byProduct, byPass = {}, {}
 for _, item in GameData.STORE do
@@ -47,7 +48,34 @@ end
 
 -- hands over one product. Never waits: it runs between reading a receipt and saving it.
 local function grant(player: Player, data, item)
-	if item.key == "pen" then
+	if item.key == "gift" then
+		-- bought for someone else; if that player has gone, the buyer keeps it
+		local friend = giftFor[player] and Players:GetPlayerByUserId(giftFor[player])
+		local theirs = friend and friend ~= player and DataService.get(friend)
+		giftFor[player] = nil
+		if friend and theirs then
+			theirs.rushes += item.rushes
+			hooks.say(friend, player.DisplayName .. " gave you " .. item.rushes .. " Coin Rushes! Start one from the Store.", "good")
+			hooks.say(player, "Your gift is with " .. friend.DisplayName .. ". Thank you!", "good")
+			hooks.changed(friend, theirs)
+			task.spawn(DataService.save, friend)
+		else
+			data.rushes += item.rushes
+			hooks.say(player, "They have left, so the " .. item.rushes .. " Coin Rushes are yours.", "good")
+		end
+	elseif item.charm then
+		data.charm = math.max(data.charm, item.charm)
+		hooks.say(player, "Your Lucky Charm is now x" .. data.charm .. ", for good.", "good")
+	elseif item.key == "swift2" then
+		data.swift2 = true
+		hooks.say(player, "Your Swift Boots are now x" .. GameData.SWIFT2_MULT .. ", for good.", "good")
+	elseif item.set then
+		for _, kind in GameData.WEAPON_KINDS do
+			GameData.grantWeapon(data.weapons[kind], item.set)
+		end
+		hooks.say(player, "The " .. item.name .. " is yours: sword, axe and rod.", "good")
+		hooks.weapons(player)
+	elseif item.key == "pen" then
 		if data.penBought < GameData.PEN_BUY_MAX then
 			data.penBought += 1
 			hooks.say(player, "Your pen has room for " .. GameData.penSlots(data.passes, data.penBought) .. " animals now.", "good")
@@ -141,6 +169,7 @@ end
 
 function StoreService.forget(player: Player)
 	restricted[player] = nil
+	giftFor[player] = nil
 end
 
 -- the free Coin Rush VIPs get on each day they play
@@ -153,13 +182,27 @@ function StoreService.daily(player: Player, data)
 	end
 end
 
-function StoreService.buy(player: Player, data, key)
+function StoreService.buy(player: Player, data, key, friendId)
 	local item = type(key) == "string" and GameData.storeByKey[key]
 	if not item then
 		return
 	end
 	if item.kind == "pass" and data.passes[key] then
 		return
+	end
+	-- upgrades are only sold to those they do something for
+	if (item.charm and (not data.passes.lucky or math.max(2, data.charm) ~= item.charm - 1)) or (item.key == "swift2" and (not data.passes.swift or data.swift2)) then
+		return
+	end
+	if item.set and GameData.hasSet(data.weapons, item.set) then
+		return
+	end
+	if item.key == "gift" then
+		local friend = type(friendId) == "number" and Players:GetPlayerByUserId(friendId)
+		if not friend or friend == player or not DataService.get(friend) then
+			return
+		end
+		giftFor[player] = friendId
 	end
 	if item.includes then
 		local all = true

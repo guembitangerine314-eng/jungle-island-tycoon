@@ -479,7 +479,7 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.Parent = anchor
-	local number = textLabel(gui, UDim2.fromScale(1, 1), UDim2.new(), 26, if info.wood then Color3.fromRGB(226, 190, 140) else Color3.fromRGB(255, 226, 120))
+	local number = textLabel(gui, UDim2.fromScale(1, 1), UDim2.new(), 32, if info.wood then Color3.fromRGB(226, 190, 140) else Color3.fromRGB(255, 226, 120))
 	number.Text = info.text or GameData.commas(info.dmg)
 	TweenService:Create(gui, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }):Play()
 	TweenService:Create(number, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
@@ -488,32 +488,4 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	end)
 end)
 
-local function watchTool(tool: Instance)
-	if not tool:IsA("Tool") or tool:GetAttribute("Weapon") == nil or tool:GetAttribute("Watched") then
-		return
-	end
-	tool:SetAttribute("Watched", true)
-	local last = 0
-	tool.Activated:Connect(function()
-		local now = os.clock()
-		if now - last < (tool:GetAttribute("Cooldown") or 0.55) then
-			return
-		end
-		last = now
-		-- the stock R15 Animate script plays a slash when it sees this value
-		local anim = Instance.new("StringValue")
-		anim.Name = "toolanim"
-		anim.Value = "Slash"
-		anim.Parent = tool
-	end)
-end
-local function watchCharacter(character: Model)
-	character.ChildAdded:Connect(watchTool)
-	for _, child in character:GetChildren() do
-		watchTool(child)
-	end
-end
-player.CharacterAdded:Connect(watchCharacter)
-if player.Character then
-	watchCharacter(player.Character)
-end
+-- how a swing looks: Client/Combat

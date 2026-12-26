@@ -27,7 +27,8 @@ local _, root = Ui.screen("Store", 6)
 local PICTURES = {
 	starter = { "gift", rgb(236, 92, 74) }, double = { "coins", rgb(232, 150, 30) }, auto = { "bag", rgb(96, 176, 62) }, vip = { "crown", rgb(150, 88, 220) },
 	offline = { "moon", rgb(62, 78, 170) }, travel = { "tent", rgb(40, 150, 210) }, gilded = { "home", rgb(214, 140, 24), rgb(255, 214, 96) },
-	swift = { "boot", rgb(226, 120, 40) }, lucky = { "clover", rgb(222, 170, 30) },
+	swift = { "boot", rgb(226, 120, 40) }, swift2 = { "boot", rgb(196, 60, 190) }, trail_leaf = { "sprout", rgb(30, 120, 70) }, trail_ember = { "ember", rgb(150, 40, 30) }, trail_star = { "comet", rgb(60, 40, 140) },
+	set3 = { "sword", rgb(40, 180, 120), rgb(120, 255, 200) }, set4 = { "sword", rgb(90, 50, 190), rgb(200, 150, 255) }, set5 = { "sword", rgb(230, 130, 20), rgb(255, 224, 120) }, lucky = { "clover", rgb(222, 170, 30) },
 	pen = { "paw", rgb(196, 122, 66) }, luck = { "clover", rgb(40, 150, 96) }, rush = { "rush", rgb(226, 104, 40) }, party = { "friends", rgb(214, 84, 140) },
 }
 local function picture(parent: Instance, key: string, position: UDim2)
@@ -48,10 +49,10 @@ local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), Anch
 local _, headLine, closeButton = Ui.panelHead(panel, "Store")
 headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins are never sold."
 -- what is bought once and kept, then what runs for a while or can be bought again
-local SECTIONS = { { title = "Yours for good", items = {} }, { title = "Boosts and more", items = {} } }
+local SECTIONS = { { title = "Yours for good", items = {} }, { title = "Weapon sets", items = {} }, { title = "Boosts and more", items = {} }, { title = "Looks", items = {} } }
 for _, item in GameData.STORE do
-	if not item.of and not item.includes then
-		table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
+	if not item.of and not item.includes and not item.hidden then
+		table.insert(SECTIONS[if item.look or item.key == "gilded" then 4 elseif item.set then 2 elseif item.kind == "pass" or item.needs then 1 else 3].items, item)
 	end
 end
 local MAIN = GameData.storeByKey.all
@@ -132,7 +133,9 @@ local function buildCard(item, x: number, y: number, width: number)
 		if not state then
 			return
 		end
-		if SWITCH[item.key] and state.passes[item.key] then
+		if item.trail and state.passes[item.key] then
+			ActionRemote:FireServer("Wear", item.key)
+		elseif SWITCH[item.key] and state.passes[item.key] then
 			ActionRemote:FireServer(SWITCH[item.key].action)
 		elseif item.random then
 			openOdds(item)
@@ -197,12 +200,19 @@ picture(oddsPage, "luck", UDim2.fromOffset(18, 12))
 local oddsTitle = label({ Size = UDim2.fromOffset(440, 30), Position = UDim2.fromOffset(116, 12), Font = Ui.TITLE_FONT, TextSize = 26, Text = "" }, oddsPage)
 local oddsText = label({ Size = UDim2.fromOffset(440, 50), Position = UDim2.fromOffset(116, 44), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, oddsPage)
 local oddsSizes = sizeButtons(oddsPage, GameData.storeByKey.luck, UDim2.fromOffset(612, 14), 128)
--- the pass has one size and one price
+-- the Lucky Charm goes up one step at a time: this button is always the next one
 local charmBuy = chunky(oddsPage, UDim2.fromOffset(266, 46), UDim2.fromOffset(612, 14), Ui.LEAF, Ui.LEAF_LIP)
 charmBuy.button.Name = "lucky"
 local charmText = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, charmBuy.button)
+local function nextCharm()
+	local now = GameData.charmMult(state.passes, state.charm)
+	return if now >= 4 then nil elseif now >= 2 then GameData.storeByKey["lucky" .. now + 1] else GameData.storeByKey.lucky, now
+end
 charmBuy.button.MouseButton1Click:Connect(function()
-	ActionRemote:FireServer("Buy", "lucky")
+	local item = nextCharm()
+	if item then
+		ActionRemote:FireServer("Buy", item.key)
+	end
 end)
 local back = chunky(oddsPage, UDim2.fromOffset(266, 36), UDim2.fromOffset(612, 68), Ui.LEATHER, Ui.LEATHER_DARK)
 back.button.Name = "Back"
@@ -262,9 +272,10 @@ local shownItem = nil
 local function fillOdds()
 	local event = GameData.eventById[ReplicatedStorage:GetAttribute("Event") or ""]
 	local charm = shownItem.key == "lucky"
-	local running = if charm then state.passes.lucky == true else serverLuckLeft() > 0
+	local step, have = nextCharm()
+	local running = if charm then step == nil else serverLuckLeft() > 0
 	local now = state.luckMult
-	local with = if running then now else now * (if charm then GameData.LUCKY_MULT else GameData.SERVER_LUCK_MULT)
+	local with = if running then now else now * (if charm then (step.charm or GameData.LUCKY_MULT) / have else GameData.SERVER_LUCK_MULT)
 	local v0, v1 = Odds.variant(GameData.VARIANTS, now, event), Odds.variant(GameData.VARIANTS, with, event)
 	local t0, t1 = Odds.tier(GameData.TIERS, now, event), Odds.tier(GameData.TIERS, with, event)
 	local function fill(rows, a, b)
@@ -276,7 +287,7 @@ local function fillOdds()
 	end
 	fill(variantRows, v0, v1)
 	fill(tierRows, t0, t1)
-	fine.Text = (if running and charm then "You have the Lucky Charm already, and it is counted in. " elseif running then "Server Luck is running already: another one adds time, not more luck. " else "")
+	fine.Text = (if running and charm then "Your Lucky Charm is at x4, the highest there is, and it is counted in. " elseif running then "Server Luck is running already: another one adds time, not more luck. " else "")
 		.. string.format("Worked out for you, where you stand now (%s): Luck x%.2f, and x%.2f with it.", GameData.ZONES[state.zone].name, now, with)
 		.. " Rings multiply Luck: " .. RING_LUCK .. "."
 		.. (if event then " " .. event.name .. " is counted in." else "")
@@ -358,7 +369,8 @@ function refresh()
 		if not c then
 			continue
 		end
-		local owned = item.kind == "pass" and state.passes[item.key] == true
+		local owned = (item.kind == "pass" and state.passes[item.key] == true) or (item.set ~= nil and GameData.hasSet(state.weapons, item.set)) or (item.key == "swift2" and state.swift2)
+		local waits = item.needs ~= nil and not state.passes[item.needs]
 		if item.includes and not owned then
 			owned = true
 			for _, key in item.includes do
@@ -368,11 +380,18 @@ function refresh()
 		local full = item.key == "pen" and state.penBought >= GameData.PEN_BUY_MAX
 		local blocked = item.random and state.restricted
 		local price = priceText(item)
-		local live = not owned and not full and not blocked and price ~= nil
+		local live = not owned and not waits and not full and not blocked and price ~= nil
 		local text, note = price or "Soon", ""
 		if owned then
 			text = "Owned"
 			local switch = SWITCH[item.key]
+			if item.trail then
+				local worn = state.trail == item.key
+				text, live = if worn then "Take off" else "Wear it", true
+				note = if worn then "Everyone sees it." else "Yours."
+			elseif item.key == "lucky" and nextCharm() then
+				text, live, note = "Raise it", true, "Yours is x" .. GameData.charmMult(state.passes, state.charm) .. "."
+			end
 			if switch then
 				local off = state[switch.off]
 				text, live = if off then "Turn on" else "Turn off", true
@@ -380,6 +399,8 @@ function refresh()
 			end
 		elseif full then
 			text = "All bought"
+		elseif waits then
+			text, note = "Needs the boots", "Swift Boots x1.5 come first."
 		elseif blocked then
 			text, note = "Not available", "Not sold in your region or for your account."
 		elseif item.random then
@@ -408,8 +429,12 @@ function refresh()
 			one.buy.holder.Visible = shownItem.key ~= "lucky"
 		end
 		charmBuy.holder.Visible = shownItem.key == "lucky"
-		charmText.Text = if state.passes.lucky then "Owned" else priceText(GameData.storeByKey.lucky) or "Soon"
-		charmBuy.button.BackgroundColor3 = if state.passes.lucky then Ui.IDLE else Ui.LEAF
+		if shownItem.key == "lucky" then
+			local step, have = nextCharm()
+			charmText.Text = if step then "Luck x" .. (step.charm or GameData.LUCKY_MULT) .. "  " .. (priceText(step) or "Soon") else "x4, the highest"
+			charmBuy.button.BackgroundColor3 = if step then Ui.LEAF else Ui.IDLE
+			oddsText.Text = (if have > 1 then "Yours is x" .. have .. " now. " else "") .. "Luck x2, then x3, then x4, each for good. You pay each step once, and x3 and x4 count from ordinary Luck."
+		end
 		fillOdds()
 	end
 end

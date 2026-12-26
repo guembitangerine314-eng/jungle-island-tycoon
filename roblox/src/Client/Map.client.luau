@@ -1,3 +1,4 @@
+--!native
 -- The map: a small one in the corner that follows the player, and the whole island on M or a tap.
 -- Drawn from Shared/MapData: every row of the map is a strip with a colour gradient, so it needs no picture file.
 -- On it: the rings and their Luck, camps, friends, places, plants worth walking to, a dropped bag.
@@ -17,10 +18,7 @@ local player = Players.LocalPlayer
 local WIDTH = MapData.WORLD_HALF * 2
 local HUB: Vector3 = workspace:WaitForChild("World"):GetAttribute("Hub") or Vector3.zero
 
-local COLORS = {
-	[0] = rgb(34, 116, 148), rgb(78, 182, 190), rgb(246, 218, 148), rgb(178, 204, 82), rgb(66, 154, 70),
-	rgb(152, 146, 138), rgb(82, 72, 74), rgb(146, 134, 86), rgb(255, 104, 40),
-}
+local SEA = rgb(18, 95, 140) -- shown until the painting is unpacked
 local PLACES = {
 	{ name = "Dock", x = 480, z = 1250 }, { name = "Shipwreck", x = -778, z = 80 }, { name = "Waterfall", x = -300, z = -320 },
 	{ name = "Temple", x = -563, z = -610 }, { name = "Volcano", x = 610, z = -760 },
@@ -34,36 +32,60 @@ end
 ----------------------------------------------------------------------------------------------------
 -- the drawing
 ----------------------------------------------------------------------------------------------------
+-- one painting for both maps (Shared/MapArt), unpacked once in the background
+local pictures = {} -- labels waiting for it
+local painting: any = nil
 local function drawIsland(parent: Instance)
-	local sheet = make("Frame", { Name = "Island", Size = UDim2.fromScale(1, 1), BackgroundColor3 = COLORS[0], BorderSizePixel = 0 }, parent)
-	local row = 0
-	for line in (MapData.map .. "\n"):gmatch("(.-)\n") do
-		local runs = {}
-		for a, b, kind in line:gmatch("(.)(.)([%d%.])") do
-			table.insert(runs, { ((string.byte(a) - 48) * 64 + string.byte(b) - 48) / MapData.COLUMNS, tonumber(kind) })
-		end
-		-- a gradient holds 20 colours: 9 runs at two each, with room to spare
-		for first = 1, #runs - 1, 9 do
-			local last = math.min(first + 9, #runs)
-			local from, to = runs[first][1], runs[last][1]
-			local keys = {}
-			for i = first, last - 1 do
-				local a, b = (runs[i][1] - from) / (to - from), (runs[i + 1][1] - from) / (to - from)
-				local soft = 0.0007 / (to - from) -- a few studs of blend, so slanted shores look smooth
-				a, b = if i == first then 0 else math.min(a + soft, b), if i == last - 1 then 1 else math.max(b - soft, a)
-				if #keys > 0 and a <= keys[#keys].Time then
-					a = keys[#keys].Time + 1e-5
-				end
-				table.insert(keys, ColorSequenceKeypoint.new(a, COLORS[runs[i][2]]))
-				table.insert(keys, ColorSequenceKeypoint.new(math.min(1, math.max(b, a + 1e-5)), COLORS[runs[i][2]]))
-			end
-			local strip = make("Frame", { Size = UDim2.fromScale(to - from, 1.12 / MapData.ROWS), Position = UDim2.fromScale(from, row / MapData.ROWS), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, sheet)
-			make("UIGradient", { Color = ColorSequence.new(keys) }, strip)
-		end
-		row += 1
+	local image = make("ImageLabel", { Name = "Island", Size = UDim2.fromScale(1, 1), BackgroundColor3 = SEA, BorderSizePixel = 0 }, parent)
+	if painting then
+		image.ImageContent = painting
+	else
+		table.insert(pictures, image)
 	end
-	return sheet
+	return image
 end
+task.spawn(function()
+	local ok, err = pcall(function()
+		local module = Shared:WaitForChild("MapArt")
+		local art = (require :: any)(module)
+		local uploaded = module:GetAttribute("Image")
+		if uploaded then
+			painting = Content.fromUri(uploaded)
+		else
+			local EncodingService, AssetService = game:GetService("EncodingService"), game:GetService("AssetService")
+			local text = {}
+			for i = 1, art.parts do
+				text[i] = (require :: any)(Shared:WaitForChild("MapArt" .. i))
+			end
+			local raw = EncodingService:DecompressBuffer(EncodingService:Base64Decode(buffer.fromstring(table.concat(text))), Enum.CompressionAlgorithm.Zstd)
+			local colors = table.create(256)
+			for c = 0, 255 do
+				colors[c] = buffer.readu32(raw, c * 4)
+			end
+			local size = art.size
+			local pixels = buffer.create(size * size * 4)
+			for y = 0, size - 1 do
+				local from = 1024 + y * size
+				for x = 0, size - 1 do
+					buffer.writeu32(pixels, (y * size + x) * 4, colors[buffer.readu8(raw, from + x)])
+				end
+				if y % 64 == 63 then
+					task.wait()
+				end
+			end
+			local image = AssetService:CreateEditableImage({ Size = Vector2.new(size, size) })
+			image:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), pixels)
+			painting = Content.fromObject(image)
+		end
+		for _, label in pictures do
+			label.ImageContent = painting
+		end
+		table.clear(pictures)
+	end)
+	if not ok then
+		warn("[Map] no painting: " .. tostring(err))
+	end
+end)
 -- the borders of the rings, round the camps
 local function drawRings(parent: Instance, thickness: number)
 	for i, zone in GameData.ZONES do
@@ -160,7 +182,7 @@ local _, root = Ui.screen("Map", 3)
 local SEEN = 760 -- studs across
 local frame = make("TextButton", { Name = "Minimap", AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false }, root)
 -- a CanvasGroup, because only it cuts what it holds to a circle
-local window = make("CanvasGroup", { Name = "Window", BackgroundColor3 = COLORS[0], BorderSizePixel = 0 }, frame)
+local window = make("CanvasGroup", { Name = "Window", BackgroundColor3 = SEA, BorderSizePixel = 0 }, frame)
 corner(window, 999)
 local sheet = make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, window)
 local wreath = Ui.pic(frame, "ring", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 11 })
@@ -203,7 +225,7 @@ local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), Anch
 local _, headLine, closeButton = Ui.panelHead(panel, "Island Map")
 headLine.Text = "The further from camp, the more Luck, and the more danger."
 local BIG = 700
-local bigWindow = make("Frame", { Name = "Window", Position = UDim2.fromOffset(10, 84), Size = UDim2.new(1, -20, 1, -94), BackgroundColor3 = COLORS[0], BorderSizePixel = 0, ClipsDescendants = true }, panel)
+local bigWindow = make("Frame", { Name = "Window", Position = UDim2.fromOffset(10, 84), Size = UDim2.new(1, -20, 1, -94), BackgroundColor3 = SEA, BorderSizePixel = 0, ClipsDescendants = true }, panel)
 local bigSheet = make("Frame", { Name = "Sheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(BIG, BIG), BackgroundTransparency = 1 }, bigWindow)
 local drawBigMarks = nil -- built the first time the map is opened
 local bigMe = nil

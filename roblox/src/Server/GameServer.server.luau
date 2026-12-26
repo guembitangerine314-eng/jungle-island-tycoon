@@ -66,7 +66,7 @@ end
 
 local function luckOf(data): number
 	return (1 + data.luck / 100) * (1 + GameData.REBIRTH_LUCK * data.rebirth) * (currentEvent and currentEvent.luck or 1)
-		* (if os.time() < serverLuckEnds then GameData.SERVER_LUCK_MULT else 1) * (if data.passes.lucky then GameData.LUCKY_MULT else 1)
+		* (if os.time() < serverLuckEnds then GameData.SERVER_LUCK_MULT else 1) * GameData.charmMult(data.passes, data.charm)
 end
 
 -- everything that multiplies a bed or a pen slot, day in day out
@@ -114,6 +114,7 @@ local function showTitle(player: Player)
 	local title = GameData.titleFor(GameData.foundCount(data.found))
 	player:SetAttribute("Title", title)
 	player:SetAttribute("VIP", data.passes.vip == true)
+	player:SetAttribute("Trail", if data.passes[data.trail] then data.trail else "")
 	local find = data.bestFind
 	local thing = find and GameData.itemById[find.p]
 	local variant = find and find.v and GameData.VARIANTS[find.v]
@@ -221,7 +222,7 @@ local function sendState(player: Player)
 	player:SetAttribute("Rebirths", data.rebirth)
 	player:SetAttribute("Likes", data.likes)
 	player:SetAttribute("Best", data.bestOneIn)
-	player:SetAttribute("RunSpeed", GameData.runSpeed(data.speed) * (if data.passes.swift then GameData.SWIFT_MULT else 1))
+	player:SetAttribute("RunSpeed", GameData.runSpeed(data.speed) * GameData.swiftMult(data.passes, data.swift2))
 	-- what the two camp buttons would do
 	local put, _, rest, gain = GameData.bestPlan(data.bag, data.beds, data.bedCount)
 	local sellCoins = 0
@@ -284,6 +285,9 @@ local function sendState(player: Player)
 		restricted = StoreService.isRestricted(player),
 		playSeconds = data.playSeconds,
 		offers = data.offers,
+		charm = data.charm,
+		swift2 = data.swift2,
+		trail = data.trail,
 		mainOffers = data.mainOffers,
 		likes = data.likes,
 		liked = if data.likedDay == today() then data.liked else {},
@@ -1154,6 +1158,14 @@ function actions.ToggleGilded(player, data)
 	end
 end
 
+-- one trail at a time; pressing the one you wear takes it off
+function actions.Wear(player, data, key)
+	if type(key) == "string" and GameData.TRAILS[key] and data.passes[key] then
+		data.trail = if data.trail == key then "" else key
+		showTitle(player)
+	end
+end
+
 -- the switches in Settings
 local SWITCHES = { musicOff = true, sfxOff = true, lowGfx = true, auraOff = true, mouseFree = true }
 function actions.Toggle(player, data, field)
@@ -1242,8 +1254,8 @@ function actions.OfferSeen(_player, data, which)
 	end
 end
 
-function actions.Buy(player, data, key)
-	StoreService.buy(player, data, key)
+function actions.Buy(player, data, key, friendId)
+	StoreService.buy(player, data, key, friendId)
 end
 
 function actions.LikeCamp(player, _data, userId)
@@ -1383,6 +1395,10 @@ local function giveWeapons(player: Player, hold: string?)
 			end
 			local root = AnimalService.swing(player, stats)
 			if root then
+				-- every device plays the swing from this number
+				local character = root.Parent :: Instance
+				character:SetAttribute("SwingKind", kind)
+				character:SetAttribute("Swing", ((character:GetAttribute("Swing") or 0) + 1) % 1000)
 				TreeService.chop(player, root, stats)
 			end
 		end)
@@ -1603,6 +1619,9 @@ StoreService.start({
 		end
 	end,
 	say = toast,
+	weapons = function(player: Player)
+		giveWeapons(player)
+	end,
 })
 DropService.start({ changed = sendState, say = toast })
 FriendService.start(sendState)

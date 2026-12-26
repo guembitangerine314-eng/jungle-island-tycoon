@@ -19,5 +19,6 @@ X['uLog'] = dict(m='Rock', h=1); X['uPebbles'] = dict(m='Rock')
 for name in ('animals', 'plants', 'weapons', 'props', 'landart', 'landmarks'):
     try: mod = importlib.import_module(name)
     except ModuleNotFoundError: continue
+    if name == 'weapons': import swords; mod.sword, mod.axe = swords.sword, swords.axe
     a, b = mod.shapes(); M.update(a); X.update(b)
 print(pack.write('/home/claude/jungle-island-tycoon/roblox/art/pack.txt', M, X), round(time.time() - t, 1), 's')

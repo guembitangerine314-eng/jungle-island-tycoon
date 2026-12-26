@@ -20,7 +20,7 @@ local _, root = Ui.screen("Camps", 6)
 local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.OUTLINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false }, root)
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Camps")
-headLine.Text = "Visit a camp and Like it, once a day each. You both get coins."
+headLine.Text = "Visit a camp and Like it, once a day each. The present is " .. GameData.storeByKey.gift.rushes .. " Coin Rushes for them, bought with Robux."
 local body = Ui.scroller(panel, 74, 0)
 local setHeight = Ui.fitPanel(panel, 800, 74 + TOP + 8 * ROW + 22, body, 74, 4)
 
@@ -45,6 +45,7 @@ invite.button.MouseButton1Click:Connect(function()
 	end)
 end)
 local friendsHere = 0
+local giftsOn = false
 
 local liked = {}
 local rows = {} -- [Player] = its row
@@ -69,13 +70,21 @@ local function build(other: Player)
 	row.title = label({ Size = UDim2.fromOffset(150, 18), Position = UDim2.fromOffset(62, 31), TextSize = 14, TextColor3 = Ui.INK_SOFT, Text = "" }, card)
 	row.income = label({ Size = UDim2.fromOffset(150, 22), Position = UDim2.fromOffset(276, 8), FontFace = Ui.BODY_HEAVY, TextSize = 16, TextXAlignment = RIGHT, Text = "" }, card)
 	row.rebirths = label({ Size = UDim2.fromOffset(150, 18), Position = UDim2.fromOffset(276, 31), TextSize = 14, TextColor3 = Ui.INK_SOFT, TextXAlignment = RIGHT, Text = "" }, card)
-	row.likes = label({ Size = UDim2.fromOffset(96, 24), Position = UDim2.fromOffset(436, 17), FontFace = Ui.BODY_HEAVY, TextSize = 16, TextXAlignment = CENTRE, Text = "" }, card)
+	row.likes = label({ Size = UDim2.fromOffset(74, 24), Position = UDim2.fromOffset(430, 17), FontFace = Ui.BODY_HEAVY, TextSize = 16, TextXAlignment = CENTRE, Text = "" }, card)
 	if other == me then
 		label({ Size = UDim2.fromOffset(206, 24), Position = UDim2.new(1, -216, 0, 17), TextSize = 16, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, Text = "Your camp" }, card)
 	else
 		local visit = chunky(card, UDim2.fromOffset(98, 44), UDim2.new(1, -216, 0, 7), Ui.LEATHER, Ui.LEATHER_DARK)
 		label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = Ui.PAPER, Text = "Visit", TextXAlignment = CENTRE }, visit.button)
 		visit.button.Name = "Visit"
+		-- a present, paid in Robux: never in a player's first five minutes
+		row.gift = chunky(card, UDim2.fromOffset(46, 44), UDim2.new(1, -266, 0, 7), Ui.SKY, Ui.SKY_LIP)
+		row.gift.button.Name = "Gift"
+		row.gift.holder.Visible = false
+		Ui.pic(row.gift.button, "gift", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
+		row.gift.button.MouseButton1Click:Connect(function()
+			ActionRemote:FireServer("Buy", "gift", other.UserId)
+		end)
 		row.like = chunky(card, UDim2.fromOffset(98, 44), UDim2.new(1, -110, 0, 7), Ui.LEAF, Ui.LEAF_LIP)
 		row.likeText = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = WHITE, Text = "Like", TextXAlignment = CENTRE }, row.like.button)
 		row.like.button.Name = "Like"
@@ -112,6 +121,9 @@ local function refresh()
 		local rebirths, likes = other:GetAttribute("Rebirths") or 0, other:GetAttribute("Likes") or 0
 		row.rebirths.Text = rebirths .. (if rebirths == 1 then " rebirth" else " rebirths")
 		row.likes.Text = short(likes) .. (if likes == 1 then " Like" else " Likes")
+		if row.gift then
+			row.gift.holder.Visible = giftsOn
+		end
 		if row.like then
 			local done = liked[tostring(other.UserId)] == true
 			row.likeText.Text = if done then "Liked" else "Like"
@@ -144,6 +156,7 @@ end)
 StateRemote.OnClientEvent:Connect(function(state)
 	liked = state.liked or {}
 	friendsHere = state.friends or 0
+	giftsOn = state.playSeconds >= GameData.OFFER_AFTER_SECONDS and (GameData.storeByKey.gift.id > 0 or game:GetService("RunService"):IsStudio())
 	if panel.Visible then
 		refresh()
 	end

@@ -399,8 +399,18 @@ end
 GameData.RUSH_MULT = 2 -- a Coin Rush doubles camp income
 GameData.RUSH_SECONDS = 900
 GameData.SERVER_LUCK_MULT = 2
-GameData.LUCKY_MULT = 2 -- Lucky Charm
-GameData.SWIFT_MULT = 1.5 -- Swift Boots
+GameData.LUCKY_MULT = 2 -- Lucky Charm; its upgrades go to `charm`
+GameData.SWIFT_MULT, GameData.SWIFT2_MULT = 1.5, 2 -- Swift Boots, and the upgrade
+-- `charm`: 0, 3 or 4, from the save. The upgrades only count together with the pass
+function GameData.charmMult(passes, charm: number): number
+	return if not passes.lucky then 1 else math.max(GameData.LUCKY_MULT, charm)
+end
+function GameData.swiftMult(passes, swift2: boolean): number
+	return if not passes.swift then 1 elseif swift2 then GameData.SWIFT2_MULT else GameData.SWIFT_MULT
+end
+GameData.TRAILS = { -- colours from the player outwards
+	trail_leaf = { rgb(214, 255, 120), rgb(70, 220, 90) }, trail_ember = { rgb(255, 236, 130), rgb(255, 70, 20) }, trail_star = { rgb(190, 230, 255), rgb(140, 70, 255) },
+}
 GameData.DOUBLE_MULT = 2
 GameData.VIP_MULT = 1.2
 GameData.AUTO_RANGE = 12 -- studs
@@ -420,11 +430,16 @@ GameData.STORE = {
 		text = "Your camp earns x2 for good, online and offline." },
 	{ key = "vip", kind = "pass", id = 0, plan = 299, name = "VIP",
 		text = "Your camp earns x1.2, a free Coin Rush every day you play, and VIP over your head and in chat." },
-	{ key = "swift", kind = "pass", id = 0, plan = 149, name = "Swift Boots",
+	{ key = "swift", kind = "pass", id = 0, plan = 199, name = "Swift Boots",
 		text = "Run x1.5 as fast, for good, on top of every Speed you buy with coins." },
+	{ key = "swift2", kind = "product", id = 0, plan = 249, name = "Swift Boots x2", needs = "swift",
+		text = "Takes your Swift Boots from x1.5 to x2, for good." },
 	-- changes odds, so it stays out of the All-Access Pass: that one can then be sold everywhere
-	{ key = "lucky", kind = "pass", id = 0, plan = 349, name = "Lucky Charm", random = true,
-		text = "Luck x2 for you, for good, on top of everything else that raises Luck." },
+	-- x2, then x3, then x4: each step is paid once and counts from ordinary Luck, so nobody pays for the same thing twice
+	{ key = "lucky", kind = "pass", id = 0, plan = 499, name = "Lucky Charm", random = true,
+		text = "Luck x2 for you, for good. Later you can raise it to x3 and x4." },
+	{ key = "lucky3", of = "lucky", kind = "product", id = 0, plan = 799, name = "Lucky Charm x3", charm = 3, random = true },
+	{ key = "lucky4", of = "lucky", kind = "product", id = 0, plan = 1299, name = "Lucky Charm x4", charm = 4, random = true },
 	{ key = "auto", kind = "pass", id = 0, plan = 199, name = "Auto Gather",
 		text = "Picks every plant within 12 studs of you as you walk. Turn it on and off here." },
 	{ key = "offline", kind = "pass", id = 0, plan = 199, name = "Night Shift",
@@ -433,6 +448,15 @@ GameData.STORE = {
 		text = "To Camp works every 1 minute instead of every 6." },
 	{ key = "gilded", kind = "pass", id = 0, plan = 199, name = "Gilded Camp",
 		text = "Gold rails, a marble deck and lanterns. Looks only. Turn it on and off here." },
+	-- looks only: a ribbon of light behind the player that everyone sees
+	{ key = "trail_leaf", kind = "pass", id = 0, plan = 79, name = "Firefly Trail", trail = true, look = true, text = "Green fireflies follow your steps. Looks only." },
+	{ key = "trail_ember", kind = "pass", id = 0, plan = 149, name = "Ember Trail", trail = true, look = true, text = "You leave a ribbon of fire. Looks only." },
+	{ key = "trail_star", kind = "pass", id = 0, plan = 249, name = "Stardust Trail", trail = true, look = true, text = "A comet tail in violet and blue. Looks only." },
+	-- exactly what it says, nothing rolled. All of these also come out of the crates
+	{ key = "set3", kind = "product", id = 0, plan = 399, name = "Jade Set", set = 3, text = "The Jade Greatblade, the Jade Crescent and the Jade Rod. All three, no luck involved." },
+	{ key = "set4", kind = "product", id = 0, plan = 899, name = "Obsidian Set", set = 4, text = "The Obsidian Fang, the Obsidian Splitter and the Obsidian Rod. All three, no luck involved." },
+	{ key = "set5", kind = "product", id = 0, plan = 1999, name = "Primal Set", set = 5, text = "The Primal Sunblade, the Primal Worldaxe and the Primal Rod: the best there is, no luck involved." },
+	{ key = "gift", kind = "product", id = 0, plan = 49, name = "Gift: 3 Coin Rushes", label = "3 rushes", rushes = 3, hidden = true, text = "3 Coin Rushes for another player on this server. If they leave before it arrives, the rushes are yours." },
 	-- products can be bought again and again. `more` is the bigger pack of the same thing, about a quarter cheaper; it shares the card.
 	{ key = "rush", kind = "product", id = 0, plan = 49, name = "Coin Rushes", label = "3 rushes", rushes = 3, more = "rush12",
 		text = "Each one makes your camp earn x2 for 15 minutes. Start them when you want." },
@@ -446,6 +470,15 @@ GameData.STORE = {
 	{ key = "pen", kind = "product", id = 0, plan = 99, name = "Pen Slot",
 		text = "Room for 1 more animal in your pen, for good. You can buy up to 5." },
 }
+-- does this save hold a whole set already?
+function GameData.hasSet(weapons, tier: number): boolean
+	for _, kind in GameData.WEAPON_KINDS do
+		if not weapons[kind][tostring(tier)] then
+			return false
+		end
+	end
+	return true
+end
 GameData.storeByKey = {}
 for _, item in GameData.STORE do
 	GameData.storeByKey[item.key] = item

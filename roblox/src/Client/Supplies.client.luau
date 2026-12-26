@@ -71,8 +71,22 @@ for tier = 1, #TIERS do
 		card = card, views = views, edge = stroke(card, Ui.PAPER_EDGE, 2),
 		name = label({ Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 98), FontFace = Ui.BODY_HEAVY, TextSize = 15, TextXAlignment = CENTRE, Text = "" }, card),
 		line = label({ Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 118), TextSize = 14, TextXAlignment = CENTRE, Text = "" }, card),
+		tier = tier,
 		note = label({ Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(4, 138), TextSize = 13, TextColor3 = Ui.INK_SOFT, TextXAlignment = CENTRE, Text = "" }, card),
 	}
+end
+
+-- the three best also come as a whole set, straight from the Store
+for tier = 3, #TIERS do
+	local get = chunky(cards[tier].card, UDim2.new(1, -20, 0, 32), UDim2.fromOffset(10, 132), Ui.BRASS, Ui.BRASS_DARK)
+	get.button.Name = "Set"
+	get.holder.Visible = false
+	label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 16, TextColor3 = Color3.new(1, 1, 1), Text = "Get the set", TextXAlignment = CENTRE }, get.button)
+	get.button.MouseButton1Click:Connect(function()
+		Ui.storeAt = "set" .. tier
+		Ui.panel:Fire("store")
+	end)
+	cards[tier].get = get.holder
 end
 
 -- three crates, each with its whole odds table in view
@@ -127,6 +141,10 @@ local function refresh()
 		c.name.Text = stats.name
 		c.name.TextColor3 = color
 		c.line.Text = if kind == "rod" then string.format("%.1f", stats.bite * 100):gsub("%.0$", "") .. "% bite chance" else stats.powerText
+		if c.get then
+			c.get.Visible = not level and state.playSeconds >= GameData.OFFER_AFTER_SECONDS and (GameData.storeByKey["set" .. tier].id > 0 or RunService:IsStudio())
+			c.note.Visible = not c.get.Visible
+		end
 		c.note.Text = if not level then "Not owned" elseif level == 0 then "Owned" else "Sharpened " .. level .. " of " .. GameData.SHARPEN_MAX
 		c.card.BackgroundColor3 = if level then Ui.CARD:Lerp(TIERS[tier].color, 0.3) else rgb(28, 78, 58):Lerp(TIERS[tier].color, 0.12)
 		c.edge.Color = if tier == best then Ui.LEAF_LIP elseif level then color else Ui.OUTLINE
