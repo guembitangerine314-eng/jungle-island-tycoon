@@ -176,6 +176,14 @@ function Intro.play(body: BasePart, open: () -> (), dropLogo: () -> ())
 		park(g)
 	end
 	local more = player.PlayerGui.ChildAdded:Connect(park)
+	-- and so do the names over plants and heads
+	local signs = {}
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BillboardGui") and d.Enabled then
+			d.Enabled = false
+			table.insert(signs, d)
+		end
+	end
 
 	-- black bars whose edges are teeth: they shut like jaws between the shots
 	local jaws = {}
@@ -301,7 +309,7 @@ function Intro.play(body: BasePart, open: () -> (), dropLogo: () -> ())
 				local held2 = rootFrame * CFrame.new(0, 3.2, 0.2) * A(13 + 5 * swing, 0, 6 * math.cos(step))
 				;(plant :: Model):PivotTo(held2)
 				-- it gains on you
-				local gap = 27 - 13 * smooth(t)
+				local gap = 21 - 7.5 * smooth(t)
 				local rat, rdir = walk(s - gap)
 				local stomp = e * 8.5
 				local lunge = smooth((t - 0.72) / 0.28)
@@ -313,8 +321,8 @@ function Intro.play(body: BasePart, open: () -> (), dropLogo: () -> ())
 				-- the camera runs ahead, low, and shakes with every step of the T-Rex
 				local ahead = walk(s + 12.5)
 				local thud = math.max(0, math.cos(stomp * 2)) ^ 6 * (0.2 + 0.5 * t)
-				local eye = ahead + V(0, 2.9 + 0.5 * t, 0) + right * (3.4 - 1.6 * t)
-				frame = CFrame.lookAt(eye, at + V(0, 5.4 + 1.2 * t, 0) - dir * 5) * A(thud * 1.6 * math.sin(e * 61), thud * 1.2 * math.cos(e * 53), 2.5 * math.sin(e * 1.7))
+				local eye = ahead + V(0, 4.6 - 1.3 * t, 0) + right * (3.6 - 1.8 * t)
+				frame = CFrame.lookAt(eye, at + V(0, 5.6 + 0.9 * t, 0) - dir * 5) * A(thud * 1.6 * math.sin(e * 61), thud * 1.2 * math.cos(e * 53), 2.5 * math.sin(e * 1.7))
 				fov = 66 + 8 * t
 				side = hip and 1 or side
 			end
@@ -369,8 +377,10 @@ function Intro.play(body: BasePart, open: () -> (), dropLogo: () -> ())
 	bite(0, 0.3)
 	tween(lineScale, 0.2, { Scale = 0 })
 	skip.Visible = false
-	for _, g in waiting do
-		g.Enabled = true
+	for _, list in { waiting, signs } do
+		for _, g in list do
+			g.Enabled = true
+		end
 	end
 	Intro.stop()
 	workspace.CurrentCamera.CFrame = behind(body)
