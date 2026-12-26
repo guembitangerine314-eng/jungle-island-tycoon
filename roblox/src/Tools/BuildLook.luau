@@ -17,7 +17,7 @@ local colors = {
 for name, color in colors do
 	terrain:SetMaterialColor(Enum.Material[name], color)
 end
-terrain.Decoration = true -- grass blades on Grass
+terrain.Decoration = false -- Client/Undergrowth draws the grass; the engine's own took up to a million triangles a frame, most of it shadow
 terrain.WaterColor = Color3.fromRGB(16, 108, 132) -- the engine draws it far brighter than this
 terrain.WaterTransparency = 0.66 -- clear enough to see the fish
 terrain.WaterReflectance = 0.14

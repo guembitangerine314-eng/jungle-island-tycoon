@@ -95,4 +95,12 @@ def birdwing():  # right wing, hinge along Z
 def leaf1(): m = Mesh(); v, f, n, u, w = sheet(V(0, 0, -.4), V(0, 0, 1), UP, .85, .46, 3, 2, bend=24, cup=.12, both=True); m.add(v, f, mix(V(.72, .72, .72), V(1, 1, 1), 1 - np.abs(w)), n); return m.clean()
 def cone(m, b, d, r, L, sides, c0, c1):
     F = frame(d); a = np.arange(sides) * 2 * np.pi / sides; ring_ = np.asarray(b) + r * (np.cos(a)[:, None] * F[:, 0] + np.sin(a)[:, None] * F[:, 1]); v = np.vstack([ring_, np.asarray(b) + F[:, 2] * L]); f = np.array([[i, (i + 1) % sides, sides] for i in range(sides)]); n = np.vstack([unit(ring_ - np.asarray(b) + F[:, 2] * r * .3), F[:, 2]]); fn = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]]); m.add(v, f if fn @ n[0] > 0 else f[:, ::-1], np.vstack([np.tile(c0, (sides, 1)), c1]), n)
-UNDER.update(Butterfly=butterfly, BirdBody=birdbody, BirdWing=birdwing, Leaf=leaf1)
+def sward(var):
+    """open grassland, eight studs square: single-triangle blades lit like the ground they stand on"""
+    rng = np.random.RandomState(60 + var); m = Mesh(); k = 46; g = np.array([[(i + .5 + rng.uniform(-.45, .45)) / 7 * 8.4 - 4.2, (j + .5 + rng.uniform(-.45, .45)) / 7 * 8.4 - 4.2] for i in range(7) for j in range(7)])[rng.permutation(49)[:k]]; vs, cs, ns, fs = [], [], [], []
+    for x, z in g:
+        for _ in range(1 if rng.uniform() < .82 else 2):
+            a = rng.uniform(0, 6.28); s = V(np.cos(a), 0, np.sin(a)); ln = V(np.cos(a + 1.57 + rng.uniform(-.6, .6)), 0, np.sin(a + 1.57)); h = rng.uniform(1.25, 2.7) * (1.15 if var else 1.); w = rng.uniform(.17, .27); b = V(x + rng.uniform(-.3, .3), -.12, z + rng.uniform(-.3, .3)); tip = b + V(0, h, 0) + ln * h * rng.uniform(.12, .5); t = rng.uniform(0, 1); n = unit(V(0, 1, 0) + ln * .25); c0 = mix(hexc('4f7a2e'), hexc('6a9a3a'), t); c1 = mix(hexc('b4d860'), hexc('e6f29a'), t)
+            for sd in (1, -1): o = len(vs); vs += [b - s * w, b + s * w, tip]; cs += [c0, c0, c1]; ns += [unit(n + V(0, .4, 0))] * 3; fs.append([o, o + 1, o + 2] if sd > 0 else [o, o + 2, o + 1])
+    m.add(np.array(vs), np.array(fs), np.array(cs), np.array(ns)); return m.clean()
+UNDER.update(Sward0=lambda: sward(0), Sward1=lambda: sward(1), Butterfly=butterfly, BirdBody=birdbody, BirdWing=birdwing, Leaf=leaf1)

@@ -19,8 +19,9 @@ local AWAY = CFrame.new(0, 30000, 0)
 local SETS = {
 	meadow = { full = 1, { "Grass2", 40 }, { "Grass0", 26 }, { "Flower0", 9 }, { "Flower1", 9 }, { "Flower2", 7 }, { "Flower3", 10 }, { "Pebbles", 2 }, { "Litter", 3 } },
 	jungle = { full = 0.92, { "Fern0", 21 }, { "Fern1", 15 }, { "BigLeaf0", 11 }, { "BigLeaf1", 9 }, { "Grass0", 18 }, { "Grass2", 6 }, { "Flower0", 3 }, { "Flower2", 2 }, { "Flower3", 2 }, { "Bromeliad", 4 }, { "Mushrooms", 2 }, { "Pebbles", 3 }, { "Log", 0.7 }, { "Litter", 5 } },
-	field = { full = 0.75, { "Grass0", 34 }, { "Grass2", 28 }, { "Flower1", 11 }, { "Flower3", 9 }, { "Flower2", 6 }, { "Pebbles", 3 } },
-	savanna = { full = 0.7, { "GrassDry", 74 }, { "Grass0", 10 }, { "Flower1", 6 }, { "Pebbles", 6 } },
+	-- open grassland: a patch of tall grass in every square (the engine's own grass throws shadows and costs ten times as much)
+	field = { full = 0.6, sward = { rgb(214, 246, 178), rgb(232, 250, 180), rgb(198, 238, 168) }, { "Grass0", 24 }, { "Grass2", 10 }, { "Flower1", 18 }, { "Flower3", 14 }, { "Flower2", 9 }, { "Pebbles", 3 } },
+	savanna = { full = 0.5, sward = { rgb(255, 240, 160), rgb(244, 244, 166), rgb(255, 226, 144) }, { "GrassDry", 56 }, { "Grass0", 10 }, { "Flower1", 14 }, { "Pebbles", 6 } },
 	sand = { full = 0.16, { "Shells", 30 }, { "GrassDry", 44 }, { "Pebbles", 16 }, { "Litter", 6 } },
 	mud = { full = 0.62, { "Reeds", 26 }, { "Fern1", 14 }, { "Grass0", 24 }, { "BigLeaf1", 12 }, { "Mushrooms", 4 }, { "Pebbles", 7 }, { "Log", 1.4 }, { "Litter", 6 } },
 	path = { full = 0.16, { "Litter", 34 }, { "Pebbles", 26 }, { "Grass2", 40 } },
@@ -110,15 +111,46 @@ local function near(list, x: number, z: number, r: number): boolean
 	end
 	return false
 end
+local function add(cell, shape: string, at: CFrame, s: Vector3, tint: Color3, quick: boolean)
+	local part = take(shape)
+	part.Color = tint
+	local item = { shape, part, at, s, os.clock() }
+	table.insert(cell.items, item)
+	if quick then
+		part.Size = sizes[shape] * s
+		table.insert(moved, part)
+		table.insert(frames, at * CFrame.new(centres[shape] * s))
+	else
+		growing[item] = true
+	end
+end
 local function fill(cx: number, cz: number, share: number, quick: boolean)
 	local cell = { x = cx, z = cz, items = {} }
 	for n = 1, 2 do
 		-- thick and thin patches a few dozen studs across
 		local patch = math.noise(cx * CELL / 46, cz * CELL / 46, 7.3) * 0.9 + 0.7
-		if rand(cx, cz, n) > patch * share * (if n == 1 then 1 else 0.7) then
+		local thin = rand(cx, cz, n) > patch * share * (if n == 1 then 1 else 0.7)
+		if thin and n == 2 then
 			continue
 		end
 		local x, z = (cx + rand(cx, cz, n + 10)) * CELL, (cz + rand(cx, cz, n + 20)) * CELL
+		if n == 1 then
+			-- the first look at a square asks whether it is grassland: that is covered from edge to edge
+			local mx, mz = (cx + 0.5) * CELL, (cz + 0.5) * CELL
+			local hit = workspace:Raycast(Vector3.new(mx, 420, mz), Vector3.new(0, -500, 0), look)
+			if hit and hit.Material == M.Grass and hit.Instance == workspace.Terrain and hit.Normal.Y > 0.6 and rand(cx, cz, 90) < share + 0.2 then
+				local far = math.sqrt((mx - HUB.X) ^ 2 + (mz - HUB.Z) ^ 2)
+				local tints = (if far > GameData.ZONES[4].from then SETS.savanna else SETS.field).sward :: any
+				local up = hit.Normal
+				local side = up:Cross(Vector3.zAxis).Unit
+				local at = CFrame.fromMatrix(hit.Position, side, up) * CFrame.Angles(0, math.floor(rand(cx, cz, 91) * 4) * math.pi / 2, 0)
+				local s = 0.95 + math.noise(mx / 60, mz / 60, 2) * 0.45
+				add(cell, if rand(cx, cz, 92) < 0.5 then "Sward0" else "Sward1", at, Vector3.new(1, s, 1), tints[math.floor(rand(cx, cz, 93) * #tints) + 1], quick)
+			end
+		end
+		if thin then
+			continue
+		end
 		local skip = false
 		for _, k in kept do
 			if (x - k[1].X) ^ 2 + (z - k[1].Z) ^ 2 < k[2] * k[2] then
@@ -162,22 +194,12 @@ local function fill(cx: number, cz: number, share: number, quick: boolean)
 		if not shape then
 			continue
 		end
-		local part = take(shape)
 		local s = 0.85 + rand(cx, cz, n + 50) * 0.7
 		-- lean half-way with the slope
 		local up = (hit.Normal + Vector3.yAxis).Unit
 		local side = up:Cross(Vector3.zAxis).Unit
 		local at = CFrame.fromMatrix(hit.Position - up * 0.08, side, up) * CFrame.Angles(0, rand(cx, cz, n + 60) * math.pi * 2, 0)
-		part.Color = TINTS[math.floor(rand(cx, cz, n + 70) * #TINTS) + 1]
-		local item = { shape, part, at, s, os.clock() }
-		table.insert(cell.items, item)
-		if quick then
-			part.Size = sizes[shape] * s
-			table.insert(moved, part)
-			table.insert(frames, at * CFrame.new(centres[shape] * s))
-		else
-			growing[item] = true
-		end
+		add(cell, shape, at, Vector3.one * s, TINTS[math.floor(rand(cx, cz, n + 70) * #TINTS) + 1], quick)
 	end
 	return cell
 end
