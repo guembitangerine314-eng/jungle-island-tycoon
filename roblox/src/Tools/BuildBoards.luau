@@ -82,7 +82,7 @@ end
 
 -- halfway between the paths to the camps, so no board blocks the view of one
 for i, b in { { "Income", "Highest Camp Income" }, { "Likes", "Most Liked Camps" }, { "Best", "Rarest Find" } } do
-	local angle = math.rad(({ 67.5, 202.5, 337.5 })[i])
+	local angle = math.rad(({ 67.5, 247.5, 337.5 })[i])
 	local at = HUB + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 25
 	local base = CFrame.lookAt(at, HUB)
 	local m = Instance.new("Model")

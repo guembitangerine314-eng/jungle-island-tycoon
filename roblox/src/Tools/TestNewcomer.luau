@@ -50,10 +50,10 @@ while os.clock() - t0 < 300 do
 	elseif id == "deep" then
 		-- to the start of the trail round whatever stands in the way
 		local path = game:GetService("PathfindingService"):CreatePath({ AgentRadius = 3, AgentCanJump = true })
-		path:ComputeAsync(root.Position, Vector3.new(M.toDeep[1], M.toDeep[2] + 2, M.toDeep[3]))
+		path:ComputeAsync(root.Position, Vector3.new(M.toDeep[7], M.toDeep[8] + 2, M.toDeep[9]))
 		for _, w in path:GetWaypoints() do walk(w.Position, 3) end
 		note("on the trail, path " .. path.Status.Name)
-		for i = 1, #M.toDeep, 3 do walk(Vector3.new(M.toDeep[i], 0, M.toDeep[i + 2]), 7) end note("end of the trail, health " .. math.floor(hum.Health)) pick(true) note("picked")
+		for i = 10, #M.toDeep, 3 do walk(Vector3.new(M.toDeep[i], 0, M.toDeep[i + 2]), 7) end note("end of the trail, health " .. math.floor(hum.Health)) pick(true) note("picked")
 	elseif id == "home" then R.Action:FireServer("GoHome") task.wait(1.5) R.Action:FireServer("PlantBest") task.wait(1)
 	else note("bot stops at " .. tostring(id)) break end
 end

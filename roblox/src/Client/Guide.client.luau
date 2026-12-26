@@ -223,7 +223,7 @@ end)
 -- the nearest point of the trail to the Deep Jungle, while the player is not on it yet
 local function trailStart(at: Vector3): Vector3?
 	local list, best, bestAt = MapData.toDeep, nil, 1e9
-	for i = 1, #list, 3 do
+	for i = 7, #list, 3 do -- the first two points lie on the square with the boards
 		local p = Vector3.new(list[i], list[i + 1], list[i + 2])
 		local d = (p - at).Magnitude
 		if d < bestAt then
@@ -234,8 +234,8 @@ local function trailStart(at: Vector3): Vector3?
 end
 -- a point of the trail some way ahead of the player: the marker leads along the path, not straight at a cliff
 local function trailAhead(at: Vector3): Vector3
-	local list, best, bestAt = MapData.toDeep, 1, 1e9
-	for i = 1, #list, 3 do
+	local list, best, bestAt = MapData.toDeep, 7, 1e9
+	for i = 7, #list, 3 do
 		local d = (Vector3.new(list[i], list[i + 1], list[i + 2]) - at).Magnitude
 		if d < bestAt then
 			best, bestAt = i, d
@@ -295,7 +295,7 @@ local function lay(which: string?)
 	end
 	local points = {}
 	for _, list in if which == "lost" then { MapData.toDeep, MapData.toLost } else { MapData.toDeep } do
-		for i = 1, #list, 3 do
+		for i = if list == MapData.toDeep then 7 else 1, #list, 3 do
 			table.insert(points, Vector3.new(list[i], list[i + 1] + 0.35, list[i + 2]))
 		end
 	end
