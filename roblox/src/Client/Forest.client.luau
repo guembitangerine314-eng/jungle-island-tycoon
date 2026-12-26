@@ -374,6 +374,9 @@ RunService.RenderStepped:Connect(function()
 	end
 	animate(now)
 	flush()
+	if #queue == 0 and nextPlan > now and not stage:GetAttribute("Drawn") then
+		stage:SetAttribute("Drawn", true) -- the loading screen waits for this
+	end
 	if now > nextPosts then
 		nextPosts = now + 0.15
 		local character = player.Character

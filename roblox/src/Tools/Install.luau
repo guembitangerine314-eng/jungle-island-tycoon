@@ -15,6 +15,7 @@ local places = {
 	Shared = folder(game:GetService("ReplicatedStorage"), "Shared"),
 	Server = folder(game:GetService("ServerScriptService"), "Server"),
 	Client = game:GetService("StarterPlayer").StarterPlayerScripts,
+	First = game:GetService("ReplicatedFirst"),
 }
 local report = {}
 for _, item in {
@@ -25,7 +26,7 @@ for _, item in {
 	{ "Client", "Hud", "client", "LocalScript" }, { "Client", "Animals", "client", "LocalScript" }, { "Client", "Supplies", "client", "LocalScript" },
 	{ "Client", "Camps", "client", "LocalScript" }, { "Client", "Events", "client", "LocalScript" }, { "Client", "Store", "client", "LocalScript" },
 	{ "Client", "Rewards", "client", "LocalScript" }, { "Client", "Guide", "client", "LocalScript" }, { "Client", "Owner", "client", "LocalScript" }, { "Client", "Map", "client", "LocalScript" }, { "Client", "Runner", "client", "LocalScript" },
-	{ "Client", "Auras", "client", "LocalScript" }, { "Client", "Sounds", "client", "LocalScript" }, { "Client", "ChatTag", "client", "LocalScript" }, { "Client", "Forest", "client", "LocalScript" }, { "Client", "Undergrowth", "client", "LocalScript" }, { "Client", "Life", "client", "LocalScript" }, { "Client", "Scenery", "client", "LocalScript" },
+	{ "Client", "Auras", "client", "LocalScript" }, { "Client", "Sounds", "client", "LocalScript" }, { "Client", "ChatTag", "client", "LocalScript" }, { "Client", "Forest", "client", "LocalScript" }, { "Client", "Undergrowth", "client", "LocalScript" }, { "Client", "Life", "client", "LocalScript" }, { "Client", "Scenery", "client", "LocalScript" }, { "First", "Loading", "client", "LocalScript" },
 } do
 	local where, name, suffix, class = item[1], item[2], item[3], item[4] or "ModuleScript"
 	local source = HttpService:GetAsync(root .. "src/" .. where .. "/" .. name .. (if suffix then "." .. suffix else "") .. ".luau")

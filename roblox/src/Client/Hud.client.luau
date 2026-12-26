@@ -83,6 +83,10 @@ local function portrait(parent: Instance, plantId: string, variant, size: UDim2,
 		turn = -1.5
 	end
 	model.Parent = view
+	if turn ~= 0 then
+		Ui.fitModel(view, model, Vector3.new(math.cos(0.9 + turn), 0.42, math.sin(0.9 + turn)), 30, size.X.Offset / size.Y.Offset)
+		return view, function() end
+	end
 	local cf, extent = model:GetBoundingBox()
 	local reach = math.max(extent.X, extent.Y, extent.Z)
 	local camera = make("Camera", { FieldOfView = 36 }, view)

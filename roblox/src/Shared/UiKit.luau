@@ -80,6 +80,21 @@ local function paper(props, parent: Instance?)
 	stroke(f, LEATHER, 3)
 	return f
 end
+-- puts a camera in a viewport so that the model just fills it, seen from `dir`. `aspect`: the viewport's width / height
+function Ui.fitModel(view: Instance, model: Model, dir: Vector3, fov: number, aspect: number)
+	local cf, extent = model:GetBoundingBox()
+	dir = dir.Unit
+	local look = CFrame.lookAt(Vector3.zero, -dir)
+	local tall = math.tan(math.rad(fov / 2))
+	local far = 0
+	for i = 0, 7 do
+		local corner_ = Vector3.new(if i % 2 == 0 then -0.5 else 0.5, if i // 2 % 2 == 0 then -0.5 else 0.5, if i // 4 == 0 then -0.5 else 0.5) * extent
+		local c = look:VectorToObjectSpace(cf:VectorToWorldSpace(corner_))
+		far = math.max(far, math.abs(c.X) / (tall * aspect) + c.Z, math.abs(c.Y) / tall + c.Z)
+	end
+	local camera = make("Camera", { FieldOfView = fov, CFrame = CFrame.lookAt(cf.Position + dir * far * 1.03, cf.Position) }, view);
+	(view :: any).CurrentCamera = camera
+end
 -- a drawn coin: brass disc with a darker ring
 local function coin(parent: Instance, size: number, position: UDim2, anchor: Vector2?)
 	local c = make("Frame", { Size = UDim2.fromOffset(size, size), Position = position, AnchorPoint = anchor or Vector2.zero, BackgroundColor3 = BRASS, BorderSizePixel = 0 }, parent)
