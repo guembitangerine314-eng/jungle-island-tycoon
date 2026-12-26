@@ -144,7 +144,7 @@ debug:Invoke(player, { receipt = { key = "pen", purchase = "test-2" } })
 check("a pen slot", peek("penBought") == 1)
 debug:Invoke(player, { receipt = { key = "party", purchase = "test-3" } })
 local ends = game:GetService("ReplicatedStorage"):GetAttribute("PartyEnds") or 0
-check("a Party Rush runs 15 minutes", near(ends - os.time(), GameData.PARTY_SECONDS, 3), ends - os.time())
+check("a Party Rush runs 15 minutes", near(ends - os.time(), 900, 3), ends - os.time())
 act("UseRush")
 check("a Coin Rush starts", peek("rushes") == 2 and peek("rushLeft") > 880)
 local all = 1

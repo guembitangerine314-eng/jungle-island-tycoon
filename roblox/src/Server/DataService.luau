@@ -73,6 +73,7 @@ local function newProfile()
 		giftSeconds = 0, -- seconds played that day
 		giftTaken = 0, -- how many of that day's gifts are taken
 		codes = {}, -- [code] = true: codes already used
+		groupGift = false, -- the gift for joining the group, once
 		dailyDay = 0, -- the last visit reward taken (1..7)
 		dailyLast = 0, -- the UTC day number it was taken on
 		likes = 0, -- Likes this camp has been given, ever

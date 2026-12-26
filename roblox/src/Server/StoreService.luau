@@ -45,13 +45,13 @@ local function grant(player: Player, data, item)
 			data.rushes += 3
 			hooks.say(player, "Your pen cannot get any bigger, so you get 3 Coin Rushes instead.", "good")
 		end
-	elseif item.key == "luck" then
-		hooks.serverLuck(player)
-	elseif item.key == "party" then
-		hooks.partyRush(player)
-	elseif item.key == "rush" then
-		data.rushes += GameData.RUSH_PACK
-		hooks.say(player, GameData.RUSH_PACK .. " Coin Rushes are yours. Start one from the Store when you want.", "good")
+	elseif item.key == "luck" or item.of == "luck" then
+		hooks.serverLuck(player, item.seconds)
+	elseif item.key == "party" or item.of == "party" then
+		hooks.partyRush(player, item.seconds)
+	elseif item.rushes then
+		data.rushes += item.rushes
+		hooks.say(player, item.rushes .. " Coin Rushes are yours. Start one from the Store when you want.", "good")
 	else
 		error("no way to grant " .. item.key)
 	end

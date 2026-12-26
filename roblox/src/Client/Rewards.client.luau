@@ -19,7 +19,7 @@ local shade = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor
 local panel = paper({ Name = "Panel", Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false }, root)
 local _, headLine, closeButton = Ui.panelHead(panel, "Rewards")
 headLine.Text = "Six gifts for playing, one for every day you visit. New ones each day."
-local HEIGHT = 502
+local HEIGHT = 502 + (if GameData.GROUP_ID > 0 then 76 else 0)
 local body = Ui.scroller(panel, 74, HEIGHT)
 Ui.fitPanel(panel, 900, 74 + HEIGHT + 4, body, 74, 4)
 
@@ -114,6 +114,20 @@ box.FocusLost:Connect(function(enter)
 	end
 end)
 
+-- the gift for joining the group, once the game has one
+local groupTake, groupWord = nil, nil
+if GameData.GROUP_ID > 0 then
+	local row = make("Frame", { Name = "Group", Size = UDim2.new(1, -36, 0, 66), Position = UDim2.fromOffset(18, 498), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, body)
+	corner(row, 10)
+	label({ Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(16, 0), Font = Ui.TITLE_FONT, TextSize = 19, Text = "Join our group: " .. GameData.GROUP_GIFT.rushes .. " Coin Rushes for you" }, row)
+	groupTake = chunky(row, UDim2.fromOffset(140, 48), UDim2.new(1, -152, 0, 9), Ui.LEAF, Ui.LEAF_LIP)
+	groupTake.button.Name = "GroupGift"
+	groupWord = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = WHITE, Text = "Take", TextXAlignment = CENTRE }, groupTake.button)
+	groupTake.button.MouseButton1Click:Connect(function()
+		ActionRemote:FireServer("TakeGroupGift")
+	end)
+end
+
 ----------------------------------------------------------------------------------------------------
 local function contents(r): (string, string)
 	if r.coins then
@@ -148,6 +162,11 @@ local function refresh()
 		if not g.taken then
 			nextUp = false
 		end
+	end
+	if groupTake then
+		groupWord.Text = if state.groupGift then "Taken" else "Take"
+		groupTake.button.BackgroundColor3 = if state.groupGift then Ui.IDLE else Ui.LEAF
+		groupTake.holder.BackgroundColor3 = if state.groupGift then Ui.IDLE_LIP else Ui.LEAF_LIP
 	end
 	local daily = state.daily
 	local hours, minutes = math.floor(daily.wait / 3600), math.floor(daily.wait % 3600 / 60)

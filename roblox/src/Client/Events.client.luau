@@ -38,6 +38,8 @@ end
 local luckChip = chip("Server Luck x" .. GameData.SERVER_LUCK_MULT, Ui.LEAF)
 local partyChip = chip("Party Rush x" .. GameData.RUSH_MULT, rgb(214, 120, 70))
 local rushChip = chip("Coin Rush x" .. GameData.RUSH_MULT, Ui.BRASS)
+local updateChip = chip(GameData.NEXT_UPDATE.text, Ui.SKY)
+updateChip.ends = GameData.NEXT_UPDATE.at
 local fresh = true -- a brand-new player: no clock and no announcements until they know what planting is
 ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("State").OnClientEvent:Connect(function(state)
 	rushChip.ends = workspace:GetServerTimeNow() + state.rushLeft
@@ -49,15 +51,16 @@ local function drawChips(now: number)
 	local n = 0
 	for _, c in chips do
 		local left = math.ceil(c.ends - now)
-		c.card.Visible = left > 0
-		if left > 0 then
+		local shown = left > 0 and not (c == updateChip and (fresh or left > 14 * 86400))
+		c.card.Visible = shown
+		if shown then
 			local small = layout.compact
 			c.card.Size = if small then UDim2.fromOffset(194, 28) else UDim2.fromOffset(172, 34)
 			c.card.AnchorPoint = Vector2.new(if small then 0 else 1, 0)
 			c.card.Position = if small then UDim2.fromOffset(12, 252 + n * 34) else UDim2.new(1, -326, 0, 14 + n * 42)
 			c.word.Size, c.word.Position = UDim2.new(1, -20, 1, 0), UDim2.fromOffset(14, 0)
 			c.time.Size, c.time.Position, c.time.TextSize = UDim2.new(1, -12, 1, 0), UDim2.new(), if small then 15 else 17
-			c.time.Text = string.format("%d:%02d", left // 60, left % 60)
+			c.time.Text = if left >= 86400 then left // 86400 .. " d " .. left % 86400 // 3600 .. " h" elseif left >= 3600 then left // 3600 .. " h " .. left % 3600 // 60 .. " m" else string.format("%d:%02d", left // 60, left % 60)
 			n += 1
 		end
 	end

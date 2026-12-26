@@ -150,7 +150,9 @@ headLine.Text = "Every plant, animal and weapon can be reached by playing. Coins
 -- what is bought once and kept, then what runs for a while or can be bought again
 local SECTIONS = { { title = "Yours for good", items = {} }, { title = "Boosts and more", items = {} } }
 for _, item in GameData.STORE do
-	table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
+	if not item.of then
+		table.insert(SECTIONS[if item.kind == "pass" then 1 else 2].items, item)
+	end
 end
 local LIST_HEIGHT = 80
 -- where each card goes: the Starter Pack has a row to itself, the rest stand in pairs
@@ -186,8 +188,23 @@ useRush.button.MouseButton1Click:Connect(function()
 end)
 
 local cards = {}
-local openOdds -- defined below
+local openOdds, sizeButtons -- defined below
 local SWITCH = { auto = { action = "ToggleAuto", off = "autoOff" }, gilded = { action = "ToggleGilded", off = "gildedOff" } } -- passes that can be turned off
+-- a buy button for each size of the same thing: what it holds above, the price below
+function sizeButtons(parent: Instance, item, position: UDim2, width: number)
+	local out = {}
+	for i, one in { item, GameData.storeByKey[item.more] } do
+		local b = chunky(parent, UDim2.fromOffset(width, 46), position + UDim2.fromOffset((i - 1) * (width + 10), 0), Ui.LEAF, Ui.LEAF_LIP)
+		b.button.Name = one.key
+		label({ Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 4), FontFace = Ui.BODY_HEAVY, TextSize = 13, TextColor3 = WHITE, Text = one.label, TextXAlignment = CENTRE }, b.button)
+		local price = label({ Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 19), Font = Ui.TITLE_FONT, TextSize = 17, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, b.button)
+		b.button.MouseButton1Click:Connect(function()
+			ActionRemote:FireServer("Buy", one.key)
+		end)
+		out[i] = { item = one, buy = b, price = price }
+	end
+	return out
+end
 local function starterExtras(card: Frame)
 	for i, bit in { { "pen", GameData.STARTER.pen .. " pen slot" }, { "rush", GameData.STARTER.rushes .. " Coin Rushes" }, { "starter", "Banner" } } do
 		local x = 430 + (i - 1) * 88
@@ -221,6 +238,12 @@ local function buildCard(item, x: number, y: number, width: number)
 		end
 	end)
 	cards[item.key] = { card = card, note = note, buy = buy, word = word }
+	if item.more and not item.random then
+		-- the small pack and the big one, side by side
+		buy.holder.Visible = false
+		note.Visible = false
+		cards[item.key].sizes = sizeButtons(card, item, UDim2.fromOffset(108, 80), 150)
+	end
 	if width > 426 then
 		text.Size = UDim2.fromOffset(300, 60)
 		starterExtras(card)
@@ -240,10 +263,8 @@ local oddsPage = make("Frame", { Name = "Odds", Size = UDim2.new(1, 0, 0, 480), 
 picture(oddsPage, "luck", UDim2.fromOffset(18, 12))
 local oddsTitle = label({ Size = UDim2.fromOffset(440, 30), Position = UDim2.fromOffset(116, 12), Font = Ui.TITLE_FONT, TextSize = 26, Text = "" }, oddsPage)
 local oddsText = label({ Size = UDim2.fromOffset(440, 50), Position = UDim2.fromOffset(116, 44), TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, oddsPage)
-local oddsBuy = chunky(oddsPage, UDim2.fromOffset(160, 52), UDim2.fromOffset(714, 14), Ui.LEAF, Ui.LEAF_LIP)
-oddsBuy.button.Name = "Buy"
-local oddsBuyWord = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = WHITE, Text = "", TextXAlignment = CENTRE }, oddsBuy.button)
-local back = chunky(oddsPage, UDim2.fromOffset(120, 52), UDim2.fromOffset(584, 14), Ui.LEATHER, Ui.LEATHER_DARK)
+local oddsSizes = sizeButtons(oddsPage, GameData.storeByKey.luck, UDim2.fromOffset(612, 14), 128)
+local back = chunky(oddsPage, UDim2.fromOffset(266, 36), UDim2.fromOffset(612, 68), Ui.LEATHER, Ui.LEATHER_DARK)
 back.button.Name = "Back"
 label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 21, TextColor3 = Ui.PAPER, Text = "Back", TextXAlignment = CENTRE }, back.button)
 
@@ -313,7 +334,7 @@ local function fillOdds()
 	end
 	fill(variantRows, v0, v1)
 	fill(tierRows, t0, t1)
-	fine.Text = (if running then "Server Luck is running already: another one adds 15 minutes, not more luck. " else "")
+	fine.Text = (if running then "Server Luck is running already: another one adds time, not more luck. " else "")
 		.. string.format("Worked out for you, where you stand now (%s): Luck x%.2f, and x%.2f with it.", GameData.ZONES[state.zone].name, now, with)
 		.. " Rings multiply Luck: " .. RING_LUCK .. "."
 		.. (if event then " " .. event.name .. " is counted in." else "")
@@ -339,11 +360,6 @@ local function closeOdds()
 	body.CanvasSize = UDim2.fromOffset(0, LIST_HEIGHT)
 end
 back.button.MouseButton1Click:Connect(closeOdds)
-oddsBuy.button.MouseButton1Click:Connect(function()
-	if shownItem then
-		ActionRemote:FireServer("Buy", shownItem.key)
-	end
-end)
 
 ----------------------------------------------------------------------------------------------------
 -- prices, straight from Roblox
@@ -368,6 +384,9 @@ function refresh()
 	useRush.holder.BackgroundColor3 = if state.rushes > 0 then Ui.LEAF_LIP else Ui.IDLE_LIP
 	for _, item in GameData.STORE do
 		local c = cards[item.key]
+		if not c then
+			continue
+		end
 		local owned = item.kind == "pass" and state.passes[item.key] == true
 		local full = item.key == "pen" and state.penBought >= GameData.PEN_BUY_MAX
 		local blocked = item.random and state.restricted
@@ -393,13 +412,23 @@ function refresh()
 		if item.key == "pen" then
 			note = "Bought " .. state.penBought .. " of " .. GameData.PEN_BUY_MAX
 		end
+		if c.sizes then
+			for _, one in c.sizes do
+				local p = priceText(one.item)
+				one.price.Text = p or "Soon"
+				one.buy.button.BackgroundColor3 = if p then Ui.LEAF else Ui.IDLE
+				one.buy.holder.BackgroundColor3 = if p then Ui.LEAF_LIP else Ui.IDLE_LIP
+			end
+		end
 		c.word.Text = text
 		c.note.Text = note
 		c.buy.button.BackgroundColor3 = if live then Ui.LEAF else Ui.IDLE
 		c.buy.holder.BackgroundColor3 = if live then Ui.LEAF_LIP else Ui.IDLE_LIP
 	end
 	if shownItem then
-		oddsBuyWord.Text = priceText(shownItem) or "Soon"
+		for _, one in oddsSizes do
+			one.price.Text = priceText(one.item) or "Soon"
+		end
 		fillOdds()
 	end
 end

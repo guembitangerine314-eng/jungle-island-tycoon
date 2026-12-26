@@ -788,7 +788,7 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inp
 	stroke(card, LEATHER, 3)
 	local key = make("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = LEATHER, BorderSizePixel = 0 }, card)
 	corner(key, 7)
-	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = if isTouch then 13 else 20, TextColor3 = PAPER, Text = if isTouch then "TAP" else "E", TextXAlignment = Enum.TextXAlignment.Center }, key)
+	label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = if isTouch then 13 else 20, TextColor3 = PAPER, Text = if isTouch then "TAP" elseif inputType == Enum.ProximityPromptInputType.Gamepad then "X" else "E", TextXAlignment = Enum.TextXAlignment.Center }, key)
 	local fill = make("Frame", { Size = UDim2.new(0, 0, 0, 4), Position = UDim2.new(0, 8, 1, -7), BackgroundColor3 = LEAF, BorderSizePixel = 0 }, card)
 	corner(fill, 4)
 	label({ Size = UDim2.new(1, -56, 0, 22), Position = UDim2.fromOffset(50, 5), Font = TITLE_FONT, TextSize = 18, Text = prompt.ActionText, TextTruncate = Enum.TextTruncate.AtEnd }, card)

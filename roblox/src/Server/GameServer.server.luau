@@ -53,6 +53,8 @@ local serverLuckEnds = 0 -- os.time() when the bought Luck x2 runs out; everyone
 local partyEnds = 0 -- the same for the bought double income
 local zoneOf = {} -- [Player] = which ring of GameData.ZONES they stand in
 local plotOf = {} -- [Player] = their camp
+local lastSpot = {} -- [Player] = { where, when }: to notice someone crossing the island faster than legs can
+local tooFast = {} -- [Player] = os.clock() until which they pick nothing
 
 local function ringOf(position: Vector3): number
 	return GameData.zoneAt(((position - HUB) * Vector3.new(1, 0, 1)).Magnitude)
@@ -253,6 +255,7 @@ local function sendState(player: Player)
 		indexSeen = data.indexSeen == true,
 		daily = dailyState(data),
 		gifts = RewardService.state(data, baseIncomeOf(data)),
+		groupGift = data.groupGift,
 		pen = GameData.countOf(data.pen),
 		penSlots = GameData.penSlots(data.passes, data.penBought),
 		kills = data.kills,
@@ -521,6 +524,7 @@ local function moveToCamp(player: Player)
 		local spawnPart = plot.model:FindFirstChild("Spawn", true)
 		if spawnPart then
 			character:PivotTo(spawnPart.CFrame + Vector3.new(0, 4, 0))
+			lastSpot[player] = nil
 		end
 	end
 end
@@ -741,6 +745,9 @@ function gather(player: Player, model: Model)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root or (root.Position - model:GetPivot().Position).Magnitude > GameData.GATHER_RANGE then
 		return
+	end
+	if os.clock() < (tooFast[player] or 0) then
+		return -- they did not walk here
 	end
 	if #data.bag >= GameData.BAG_MAX then
 		toast(player, "Your bag is full. Go home to plant and sell.", "bad")
@@ -1082,6 +1089,7 @@ function actions.Visit(player, _data, userId)
 	-- in front of the sign, looking at the camp
 	local at = plot.model:GetPivot() * CFrame.new(-1, 0, -46)
 	character:PivotTo(CFrame.lookAt(at.Position, plot.model:GetPivot().Position * Vector3.new(1, 0, 1) + Vector3.new(0, at.Position.Y, 0)))
+	lastSpot[player] = nil
 end
 
 -- a Coin Rush: camp income x2 for 15 minutes of play. Starting another adds its time.
@@ -1146,6 +1154,25 @@ function actions.TakeGift(player, data)
 	end
 	hand(player, data, { coins = gift.income and GameData.giftCoins(data.giftTaken, baseIncomeOf(data)), rushes = gift.rushes, tier = gift.tier, variant = gift.variant }, "Gift " .. data.giftTaken)
 	Track.event(player, "Gift", data.giftTaken)
+end
+
+function actions.TakeGroupGift(player, data)
+	if GameData.GROUP_ID == 0 or data.groupGift then
+		return
+	end
+	local ok, member = pcall(function()
+		return player:IsInGroupAsync(GameData.GROUP_ID)
+	end)
+	if not ok or not member then
+		toast(player, "Join our group first: it is on the game's page. Then come back and take it.")
+		return
+	end
+	if data.groupGift then
+		return -- pressed twice while Roblox was answering
+	end
+	data.groupGift = true
+	hand(player, data, GameData.GROUP_GIFT, "Group gift")
+	Track.event(player, "GroupGift")
 end
 
 local codeTries = {} -- [Player] = os.clock() of the last try
@@ -1502,16 +1529,16 @@ StoreService.start({
 		end
 		sendState(player)
 	end,
-	serverLuck = function(player: Player)
-		serverLuckEnds = math.max(serverLuckEnds, os.time()) + GameData.SERVER_LUCK_SECONDS
+	serverLuck = function(player: Player, seconds: number)
+		serverLuckEnds = math.max(serverLuckEnds, os.time()) + seconds
 		ReplicatedStorage:SetAttribute("ServerLuckEnds", serverLuckEnds)
 		NotifyRemote:FireAllClients({ kind = "serverLuck", who = player.DisplayName, minutes = math.ceil((serverLuckEnds - os.time()) / 60) })
 		for other in DataService.all() do
 			sendState(other)
 		end
 	end,
-	partyRush = function(player: Player)
-		partyEnds = math.max(partyEnds, os.time()) + GameData.PARTY_SECONDS
+	partyRush = function(player: Player, seconds: number)
+		partyEnds = math.max(partyEnds, os.time()) + seconds
 		ReplicatedStorage:SetAttribute("PartyEnds", partyEnds)
 		NotifyRemote:FireAllClients({ kind = "partyRush", who = player.DisplayName, minutes = math.ceil((partyEnds - os.time()) / 60) })
 		for other in DataService.all() do
@@ -1600,6 +1627,8 @@ Players.PlayerRemoving:Connect(function(player)
 	lastSafe[player] = nil
 	zoneOf[player] = nil
 	codeTries[player] = nil
+	lastSpot[player] = nil
+	tooFast[player] = nil
 	FriendService.left(player)
 	DropService.forget(player)
 	local leavingData = DataService.get(player)
@@ -1645,6 +1674,15 @@ task.spawn(function()
 				if floor ~= Enum.Material.Air and floor ~= Enum.Material.Water and root.Position.Y > 2 and (not craterAt or ((root.Position - craterAt) * Vector3.new(1, 0, 1)).Magnitude > 84) then
 					lastSafe[player] = root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 				end
+				-- the fastest run is 37 studs a second; three times that leaves room for lag and long falls
+				local spot, now = lastSpot[player], os.clock()
+				if spot then
+					local moved = ((root.Position - spot[1]) * Vector3.new(1, 0, 1)).Magnitude
+					if moved > 60 and moved / math.max(now - spot[2], 0.1) > 110 then
+						tooFast[player] = now + 5
+					end
+				end
+				lastSpot[player] = { root.Position, now }
 				local zone = ringOf(root.Position)
 				if zone ~= zoneOf[player] then
 					zoneOf[player] = zone
@@ -1745,12 +1783,12 @@ OwnerService.start({
 		end
 	end,
 	luck = function(who: string)
-		serverLuckEnds = math.max(serverLuckEnds, os.time()) + GameData.SERVER_LUCK_SECONDS
+		serverLuckEnds = math.max(serverLuckEnds, os.time()) + GameData.storeByKey.luck.seconds
 		ReplicatedStorage:SetAttribute("ServerLuckEnds", serverLuckEnds)
 		NotifyRemote:FireAllClients({ kind = "serverLuck", who = who, minutes = math.ceil((serverLuckEnds - os.time()) / 60) })
 	end,
 	party = function(who: string)
-		partyEnds = math.max(partyEnds, os.time()) + GameData.PARTY_SECONDS
+		partyEnds = math.max(partyEnds, os.time()) + GameData.storeByKey.party.seconds
 		ReplicatedStorage:SetAttribute("PartyEnds", partyEnds)
 		NotifyRemote:FireAllClients({ kind = "partyRush", who = who, minutes = math.ceil((partyEnds - os.time()) / 60) })
 	end,

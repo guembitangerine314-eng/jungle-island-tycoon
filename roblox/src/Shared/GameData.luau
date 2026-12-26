@@ -398,9 +398,7 @@ end
 ----------------------------------------------------------------------------------------------------
 GameData.RUSH_MULT = 2 -- a Coin Rush doubles camp income
 GameData.RUSH_SECONDS = 900
-GameData.PARTY_SECONDS = 900 -- the same for every camp on the server
 GameData.SERVER_LUCK_MULT = 2
-GameData.SERVER_LUCK_SECONDS = 900
 GameData.DOUBLE_MULT = 2
 GameData.VIP_MULT = 1.2
 GameData.AUTO_RANGE = 12 -- studs
@@ -408,7 +406,6 @@ GameData.OFFLINE_CAP_PASS = 24 * 3600
 GameData.OFFLINE_RATE_PASS = 1 / 2
 GameData.HOME_COOLDOWN_PASS = 60
 GameData.PEN_BUY_MAX = 5
-GameData.RUSH_PACK = 3
 GameData.STARTER = { pen = 1, rushes = 3 }
 GameData.STORE = {
 	{ key = "starter", kind = "pass", id = 0, plan = 49, name = "Starter Pack",
@@ -425,12 +422,16 @@ GameData.STORE = {
 		text = "To Camp works every 1 minute instead of every 6." },
 	{ key = "gilded", kind = "pass", id = 0, plan = 149, name = "Gilded Camp",
 		text = "Gold rails, a marble deck and lanterns. Looks only. Turn it on and off here." },
-	{ key = "rush", kind = "product", id = 0, plan = 49, name = "3 Coin Rushes",
+	-- products can be bought again and again. `more` is the bigger pack of the same thing, about a quarter cheaper; it shares the card.
+	{ key = "rush", kind = "product", id = 0, plan = 49, name = "Coin Rushes", label = "3 rushes", rushes = 3, more = "rush12",
 		text = "Each one makes your camp earn x2 for 15 minutes. Start them when you want." },
-	{ key = "party", kind = "product", id = 0, plan = 79, name = "Party Rush",
-		text = "Every camp on this server earns x2 for 15 minutes, yours too. Buying again adds 15 minutes." },
-	{ key = "luck", kind = "product", id = 0, plan = 99, name = "Server Luck", random = true, -- changes odds: full odds shown, hidden where restricted
-		text = "Luck x2 for everyone on this server for 15 minutes. Buying again adds 15 minutes." },
+	{ key = "rush12", of = "rush", kind = "product", id = 0, plan = 149, name = "12 Coin Rushes", label = "12 rushes", rushes = 12 },
+	{ key = "party", kind = "product", id = 0, plan = 79, name = "Party Rush", label = "15 min", seconds = 900, more = "party60",
+		text = "Every camp on this server earns x2, yours too. Buying again adds the time on top." },
+	{ key = "party60", of = "party", kind = "product", id = 0, plan = 239, name = "Party Rush, 1 hour", label = "1 hour", seconds = 3600 },
+	{ key = "luck", kind = "product", id = 0, plan = 99, name = "Server Luck", label = "15 min", seconds = 900, more = "luck60", random = true, -- changes odds: full odds shown, hidden where restricted
+		text = "Luck x2 for everyone on this server, for 15 minutes or 1 hour. Buying again adds the time on top." },
+	{ key = "luck60", of = "luck", kind = "product", id = 0, plan = 299, name = "Server Luck, 1 hour", label = "1 hour", seconds = 3600, random = true },
 	{ key = "pen", kind = "product", id = 0, plan = 99, name = "Pen Slot",
 		text = "Room for 1 more animal in your pen, for good. You can buy up to 5." },
 }
@@ -462,6 +463,10 @@ end
 -- playtime gifts: six a day (UTC), counted in minutes played that day. The last one comes at 45 minutes, and then that is it for today.
 -- `income`: minutes of the camp's own income, never less than `floor`
 ----------------------------------------------------------------------------------------------------
+GameData.GROUP_ID = 0 -- the Roblox group the game belongs to. Once set, members can take the gift below, once.
+GameData.GROUP_GIFT = { rushes = 2 }
+-- the next update, for the chip under the event clock. `at`: unix seconds; in the past = not shown
+GameData.NEXT_UPDATE = { at = 0, text = "Update" }
 GameData.GIFTS = {
 	{ minutes = 2, income = 3, floor = 200 },
 	{ minutes = 6, income = 5, floor = 800 },

@@ -239,16 +239,25 @@ end
 do
 	local GD = GameData
 	local t = {}
-	for _, item in GD.STORE do t[item.key] = item.text assert(item.kind == "pass" or item.kind == "product") end
+	for _, item in GD.STORE do t[item.key] = item.text assert((item.kind == "pass" or item.kind == "product") and (item.text or item.of) and item.plan > 0) end
 	local function has(key, text) check("Store text: " .. key .. " says " .. text, t[key]:find(text, 1, true) ~= nil) end
 	has("starter", GD.STARTER.pen .. " more pen slot") has("starter", GD.STARTER.rushes .. " Coin Rushes")
 	has("double", "x" .. GD.DOUBLE_MULT) has("vip", "x" .. GD.VIP_MULT) has("auto", GD.AUTO_RANGE .. " studs")
 	has("offline", GD.OFFLINE_CAP_PASS / 3600 .. " hours instead of " .. GD.OFFLINE_CAP_SECONDS / 3600)
 	has("offline", "1/" .. 1 / GD.OFFLINE_RATE_PASS .. " instead of 1/" .. math.round(1 / GD.OFFLINE_RATE))
 	has("travel", "every " .. GD.HOME_COOLDOWN_PASS / 60 .. " minute instead of every " .. GD.HOME_COOLDOWN / 60)
-	has("rush", "x" .. GD.RUSH_MULT) has("rush", GD.RUSH_SECONDS / 60 .. " minutes") has("party", GD.PARTY_SECONDS / 60 .. " minutes") has("party", "x" .. GD.RUSH_MULT)
-	check("the pack holds what its name says", GD.storeByKey.rush.name:find("^" .. GD.RUSH_PACK .. " ") ~= nil)
-	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("luck", GD.SERVER_LUCK_SECONDS / 60 .. " minutes")
+	has("rush", "x" .. GD.RUSH_MULT) has("rush", GD.RUSH_SECONDS / 60 .. " minutes") has("party", "x" .. GD.RUSH_MULT)
+	for _, item in GD.STORE do
+		if item.rushes then check("label of " .. item.key, item.label == item.rushes .. " rushes") end
+		if item.seconds then check("label of " .. item.key, item.label == (if item.seconds >= 3600 then item.seconds / 3600 .. " hour" else item.seconds / 60 .. " min")) end
+		if item.more then
+			local big = GD.storeByKey[item.more]
+			local times = (big.rushes or big.seconds) / (item.rushes or item.seconds)
+			local off = 1 - big.plan / (item.plan * times)
+			check("the bigger " .. item.key .. " is 20 to 30% cheaper", big.of == item.key and off >= 0.2 and off <= 0.3, math.floor(off * 100 + 0.5) .. "%")
+		end
+	end
+	has("pen", "up to " .. GD.PEN_BUY_MAX) has("luck", "Luck x" .. GD.SERVER_LUCK_MULT) has("luck", GD.storeByKey.luck.seconds / 60 .. " minutes or 1 hour")
 	check("passes multiply: both is x2.4, none is x1", near(GD.passMult({ double = true, vip = true }), 2.4) and GD.passMult({}) == 1)
 	check("pen slots: 6 to 12", GD.penSlots({}, 0) == 6 and GD.penSlots({ starter = true }, GD.PEN_BUY_MAX) == 12)
 	for _, l in { 1, 1.7, 3.3 } do
