@@ -165,7 +165,7 @@ local function fill(cx: number, cz: number, share: number, quick: boolean)
 		local part = take(shape)
 		local s = 0.8 + rand(cx, cz, n + 50) * 0.6
 		-- lean half-way with the slope
-		local up = (hit.Normal + Vector3.yAxis):Unit()
+		local up = (hit.Normal + Vector3.yAxis).Unit
 		local side = up:Cross(Vector3.zAxis).Unit
 		local at = CFrame.fromMatrix(hit.Position - up * 0.08, side, up) * CFrame.Angles(0, rand(cx, cz, n + 60) * math.pi * 2, 0)
 		part.Color = TINTS[math.floor(rand(cx, cz, n + 70) * #TINTS) + 1]
