@@ -56,12 +56,12 @@ local function frond(at: UDim2, turn: number, length: number, bend: number, dark
 		a += math.rad(bend) / n
 		x += math.sin(a) * length / n
 		y -= math.cos(a) * length / n
-		local reach = length * 0.4 * math.sin(math.pi * (0.14 + 0.82 * t)) ^ 0.85
+		local reach = length * 0.34 * math.sin(math.pi * (0.16 + 0.8 * t)) ^ 0.8
 		for _, side in { -1, 1 } do
 			local dir = a + side * math.rad(58 - 26 * t)
 			local dx, dy = math.sin(dir), -math.cos(dir)
 			local leaf = make("Frame", {
-				Position = UDim2.fromOffset(x + dx * reach / 2, y + dy * reach / 2), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(reach, length * 0.062),
+				Position = UDim2.fromOffset(x + dx * reach / 2, y + dy * reach / 2), AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(reach, length * 0.05),
 				Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = (if side < 0 then dark else light):Lerp(rgb(214, 236, 120), t * 0.16), BorderSizePixel = 0, ZIndex = layer,
 			}, holder)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, leaf)
@@ -71,33 +71,33 @@ local function frond(at: UDim2, turn: number, length: number, bend: number, dark
 end
 local D1, L1, D2, L2 = rgb(14, 70, 48), rgb(20, 88, 56), rgb(28, 112, 58), rgb(58, 150, 66)
 -- behind the name
-frond(UDim2.fromScale(0.16, 1.04), -8, 640, 24, D1, L1, 2, Vector2.new(-0.3, 0.5))
-frond(UDim2.fromScale(0.34, 1.08), 10, 560, -30, D1, L1, 2, Vector2.new(-0.1, 0.6))
-frond(UDim2.fromScale(0.68, 1.08), -12, 580, 26, D1, L1, 2, Vector2.new(0.1, 0.6))
-frond(UDim2.fromScale(0.86, 1.04), 6, 650, -26, D1, L1, 2, Vector2.new(0.3, 0.5))
+frond(UDim2.fromScale(0.16, 1.04), -8, 520, 24, D1, L1, 2, Vector2.new(-0.3, 0.5))
+frond(UDim2.fromScale(0.34, 1.08), 10, 430, -30, D1, L1, 2, Vector2.new(-0.1, 0.6))
+frond(UDim2.fromScale(0.68, 1.08), -12, 440, 26, D1, L1, 2, Vector2.new(0.1, 0.6))
+frond(UDim2.fromScale(0.86, 1.04), 6, 520, -26, D1, L1, 2, Vector2.new(0.3, 0.5))
 -- in front, hanging in from the corners
-frond(UDim2.fromScale(-0.02, -0.06), 128, 720, -34, D2, L2, 8, Vector2.new(-0.45, -0.3))
-frond(UDim2.fromScale(-0.05, 0.3), 98, 560, 22, D2, L2, 7, Vector2.new(-0.5, 0))
-frond(UDim2.fromScale(1.02, -0.06), -128, 720, 34, L2, D2, 8, Vector2.new(0.45, -0.3))
-frond(UDim2.fromScale(1.05, 0.3), -98, 560, -22, L2, D2, 7, Vector2.new(0.5, 0))
-frond(UDim2.fromScale(-0.03, 1.06), 48, 700, 30, D2, L2, 8, Vector2.new(-0.45, 0.35))
-frond(UDim2.fromScale(1.03, 1.06), -48, 700, -30, L2, D2, 8, Vector2.new(0.45, 0.35))
+frond(UDim2.fromScale(-0.02, -0.06), 122, 560, -34, D2, L2, 8, Vector2.new(-0.45, -0.3))
+frond(UDim2.fromScale(-0.05, 0.3), 98, 400, 22, D2, L2, 7, Vector2.new(-0.5, 0))
+frond(UDim2.fromScale(1.02, -0.06), -122, 560, 34, L2, D2, 8, Vector2.new(0.45, -0.3))
+frond(UDim2.fromScale(1.05, 0.3), -98, 400, -22, L2, D2, 7, Vector2.new(0.5, 0))
+frond(UDim2.fromScale(-0.03, 1.06), 50, 520, 30, D2, L2, 8, Vector2.new(-0.45, 0.35))
+frond(UDim2.fromScale(1.03, 1.06), -50, 520, -30, L2, D2, 8, Vector2.new(0.45, 0.35))
 
 ----------------------------------------------------------------------------------------------------
 -- the name, the bar and a line worth knowing
 ----------------------------------------------------------------------------------------------------
-local centre = make("Frame", { Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(900, 360), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 5 }, root)
+local centre = make("Frame", { Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(900, 360), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 10 }, root)
 local scale = scaled(centre)
 local function word(text: string, size: number, y: number, color: Color3, edge: number)
-	local l = make("TextLabel", { Size = UDim2.new(1, 0, 0, size), Position = UDim2.fromOffset(0, y), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextSize = size, TextColor3 = color, Text = text, ZIndex = 5 }, centre)
+	local l = make("TextLabel", { Size = UDim2.new(1, 0, 0, size), Position = UDim2.fromOffset(0, y), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextSize = size, TextColor3 = color, Text = text, ZIndex = 10 }, centre)
 	make("UIStroke", { Color = rgb(46, 30, 18), Thickness = edge, LineJoinMode = Enum.LineJoinMode.Round }, l)
 	return l
 end
 word("Jungle Island", 124, 0, rgb(255, 248, 226), 9)
 word("Tycoon", 82, 122, rgb(255, 204, 72), 8)
-local bar = make("Frame", { Size = UDim2.fromOffset(460, 26), Position = UDim2.new(0.5, 0, 0, 248), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = rgb(46, 30, 18), BorderSizePixel = 0, ZIndex = 5 }, centre)
+local bar = make("Frame", { Size = UDim2.fromOffset(460, 26), Position = UDim2.new(0.5, 0, 0, 248), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = rgb(46, 30, 18), BorderSizePixel = 0, ZIndex = 10 }, centre)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, bar)
-local fill = make("Frame", { Size = UDim2.new(0, 18, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = rgb(255, 204, 72), BorderSizePixel = 0, ZIndex = 6 }, bar)
+local fill = make("Frame", { Size = UDim2.new(0, 18, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = rgb(255, 204, 72), BorderSizePixel = 0, ZIndex = 11 }, bar)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
 local TIPS = {
 	"A column of light marks a rare plant.",
@@ -108,7 +108,7 @@ local TIPS = {
 }
 local tip = make("TextLabel", {
 	Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 292), BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Bold),
-	TextSize = 25, TextColor3 = rgb(236, 244, 214), Text = TIPS[math.random(#TIPS)], ZIndex = 5,
+	TextSize = 25, TextColor3 = rgb(236, 244, 214), Text = TIPS[math.random(#TIPS)], ZIndex = 10,
 }, centre)
 
 ----------------------------------------------------------------------------------------------------
