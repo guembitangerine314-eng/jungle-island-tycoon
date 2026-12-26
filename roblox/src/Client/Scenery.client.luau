@@ -378,8 +378,9 @@ end
 ----------------------------------------------------------------------------------------------------
 local FALL, FALL_WAY = V3(-286.9, 0, -305.9), V3(0.9112, 0, 0.4119)
 local ACROSS = V3(-FALL_WAY.Z, 0, FALL_WAY.X)
-put(stage, "cFall", CF(FALL), 1, { Transparency = 0.06 })
-put(stage, "cStrands", CF(FALL), 1, { Transparency = 0.45 })
+local fall = put(stage, "cFall", CF(FALL), 1, { Transparency = 0.06 })
+local strands = put(stage, "cStrands", CF(FALL), 1, { Transparency = 0.45 })
+local fallAt, strandsAt = fall.CFrame, strands.CFrame
 local foam = put(stage, "cFoam", CF(FALL), 1)
 local rainbow = put(stage, "cRainbow", CF(FALL), 1, { Transparency = 0.86 })
 local foamAt = foam.CFrame
@@ -402,7 +403,7 @@ do
 		local ahead = (FALL_WAY * (q[1] - p[1]) + V3(0, q[2] - p[2], 0)).Unit * (if line[i + 1] then 1 else -1)
 		local pin = Instance.new("Attachment")
 		pin.Parent = anchor
-		pin.WorldCFrame = CFrame.fromMatrix(at, ahead, ACROSS:Cross(ahead), ACROSS)
+		pin.WorldCFrame = CFrame.fromMatrix(at, ahead, ACROSS, ahead:Cross(ACROSS))
 		pins[i] = pin
 	end
 	for i = 1, #pins - 1 do
@@ -450,6 +451,7 @@ do
 end
 local PIT = V3(610, 0, -570)
 local lava = put(stage, "cLava", CF(PIT), 1)
+local lavaAt = lava.CFrame
 put(stage, "cLake", CF(PIT + V3(0, 215.35, 0)), 1)
 do
 	local vent = Instance.new("Part")
@@ -533,6 +535,10 @@ RunService.RenderStepped:Connect(function()
 			light[1].Enabled = dark and (HUB - eye).Magnitude < 260
 		end
 		local wet = (FALL - eye).Magnitude < 420
+		-- far ground is drawn in big rough triangles: lift both sights clear of it
+		local clear = math.clamp(((FALL - eye).Magnitude - 380) / 300, 0, 1) * 7
+		fall.CFrame, strands.CFrame = fallAt + FALL_WAY * clear, strandsAt + FALL_WAY * clear
+		lava.CFrame = lavaAt + V3(0, math.clamp(((PIT - eye).Magnitude - 520) / 400, 0, 1) * 6, 0)
 		for _, r in running do
 			r.Enabled = wet
 		end

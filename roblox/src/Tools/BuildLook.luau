@@ -3,7 +3,7 @@ local Lighting = game:GetService("Lighting")
 local terrain = workspace.Terrain
 
 local colors = {
-	Grass = Color3.fromRGB(126, 162, 64), -- open grassland, bamboo floor, plateau top
+	Grass = Color3.fromRGB(106, 148, 62), -- open grassland, bamboo floor, plateau top
 	LeafyGrass = Color3.fromRGB(96, 148, 58), -- jungle floor
 	Sand = Color3.fromRGB(238, 216, 164),
 	Mud = Color3.fromRGB(122, 92, 60),

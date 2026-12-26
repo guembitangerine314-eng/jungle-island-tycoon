@@ -53,7 +53,7 @@ def lava():
     for k, L in enumerate(paths()):
         n = len(L); t = np.linspace(0, 1, n); T = np.gradient(L, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); S = np.stack([-T[:, 1], T[:, 0]], 1); w = 4.7 + 2.3 * noise(np.stack([t * 9 + k * 5, t * 0, t * 0], 1), 3) + 3.6 * np.clip((t - .82) / .18, 0, 1) + 2 * np.clip((.12 - t) / .12, 0, 1); w = w * np.clip((1 - t) * 14, .25, 1); W.append((L, w)); P = np.zeros((n, 7, 3)); C = np.zeros((n, 7, 3)); crust, red, hot, white = H('5a1408'), H('e23a0a'), H('ff8a1c'), H('ffe48a')
         for j, e in enumerate((-1.25, -.9, -.45, 0, .45, .9, 1.25)):
-            x = L + S * (w * e)[:, None]; h = height(x[:, 0], x[:, 1]); hc = height(L[:, 0], L[:, 1]); lift = (-.7, .75, 1.15, 1.3, 1.15, .75, -.7)[j]; P[:, j] = np.stack([x[:, 0], np.maximum(h, hc - 1.5 * abs(e) - .5) + lift if abs(e) < 1 else h + lift, x[:, 1]], 1) - PIT
+            x = L + S * (w * e)[:, None]; h = height(x[:, 0], x[:, 1]); hc = height(L[:, 0], L[:, 1]); lift = (-.9, 1.5, 2.5, 2.9, 2.5, 1.5, -.9)[j]; P[:, j] = np.stack([x[:, 0], np.maximum(h, hc - 1.5 * abs(e) - .5) + lift if abs(e) < 1 else h + lift, x[:, 1]], 1) - PIT
             q = noise(np.stack([t * n * .55 + k * 7, np.full(n, e * 1.7), t * 0], 1), 5) + .6 * noise(np.stack([t * n * 1.3, np.full(n, e * 3.), t * 0 + k], 1), 8); g = np.clip(1.05 - abs(e) * .95 + .42 * q, 0, 1); C[:, j] = np.where(g[:, None] < .35, mix(crust, red, g / .35), np.where(g[:, None] < .7, mix(red, hot, (g - .35) / .35), mix(hot, white, (g - .7) / .3)))
         _grid(m, P, C, True)
     return m, W

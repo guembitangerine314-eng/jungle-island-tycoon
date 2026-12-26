@@ -19,7 +19,7 @@ def trunk(m, path, r0, r1, sides=8, butt=0, fins=5, tone='warm', moss=6., n=7, s
     p = curve(path, n); t = np.linspace(0, 1, n); H = p[-1][1]
     # more rings near the ground, where the roots flare
     p = curve(path, 24); y = p[:, 1]; want = np.concatenate([[path[0][1]], H * np.linspace(0, 1, n) ** 1.7]); n += 1; t = np.linspace(0, 1, n); idx = np.interp(want, y, np.arange(24)); p = np.stack([np.interp(idx, np.arange(24), p[:, k]) for k in range(3)], 1)
-    up = np.maximum(want, 0); r = r0 + (r1 - r0) * (up / H) ** .8; r = r * (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6))
+    up = np.maximum(want, 0); r = r0 + (r1 - r0) * (up / H) ** .8; r = r * (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6)); r[-1] *= .35
     note('path', p, r / (1 + .55 * flare * np.exp(-np.maximum(want, -.8) / 1.6))); ph = np.random.RandomState(seed).uniform(0, 6)
     shp = (lambda t_, a: 1 + butt * np.exp(-np.interp(t_, t, up) / (2.2 + butt * 1.3)) * np.clip(np.cos((a + ph) * fins), 0, 1) ** 1.5) if butt else None
     v, f, nn, tt, a = tube(p, r, sides, shp, cap=False)
@@ -154,18 +154,18 @@ def frond(m, base, az, el, length, width, seg, droop, pal, both=True, saw=.55, t
     """a feather leaf: leaflets as triangles on both sides of an arching rib"""
     lo, hi = pal; d = V(np.cos(az) * np.cos(el), np.sin(el), np.sin(az) * np.cos(el)); side = unit(V(-np.sin(az), 0, np.cos(az))); p = np.asarray(base, float); pts = [p]; a = el; step = length / seg
     for i in range(seg): a -= droop * (.35 + 1.3 * (i + 1) / seg) / seg; p = p + V(np.cos(az) * np.cos(a), np.sin(a), np.sin(az) * np.cos(a)) * step; pts.append(p)
-    pts = np.array(pts); note('frond', pts, side, width); vs, cs, ns, fs = [], [], [], []; T_ = np.linspace(0, 1, seg + 1)
+    out = V(np.cos(az), 0, np.sin(az)); pts = np.array(pts); note('frond', pts, side, width); vs, cs, ns, fs, nu_ = [], [], [], [], []; T_ = np.linspace(0, 1, seg + 1)
     for s_ in (-1, 1):
         for i in range(seg):
             t = (i + .5) / seg; w = width * (np.sin(np.pi * min(1, t * .92 + .10)) ** .75) * (1 - t * .35) + tipw; fw = unit(pts[i + 1] - pts[i]); up = np.cross(side, fw); up = up if up[1] > 0 else -up
             tip = pts[i] + fw * (step * (saw + .9) + w * lean) + side * s_ * w - up * w * v_fold; o = len(vs) * 1; q = [pts[i], pts[min(i + 1, seg)] + fw * step * .12, tip]
-            n = unit(up * 1.0 + side * s_ * .35 + V(0, .3, 0)); k = .25 + .6 * t
+            n = unit(up * .75 + side * s_ * .30 + out * .55); k = .25 + .6 * t; nu_ += [unit(-up * .55 - out * .5 + side * s_ * .25)] * 3
             for x, c in zip(q, (mix(lo, hi, k * .6), mix(lo, hi, k * .8), mix(lo, hi, min(1, k + .35)))): vs.append(x); cs.append(c); ns.append(n)
             tri = [o, o + 1, o + 2]; fn = np.cross(q[1] - q[0], q[2] - q[0]); tri = tri if fn @ n > 0 else tri[::-1]; fs.append(tri)
     e = pts[-1]; fw = unit(pts[-1] - pts[-2])
     v, c, n, f = np.array(vs), np.array(cs), np.array(ns), np.array(fs)
     m.add(v, f, c, n)
-    if both: m.add(v, f[:, ::-1], c * .88 + hi * .06, unit(-n + V(0, .5, 0)))
+    if both: m.add(v, f[:, ::-1], c * .95 + hi * .10, np.array(nu_))
     if rib is not None:
         r = np.stack([pts + side * rib, pts - side * rib], 1).reshape(-1, 3) + V(0, rib * .4, 0); ff = []
         for i in range(seg): ff += [[2*i, 2*i+1, 2*i+2], [2*i+1, 2*i+3, 2*i+2]]
@@ -199,7 +199,8 @@ def banana(lod):
         nu, nv = ((6, 2), (3, 2), (2, 1))[lod]; prof = lambda t: np.interp(t, [0, .06, .22, .6, .85, 1], [.10, .12, .85, 1., .7, .04])
         v, f, n, u, w = sheet(V(0, 5.6, 0), d, UP + d * .01, ln, 2.7, nu, nv, prof, bend=-78 - 6 * (i % 3), cup=.16, both=lod < 2); half = len(v) // (2 if lod < 2 else 1)
         c = mix(mix(g0, g1, np.clip(u * .8 + .15, 0, 1)), g2, np.clip(1 - np.abs(w) * 5, 0, 1) * .75 if nv > 1 else u * .2); c = c * (1 - .10 * (np.sin(u * 40) > .2)[:, None]) if lod == 0 else c
-        if lod < 2: n = np.vstack([unit(n[:half] + V(0, .5, 0)), unit(n[half:] + V(0, .6, 0))])
+        o_ = V(np.cos(az), 0, np.sin(az))
+        if lod < 2: n = np.vstack([unit(n[:half] * .7 + o_ * .55 + V(0, .2, 0)), unit(n[half:] * .7 - o_ * .4)])
         L.add(v, f, c, n)
     return T, L
 
