@@ -387,6 +387,7 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 		warn("crate drop failed: " .. tostring(choice))
 		stage:ClearAllChildren()
 		stage.Visible = false
+		Ui.covering("drop", false)
 	end
 	showing = false
 	panel.Visible = shade.Visible -- back to the shop, unless it was closed meanwhile
