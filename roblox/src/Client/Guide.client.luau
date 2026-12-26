@@ -100,7 +100,9 @@ end
 ----------------------------------------------------------------------------------------------------
 -- the marker
 ----------------------------------------------------------------------------------------------------
-local marker = make("BillboardGui", { Name = "GuideMarker", Size = UDim2.fromOffset(240, 64), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, ResetOnSpawn = false }, player.PlayerGui)
+-- drawn on the screen, not in the world: nothing ever stands in front of it
+local marker = make("Frame", { Name = "Marker", Size = UDim2.fromOffset(260, 66), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false }, root)
+local markAt, markOn = nil :: BasePart?, false
 Ui.pic(marker, "arrow", { Size = UDim2.fromOffset(38, 38), Position = UDim2.new(0.5, 0, 1, -20), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 180, ImageColor3 = Color3.fromRGB(255, 214, 40) })
 local markerText = Ui.edge(label({ Size = UDim2.new(1, 0, 0, 24), Font = Ui.TITLE_FONT, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), Text = "", TextXAlignment = CENTRE }, marker), 2.5)
 
@@ -194,13 +196,16 @@ local pointer = make("Frame", { Name = "Pointer", Size = UDim2.fromOffset(74, 74
 local needle = Ui.pic(pointer, "arrow", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ImageColor3 = Color3.fromRGB(255, 214, 40) })
 local needlePop = make("UIScale", {}, needle)
 game:GetService("RunService").RenderStepped:Connect(function()
-	local camera, goal = workspace.CurrentCamera, marker.Adornee :: BasePart?
-	local shown = false
-	if camera and goal and marker.Enabled and card.Visible and next(Ui.open) == nil then
+	local camera, goal = workspace.CurrentCamera, markAt
+	local shown, over = false, false
+	if camera and goal and markOn and goal:IsDescendantOf(workspace) and card.Visible and next(Ui.open) == nil then
 		local at = (goal :: BasePart).Position
 		local view = camera.ViewportSize
 		local p, inView = camera:WorldToViewportPoint(at + Vector3.new(0, 5, 0))
-		if not inView then
+		if inView then
+			over = true
+			marker.Position = UDim2.fromScale(p.X / view.X, p.Y / view.Y) + UDim2.fromOffset(0, -8 - 5 * math.sin(os.clock() * 5))
+		else
 			shown = true
 			-- as seen from above, turned with the camera: straight ahead is up
 			local local_ = camera.CFrame:PointToObjectSpace(at)
@@ -211,7 +216,7 @@ game:GetService("RunService").RenderStepped:Connect(function()
 			needlePop.Scale = 1 + 0.12 * math.sin(os.clock() * 7)
 		end
 	end
-	pointer.Visible = shown
+	pointer.Visible, marker.Visible = shown, over
 end)
 -- the nearest point of the trail to the Deep Jungle, while the player is not on it yet
 local function trailStart(at: Vector3): Vector3?
@@ -233,15 +238,15 @@ task.spawn(function()
 		if body then
 			part, text = target(body.Position)
 		end
-		marker.Adornee = part
+		markAt = part
 		if part and body then
 			local studs = math.floor((part.Position - body.Position).Magnitude)
 			markerText.Text = text .. "  " .. studs .. " studs"
-			marker.Enabled = studs > 10 or (step ~= nil and step.id == "pick")
+			markOn = studs > 10 or (step ~= nil and step.id == "pick")
 			-- the first steps also get arrows on the ground, straight to the thing; the far trail has its own
 			leadTo = if state and state.guide <= 8 and studs > 12 and step.id ~= "deep" then part.Position else nil
 		else
-			marker.Enabled = false
+			markOn = false
 			leadTo = nil
 		end
 		if step and step.id == "deep" and body then
