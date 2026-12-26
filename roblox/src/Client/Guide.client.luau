@@ -34,7 +34,7 @@ local function wordsFor(id: string): string
 		deep = "Follow the lights to the Deep Jungle. Luck is x" .. GameData.ZONES[3].luck .. " out there.",
 		crate = "Open Supplies and drop a Field Crate. There is a better weapon inside.",
 		animal = "Beat an animal: " .. click .. " to swing. Then carry it to the pen behind your camp.",
-		rebirth = "Save up and Rebirth: coins and Luck start over, your camp earns " .. math.round(GameData.REBIRTH_INCOME * 100) .. "% more for good.",
+		rebirth = "Save up for a Rebirth. Your camp then earns " .. math.round(GameData.REBIRTH_INCOME * 100) .. "% more, for good.",
 		fish = "Catch a fish. Stand by water, take out your rod and " .. click .. ". When the float goes under, " .. click .. " again.",
 		lost = "Follow the lights to the Lost Lands. Luck is x" .. GameData.ZONES[4].luck .. " there, and so is the danger.",
 		species = "Find 10 different plants. The Index shows which ones are missing.",
@@ -46,7 +46,7 @@ local badge = make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.
 corner(badge, 40)
 local count = label({ Size = UDim2.fromScale(1, 1), Font = Ui.TITLE_FONT, TextSize = 19, TextColor3 = Ui.PAPER, Text = "1", TextXAlignment = CENTRE }, badge)
 local words = label({ TextWrapped = true, Text = "" }, card)
-local pay = make("Frame", { Size = UDim2.fromOffset(74, 26), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -3), BackgroundTransparency = 1 }, card)
+local pay = make("Frame", { Size = UDim2.fromOffset(84, 26), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, -3), BackgroundTransparency = 1 }, card)
 coin(pay, 17, UDim2.new(0, 2, 0.5, 0), Vector2.new(0, 0.5))
 local payText = label({ Size = UDim2.new(1, -25, 1, 0), Position = UDim2.fromOffset(25, 0), Font = Ui.TITLE_FONT, TextSize = 18, Text = "" }, pay)
 local track = make("Frame", { Size = UDim2.new(1, -70, 0, 5), Position = UDim2.new(0, 60, 1, -10), BackgroundColor3 = Ui.PAPER_DARK, BorderSizePixel = 0 }, card)
@@ -83,7 +83,7 @@ local function draw()
 	local from, to = if first then 0 else GameData.GUIDE_FIRST, if first then GameData.GUIDE_FIRST else #GameData.GUIDE
 	count.Text = tostring(state.guide - from)
 	words.Text = (if first then "" else "<b>Goal.</b> ") .. wordsFor(step.id)
-	payText.Text = if step.coins then "+" .. GameData.short(step.coins) else "Rush"
+	payText.Text = if step.coins then "+" .. GameData.short(step.coins) else "x2 Rush"
 	tween(fill, 0.3, { Size = UDim2.fromScale((state.guide - 1 - from) / (to - from), 1) })
 end
 
@@ -158,6 +158,11 @@ local function target(at: Vector3): (BasePart?, string)
 		if state.carrying then
 			local pen = plot and plot:FindFirstChild("Pen")
 			return pen and pen:FindFirstChild("Gate") :: BasePart?, "Your pen"
+		end
+		for _, part in workspace:FindFirstChild("Animals") and workspace.Animals:GetChildren() or {} do
+			if part:GetAttribute("Hunter") == player.UserId and part:GetAttribute("State") == "dead" then
+				return part, "Carry it home"
+			end
 		end
 		return nearestAnimal(at)
 	elseif step.id == "fish" then
@@ -257,7 +262,7 @@ local function showRing(zoneIndex: number, first: boolean)
 	local mine = bannerRun
 	local zone = GameData.ZONES[zoneIndex]
 	ringName.Text = zone.name
-	ringLine.Text = if zone.animals == 0 then "Safe ground" elseif zone.luck > 1 then "Luck x" .. zone.luck .. " here.  Stronger animals." else "Luck x1 here."
+	ringLine.Text = if zone.animals == 0 then "Safe ground" elseif zone.luck > 1 then "Luck x" .. zone.luck .. " here.  Stronger animals." else "Animals live here. Some of them hunt."
 	banner.Visible = true
 	for _, l in { ringName, ringLine } do
 		l.TextTransparency, l.TextStrokeTransparency = 1, 1

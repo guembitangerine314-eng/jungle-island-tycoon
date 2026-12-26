@@ -155,6 +155,9 @@ local function roundTo2(n: number): number
 	return math.round(n / scale) * scale
 end
 
+function GameData.rebirthMult(rebirths: number): number
+	return 1 + GameData.REBIRTH_INCOME * rebirths
+end
 function GameData.rebirthCost(rebirths: number): number
 	return roundTo2(GameData.REBIRTH_BASE * GameData.REBIRTH_GROWTH ^ rebirths)
 end

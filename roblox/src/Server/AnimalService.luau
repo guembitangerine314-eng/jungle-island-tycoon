@@ -323,6 +323,7 @@ function AnimalService.dropCarcass(spec, position: Vector3, yaw: number, owner: 
 	local now = os.clock()
 	local record = { spec = spec, owner = owner, untilOwner = now + GameData.CARCASS_OWNER_SECONDS, gone = now + GameData.CARCASS_SECONDS }
 	carcasses[part] = record
+	part:SetAttribute("Hunter", owner and owner.UserId)
 	prompt.Triggered:Connect(function(player)
 		if carcasses[part] ~= record then
 			return

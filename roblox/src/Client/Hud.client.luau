@@ -110,6 +110,7 @@ local incomeLabel = label({ Size = UDim2.new(1, -78, 0, 20), Position = UDim2.fr
 ----------------------------------------------------------------------------------------------------
 -- camp buttons
 ----------------------------------------------------------------------------------------------------
+local askRebirth -- defined with the panels
 local buttons = {}
 local stack = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(230, 422), Position = UDim2.new(0, 16, 0.5, -196) }, root)
 local UPGRADES = { "BuyLuck", "BuySpeed", "Rebirth" }
@@ -119,9 +120,29 @@ for i, action in UPGRADES do
 	local dot = coin(b.button, 16, UDim2.fromOffset(14, 39))
 	local sub = label({ Size = UDim2.new(1, -44, 0, 20), Position = UDim2.fromOffset(36, 37), FontFace = BODY_HEAVY, TextSize = 16, TextColor3 = rgb(255, 244, 214), Text = "" }, b.button)
 	b.button.Name = action
-	b.button.MouseButton1Click:Connect(function()
-		ActionRemote:FireServer(action)
-	end)
+	if action == "Rebirth" then
+		b.button.MouseButton1Click:Connect(function()
+			askRebirth()
+		end)
+	else
+		-- one press buys once; held down it keeps buying
+		local held = 0
+		b.button.MouseButton1Down:Connect(function()
+			held += 1
+			local mine = held
+			ActionRemote:FireServer(action)
+			task.wait(0.45)
+			while held == mine do
+				ActionRemote:FireServer(action)
+				task.wait(0.17)
+			end
+		end)
+		local function release()
+			held += 1
+		end
+		b.button.MouseButton1Up:Connect(release)
+		b.button.MouseLeave:Connect(release)
+	end
 	buttons[action] = { holder = b.holder, button = b.button, title = title, sub = sub, dot = dot }
 end
 local indexButton = chunky(stack, UDim2.fromOffset(111, 52), UDim2.fromOffset(119, 248), LEATHER, LEATHER_DARK)
@@ -680,6 +701,69 @@ Ui.panel.Event:Connect(function(name: string)
 end)
 
 ----------------------------------------------------------------------------------------------------
+-- Rebirth: what goes, what stays, and one more press
+----------------------------------------------------------------------------------------------------
+local askShade = make("TextButton", { Name = "AskShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 14 }, root)
+local ask = paper({ Name = "AskRebirth", Size = UDim2.fromOffset(440, 330), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 15 }, root)
+local askTitle = label({ Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 14), Font = TITLE_FONT, TextSize = 32, Text = "Rebirth", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
+local askGain = label({ Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), Font = TITLE_FONT, TextSize = 25, TextColor3 = LEAF_LIP, Text = "", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 16 }, ask)
+local askLines = label({ Size = UDim2.new(1, -56, 0, 130), Position = UDim2.fromOffset(28, 100), TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15, Text = "", ZIndex = 16 }, ask)
+local askYes = chunky(ask, UDim2.fromOffset(230, 60), UDim2.fromOffset(24, 250), LEAF, LEAF_LIP)
+askYes.button.Name = "Yes"
+local askYesText = label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = Color3.new(1, 1, 1), Text = "Rebirth", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 }, askYes.button)
+local askNo = chunky(ask, UDim2.fromOffset(150, 60), UDim2.fromOffset(266, 250), LEATHER, LEATHER_DARK)
+askNo.button.Name = "No"
+label({ Size = UDim2.fromScale(1, 1), Font = TITLE_FONT, TextSize = 21, TextColor3 = PAPER, Text = "Not yet", TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 17 }, askNo.button)
+for _, b in { askYes, askNo } do
+	b.holder.ZIndex, b.button.ZIndex = 16, 16
+end
+Ui.fitPanel(ask, 440, 330)
+local function setAsk(open: boolean)
+	ask.Visible = open
+	askShade.Visible = open
+end
+local function fillAsk()
+	local s = lastState
+	if not s or not s.rebirthCost then
+		setAsk(false)
+		return
+	end
+	local canPay = s.coins >= s.rebirthCost
+	askTitle.Text = "Rebirth " .. s.rebirth + 1
+	askGain.Text = "Camp income x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth)) .. " to x" .. string.format("%.1f", GameData.rebirthMult(s.rebirth + 1))
+	askLines.Text = "<b>You keep</b> your plants, beds, animals, weapons, Speed and Index.\n<b>You start over</b> with coins and Luck.\nLuck starts " .. math.round(GameData.REBIRTH_LUCK * 100) .. "% higher with every Rebirth."
+	askYesText.Text = if canPay then "Rebirth" else short(s.rebirthCost - s.coins) .. " to go"
+	askYes.button.BackgroundColor3 = if canPay then LEAF else IDLE
+	askYes.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP
+end
+function askRebirth()
+	if ask.Visible or not lastState or not lastState.rebirthCost then
+		setAsk(false)
+		return
+	end
+	Ui.panel:Fire("ask")
+	fillAsk()
+	setAsk(true)
+end
+askYes.button.MouseButton1Click:Connect(function()
+	if lastState and lastState.rebirthCost and lastState.coins >= lastState.rebirthCost then
+		ActionRemote:FireServer("Rebirth")
+		setAsk(false)
+	end
+end)
+askNo.button.MouseButton1Click:Connect(function()
+	setAsk(false)
+end)
+askShade.MouseButton1Click:Connect(function()
+	setAsk(false)
+end)
+Ui.panel.Event:Connect(function(name: string)
+	if name ~= "ask" then
+		setAsk(false)
+	end
+end)
+
+----------------------------------------------------------------------------------------------------
 -- the Pick / Plant prompt, drawn in the same style (the stock one shows the key in the system's keyboard language)
 ----------------------------------------------------------------------------------------------------
 ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
@@ -767,7 +851,7 @@ NotifyRemote.OnClientEvent:Connect(function(info)
 	elseif info.kind == "died" then
 		toast((if info.by == "lava" then "The lava got you." elseif info.by then (GameData.withArticle(info.by):gsub("^a", "A")) .. " got you." else "You were knocked out.") .. (if info.dropped then " The " .. info.dropped .. " you carried is lying where you fell." else "") .. (if info.bag > 0 then " Your bag is lying there too. Fetch it within " .. info.seconds // 60 .. " minutes." else " You keep your coins and your bag."), "bad", 7)
 	elseif info.kind == "rebirth" then
-		toast("Rebirth " .. info.rebirth .. ". Your camp now earns x" .. string.format("%.1f", 1 + GameData.REBIRTH_INCOME * info.rebirth) .. " for good.", "good", 6)
+		toast("Rebirth " .. info.rebirth .. ". Your camp now earns x" .. string.format("%.1f", GameData.rebirthMult(info.rebirth)) .. " for good.", "good", 6)
 	end
 end)
 
@@ -881,6 +965,9 @@ local function setButton(action: string, title: string, cost: number?, coins: nu
 	b.holder.BackgroundColor3 = if canPay then LEAF_LIP else IDLE_LIP
 end
 
+local function trim(n: number): string
+	return (string.format("%.2f", n):gsub("0+$", ""):gsub("%.$", ""))
+end
 function showButtons()
 	local state = lastState
 	if not state then
@@ -888,7 +975,7 @@ function showButtons()
 	end
 	setButton("BuyLuck", "Luck x" .. string.format("%.2f", state.luckMult), state.luckCost, state.coins, "At the maximum")
 	setButton("BuySpeed", "Speed " .. string.format("%.1f", GameData.runSpeed(state.speed)):gsub("%.0$", ""), state.speedCost, state.coins, "At the maximum")
-	setButton("Rebirth", "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
+	setButton("Rebirth", if state.rebirthCost then "Rebirth for x" .. trim(GameData.rebirthMult(state.rebirth + 1)) else "Rebirth " .. state.rebirth, state.rebirthCost, state.coins, "Final rebirth")
 end
 
 local shownCoins = 0
@@ -908,6 +995,9 @@ StateRemote.OnClientEvent:Connect(function(state)
 	saveLabel.Text = if state.saving then "" else "Test session: progress is not saved"
 	reveal(state)
 	refreshCampBar()
+	if ask.Visible then
+		fillAsk()
+	end
 	glowLabel.Text = if state.auraOff then "My glow: off" else "My glow: on"
 	if book.Visible then
 		refreshIndex(state)
