@@ -257,7 +257,7 @@ make("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Horizo
 local toastOrder = 0
 local function toast(text: string, tone: string?, seconds: number?)
 	toastOrder += 1
-	local card = Ui.pic(toastList, "pill", { Name = "Toast", AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder, BackgroundColor3 = OUTLINE, BackgroundTransparency = if Ui.hasArt then 1 else 0.25 }, 0.6)
+	local card = Ui.pic(toastList, "pill", { Name = "Toast", AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = toastOrder, BackgroundColor3 = OUTLINE, BackgroundTransparency = if Ui.hasArt then 1 else 0.25 }, 0.66)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }, card)
 	local words = label({ AutomaticSize = Enum.AutomaticSize.XY, Font = TITLE_FONT, TextSize = 19, TextColor3 = if tone == "bad" then rgb(255, 150, 130) elseif tone == "good" then LEAF_LIP else INK, Text = text, TextWrapped = true, TextXAlignment = CENTRE }, card)
 	make("UISizeConstraint", { MaxSize = Vector2.new(520, 200) }, words)
@@ -1059,6 +1059,7 @@ StateRemote.OnClientEvent:Connect(function(state)
 	end
 	shownCoins = state.coins
 	coinLabel.Text = if state.coins < 1e9 then commas(state.coins) else short(state.coins)
+	incomeLabel.Visible = state.income > 0
 	incomeLabel.Text = "+" .. short(state.income) .. " / " .. GameData.TICK_SECONDS .. " s" .. (if state.boost > 1 then "  (x" .. string.format("%.1f", state.boost):gsub("%.0$", "") .. ")" else "")
 	showButtons()
 	bagCount.text.Text = state.bag .. "/" .. state.bagMax

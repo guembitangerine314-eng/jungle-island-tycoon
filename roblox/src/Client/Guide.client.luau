@@ -189,6 +189,30 @@ local function target(at: Vector3): (BasePart?, string)
 	return nil, ""
 end
 local leadTo: Vector3? = nil
+-- when the place is behind the player or off to a side: an arrow at the edge of the view, turned towards it
+local pointer = make("Frame", { Name = "Pointer", Size = UDim2.fromOffset(74, 74), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false }, root)
+local needle = Ui.pic(pointer, "arrow", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ImageColor3 = Color3.fromRGB(255, 214, 40) })
+local needlePop = make("UIScale", {}, needle)
+game:GetService("RunService").RenderStepped:Connect(function()
+	local camera, goal = workspace.CurrentCamera, marker.Adornee :: BasePart?
+	local shown = false
+	if camera and goal and marker.Enabled and card.Visible and next(Ui.open) == nil then
+		local at = (goal :: BasePart).Position
+		local view = camera.ViewportSize
+		local p, inView = camera:WorldToViewportPoint(at + Vector3.new(0, 5, 0))
+		if not inView then
+			shown = true
+			-- as seen from above, turned with the camera: straight ahead is up
+			local local_ = camera.CFrame:PointToObjectSpace(at)
+			local dir = Vector2.new(local_.X, local_.Z)
+			dir = if dir.Magnitude > 0.1 then dir.Unit else Vector2.new(0, 1)
+			pointer.Position = UDim2.fromScale(0.5 + dir.X * 0.27 * math.min(1, view.Y / view.X * 1.4), 0.5 + dir.Y * 0.27)
+			needle.Rotation = math.deg(math.atan2(dir.X, -dir.Y))
+			needlePop.Scale = 1 + 0.12 * math.sin(os.clock() * 7)
+		end
+	end
+	pointer.Visible = shown
+end)
 -- the nearest point of the trail to the Deep Jungle, while the player is not on it yet
 local function trailStart(at: Vector3): Vector3?
 	local list, best, bestAt = MapData.toDeep, nil, 1e9

@@ -186,7 +186,15 @@ local function paper(props, parent: Instance?, kind: string?)
 	local f = make("Frame", base, parent)
 	corner(f, if kind == "pill" then 99 else 14)
 	if kind == "pill" then
-		if not skin(f, "pill", 0.5, 0, false) then
+		local image = skin(f, "pill", 0.5, 0, false)
+		if image then
+			-- its ends stay half circles whatever its height
+			local function round()
+				image.SliceScale = math.max(0.2, f.Size.Y.Offset / art.places.pill[4])
+			end
+			f:GetPropertyChangedSignal("Size"):Connect(round)
+			round()
+		else
 			f.BackgroundTransparency = 0.25
 		end
 	elseif kind == "tile" then
