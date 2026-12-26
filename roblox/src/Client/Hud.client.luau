@@ -339,13 +339,14 @@ local function playFind(info)
 	end
 
 	local big = level >= 2
-	local width, height = if big then 520 else 400, if big then 300 else 118
+	local width, height = if big then 430 else 400, if big then 300 else 118
 	local card = paper({ Size = UDim2.fromOffset(width, height), Position = if big then UDim2.fromScale(0.5, 0.44) else UDim2.new(0.5, 0, 0, feed.Position.Y.Offset + 100), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 23 }, root, "small")
 	local cardScale = make("UIScale", { Scale = 0.6 }, card)
 	tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	local view, aim
 	if big then
-		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(170, 170), UDim2.new(0.5, -85, 0, 6))
+		Ui.pic(card, "glow", { Size = UDim2.fromOffset(330, 330), Position = UDim2.new(0.5, 0, 0, 92), AnchorPoint = Vector2.new(0.5, 0.5), ImageColor3 = shine:Lerp(WHITE, 0.35), ImageTransparency = 0.1, ZIndex = 24 })
+		view, aim = portrait(card, info.plant, variant, UDim2.fromOffset(190, 190), UDim2.new(0.5, -95, 0, -8))
 		view.ZIndex = 24
 		label({ Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 176), Font = TITLE_FONT, TextSize = 34, TextColor3 = onPaper(shine), Text = name, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 24 }, card)
 		Ui.edge(card:FindFirstChildOfClass("TextLabel"), 2.5)
