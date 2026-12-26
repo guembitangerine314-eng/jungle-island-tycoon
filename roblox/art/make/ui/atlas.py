@@ -39,6 +39,8 @@ cv2.imwrite('atlas.png', A)
 # colours: 256 of them for each piece
 pal, idx = [], np.zeros((1024, 1024), np.uint8); tiles = {}
 for n, w in where.items():
+    if n == 'glow':  # white all over, 256 steps of see-through: stays smooth however large it is drawn
+        x, y, ww, h = w[:4]; idx[y:y+h, x:x+ww] = A[y:y+h, x:x+ww, 3]; pal.append(np.dstack([np.full(256, 255, np.uint8)] * 3 + [np.arange(256, dtype=np.uint8)])[0]); continue
     x, y, ww, h = w[:4]; q = Image.fromarray(cv2.cvtColor(A[y:y+h, x:x+ww], cv2.COLOR_BGRA2RGBA)).quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG if n in ('panel', 'plank', 'ring') else Image.Dither.NONE); p = np.array(q.getpalette('RGBA'), np.uint8).reshape(-1, 4); p = np.vstack([p, np.zeros((256 - len(p), 4), np.uint8)]); idx[y:y+h, x:x+ww] = np.array(q); pal.append(p); 
 raw = b''.join(p.tobytes() for p in pal) + b''.join(idx[w[1]:w[1]+w[3], w[0]:w[0]+w[2]].tobytes() for w in where.values()); z = base64.b64encode(zstandard.ZstdCompressor(level=19).compress(raw)).decode(); print(len(where), 'pieces', len(raw), len(z))
 D = '/home/claude/rbx/src/Shared/'; K = 190000; n = -(-len(z) // K)

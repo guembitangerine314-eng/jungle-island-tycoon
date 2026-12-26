@@ -200,7 +200,7 @@ local needlePop = make("UIScale", {}, needle)
 game:GetService("RunService").RenderStepped:Connect(function()
 	local camera, goal = workspace.CurrentCamera, markAt
 	local shown, over = false, false
-	if camera and goal and markOn and card.Visible and next(Ui.open) == nil then
+	if camera and goal and markOn and not Ui.moment and card.Visible and next(Ui.open) == nil then
 		local at = goal :: Vector3
 		local view = camera.ViewportSize
 		local p, inView = camera:WorldToViewportPoint(at + Vector3.new(0, 5, 0))

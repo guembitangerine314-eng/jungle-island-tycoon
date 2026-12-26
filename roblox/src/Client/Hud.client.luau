@@ -321,6 +321,7 @@ local function playFind(info)
 		task.wait(1.4)
 		tween(hush, 0.2, { TextTransparency = 1 })
 	end
+	Ui.moment = level >= 2 -- the guide's arrows step aside
 	if level >= 2 then
 		wash.BackgroundColor3 = shine
 		wash.BackgroundTransparency = 0.1
@@ -391,6 +392,7 @@ local function playFind(info)
 	task.wait(0.2)
 	card:Destroy()
 	rays.Visible = false
+	Ui.moment = false
 end
 local function showFind(info)
 	table.insert(findQueue, info)
@@ -405,6 +407,7 @@ local function showFind(info)
 				warn("find moment failed: " .. tostring(err))
 				wash.BackgroundTransparency = 1
 				rays.Visible = false
+				Ui.moment = false
 			end
 		end
 		findBusy = false
@@ -577,10 +580,13 @@ local arrow = make("Frame", { Name = "Arrow", Size = UDim2.fromOffset(34, 34), A
 Ui.pic(arrow, "arrow", { Size = UDim2.fromOffset(64, 64), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -90, ImageColor3 = rgb(255, 214, 40), ZIndex = 30 })
 local glow = stroke(buttons.BuyLuck.holder, rgb(255, 226, 90), 0)
 glow.Parent = nil
+-- the pictures on the left have no edge to light up: a soft light behind them instead
+local halo = Ui.pic(nil, "glow", { Name = "Halo", Size = UDim2.fromScale(2, 2), Position = UDim2.fromScale(0.5, 0.44), AnchorPoint = Vector2.new(0.5, 0.5), ImageColor3 = rgb(255, 232, 110), ZIndex = 0 })
 Ui.hint.Event:Connect(function(id: string)
 	hinted = HINTS[id]
 	refreshCampBar()
-	glow.Parent = if hinted then hinted.holder else nil
+	glow.Parent = if hinted and hinted.icon then hinted.holder else nil
+	halo.Parent = if hinted and not hinted.icon then hinted.holder else nil
 end)
 -- Luck, Speed and Rebirth: at camp, and wherever the guide points at one of them
 local upgradesHome = nil
@@ -613,6 +619,7 @@ task.spawn(function()
 	while true do
 		local t = os.clock()
 		glow.Thickness = 2.5 + 2 * math.sin(t * 5)
+		halo.ImageTransparency = 0.2 + 0.2 * math.sin(t * 5)
 		local own = pointAt and pointAt()
 		local at: GuiObject? = own or (hinted and hinted.holder)
 		arrow.Visible = newcomer and at ~= nil and at.Visible and next(Ui.open) == nil
