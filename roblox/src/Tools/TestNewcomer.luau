@@ -38,7 +38,7 @@ local function pick(mine)
 	end
 	task.wait(0.5)
 end
-local function home() walk(plot.Deck.Position, 9) task.wait(0.4) R.Action:FireServer("PlantBest") task.wait(0.6) end
+local function home() walk(plot.Deck.Position, 40) task.wait(0.4) R.Action:FireServer("PlantBest") task.wait(0.6) end
 while os.clock() - t0 < 300 do
 	local id = GD.GUIDE[st.guide] and GD.GUIDE[st.guide].id
 	if os.clock() - seenAt < 2 then task.wait(0.2) continue end
